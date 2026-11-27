@@ -1,6 +1,7 @@
 #include "platform/orbital/transmission_reception_authority.hpp"
 
 #include <map>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -22,16 +23,32 @@ Order orderOf(const OrderTransmitted& transmitted) {
   return Order{transmitted.round, transmitted.order, transmitted.player, transmitted.target};
 }
 
+// A fact takes effect only while the round runs
+std::optional<Refusal> refusalIfAny(bool started, bool concluded) {
+  if (!started) {
+    return Refusal::ROUND_NOT_STARTED;
+  }
+  if (concluded) {
+    return Refusal::ROUND_CONCLUDED;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
-State startRound() { return State{}; }
+State initial() { return State{}; }
 
-std::tuple<State, Receipt> receive(State state, const OrderTransmitted& transmitted) {
-  if (state.concluded_) {
-    return {std::move(state), Receipt::ROUND_CONCLUDED};
+State startRound(State state) {
+  state.started_ = true;
+  return state;
+}
+
+std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted) {
+  const std::optional<Refusal> refusal = refusalIfAny(state.started_, state.concluded_);
+  if (!refusal) {
+    state.waiting_.push_back(transmitted);
   }
-  state.waiting_.push_back(transmitted);
-  return {std::move(state), Receipt::RECEIVED};
+  return {std::move(state), refusal};
 }
 
 std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>> release(
@@ -70,6 +87,10 @@ std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state) {
   state.waiting_.clear();
   state.concluded_ = true;
   return {std::move(state), std::move(discarded)};
+}
+
+std::optional<Refusal> receive(const State& state, const OrderSubmitted& /* submitted */) {
+  return refusalIfAny(state.started_, state.concluded_);
 }
 
 std::vector<OrderTransmitted> waiting(const State& state) { return state.waiting_; }
