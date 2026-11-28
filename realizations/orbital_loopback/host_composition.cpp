@@ -26,7 +26,7 @@ using State = HostComposition::State;
 struct Observations {
   std::optional<game_boundary::StartRejected> start_rejected;
   std::vector<game_boundary::StepReport> steps;
-  ArenaEvents end_of_round_events;  // Orders ended because the game concluded
+  ArenaEvents end_of_round_events;  // Orders ended because the round concluded
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;           // Views after the input, once started
   std::optional<placement_link::GameStarted> started;  // For the devices, after the report

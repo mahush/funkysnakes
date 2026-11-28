@@ -63,7 +63,7 @@ class HostToPhone {
   virtual void gameStarted(const GameStarted& started) = 0;
 
   /**
-   * @brief The Round Authority concluded the game
+   * @brief The Round Authority concluded the round
    */
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 };

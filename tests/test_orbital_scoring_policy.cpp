@@ -119,7 +119,7 @@ class OrbitalScoringPolicyHandoverBonus : public ::testing::TestWithParam<Handov
 
 }  // namespace
 
-/// @brief Consecutive handovers double the bonus; the cap keeps a long chain from deciding the game alone
+/// @brief Consecutive handovers double the bonus; the cap keeps a long chain from deciding the round alone
 TEST_P(OrbitalScoringPolicyHandoverBonus, DoublesBonusForEachConsecutiveHandoverUpToCap) {
   // When: the bonus of a handover is computed
   int bonus = scoring_policy::handoverBonus(GetParam().handover);
