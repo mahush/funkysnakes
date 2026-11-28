@@ -1,10 +1,10 @@
-#include "domain/orbital/pursuit_policy.hpp"
+#include "domain/orbital/routing_policy.hpp"
 
 #include <cstdlib>
 
 namespace snake {
 namespace orbital {
-namespace pursuit_policy {
+namespace routing_policy {
 
 namespace {
 
@@ -54,6 +54,6 @@ std::vector<Direction> planRoute(Point head, Direction heading, Point target, co
   return route;
 }
 
-}  // namespace pursuit_policy
+}  // namespace routing_policy
 }  // namespace orbital
 }  // namespace snake

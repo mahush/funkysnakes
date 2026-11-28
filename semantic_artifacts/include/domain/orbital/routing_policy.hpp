@@ -6,10 +6,10 @@
 
 namespace snake {
 namespace orbital {
-namespace pursuit_policy {
+namespace routing_policy {
 
 /**
- * Pursuit Policy - decides the route a snake takes towards an order's target position
+ * Routing Policy - decides the route a snake takes towards an order's target position
  *
  * Stateless decision taken once, when an order activates. A route is the sequence of moves, one
  * direction per tick, that leads the head from its position to the target. The Arena Authority keeps the
@@ -35,6 +35,6 @@ namespace pursuit_policy {
  */
 std::vector<Direction> planRoute(Point head, Direction heading, Point target, const Board& board);
 
-}  // namespace pursuit_policy
+}  // namespace routing_policy
 }  // namespace orbital
 }  // namespace snake
