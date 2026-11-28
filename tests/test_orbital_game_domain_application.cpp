@@ -1,4 +1,4 @@
-// Tests for the Orbital Game Domain Application: whole-game histories across the Order Selection, Arena and Game
+// Tests for the Orbital Game Domain Application: whole-game histories across the Order Selection, Arena and Round
 // Authorities.
 //
 // Most histories start in a small hand-picked world through the test setup seam, so they are reference-only (see
@@ -211,7 +211,7 @@ class OrbitalGameDomainApplication : public ::testing::Test {
     return std::nullopt;
   }
 
-  const game_authority::PlayerScore& scoreOf(const PlayerId& player) const {
+  const round_authority::PlayerScore& scoreOf(const PlayerId& player) const {
     return players_.views->game.players.at(player);
   }
 
@@ -226,7 +226,7 @@ class OrbitalGameDomainApplication : public ::testing::Test {
 /// @section DomainApplication
 ///
 /// Whole-game histories: selection and transmission (Order Selection Authority) → execution (Arena Authority) → scoring
-/// (Game Authority). Timing: steps run every 200 ms; the first transmission opportunities come at 200 ms, 4200 ms and
+/// (Round Authority). Timing: steps run every 200 ms; the first transmission opportunities come at 200 ms, 4200 ms and
 /// 8000 ms, so an order submitted at 0 ms is transmitted at 200 ms and activates at 400 ms, and one submitted later
 /// in the first 4 s activates at 4400 ms.
 
@@ -383,7 +383,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsHandoverWithStepOfSuccessorTakeover)
   // Then: that step reports the first handover of A's chain
   const game_boundary::StepReport& takeover = players_.steps.back();
   EXPECT_EQ(takeover.step, StepId{22});
-  EXPECT_EQ(takeover.handovers, (std::vector<game_authority::HandoverGranted>{{PLAYER_A, g, 1, 10}}));
+  EXPECT_EQ(takeover.handovers, (std::vector<round_authority::HandoverGranted>{{PLAYER_A, g, 1, 10}}));
 }
 
 /// @brief The bonus is the successor's: decided when it takes over, held until it reaches its target
@@ -665,7 +665,7 @@ TEST_F(OrbitalGameDomainApplication, BanksCompletionOnFinalStepBeforeConclusion)
   EXPECT_EQ(endingOf(PLAYER_A, order), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10);
   ASSERT_EQ(players_.conclusions.size(), 1U);
-  EXPECT_EQ(players_.conclusions.front().result, (game_authority::Result{PlayerId{PLAYER_A}}));
+  EXPECT_EQ(players_.conclusions.front().result, (round_authority::Result{PlayerId{PLAYER_A}}));
   EXPECT_EQ(players_.steps.back().step, StepId{600});
 }
 
@@ -681,7 +681,7 @@ TEST_F(OrbitalGameDomainApplication, ConcludesWithDrawWhenBothSnakesDie) {
 
   // Then: the game concluded at once as a draw
   ASSERT_EQ(players_.conclusions.size(), 1U);
-  EXPECT_EQ(players_.conclusions.front().result, (game_authority::Result{std::nullopt}));
+  EXPECT_EQ(players_.conclusions.front().result, (round_authority::Result{std::nullopt}));
 }
 
 /// @brief Once the game is over, executing orders end with it and orders not yet executing are cancelled

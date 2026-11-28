@@ -7,9 +7,9 @@
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
 #include "domain/orbital/admission_policy.hpp"
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 #include "orbital_loopback/placement_link.hpp"
 
 namespace snake {
@@ -44,7 +44,7 @@ class PhoneComposition : public placement_link::HostToPhone {
   /**
    * @brief The host concluded the game; from now on no opportunity takes place and no submission is admitted
    */
-  void concluded(const game_authority::GameConcluded& concluded) override;
+  void concluded(const round_authority::RoundConcluded& concluded) override;
 
   /**
    * @brief Transmit at every opportunity whose time has come by host_time and that has not taken place yet

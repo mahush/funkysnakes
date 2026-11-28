@@ -1,17 +1,17 @@
 #pragma once
 
-// Mechanics of the Orbital Game Authority: plumbing that makes no gameplay decision.
-// Private to the Authority's implementation; scoring triggers, settlement and conclusion stay in game_authority.cpp.
+// Mechanics of the Orbital Round Authority: plumbing that makes no gameplay decision.
+// Private to the Authority's implementation; scoring triggers, settlement and conclusion stay in round_authority.cpp.
 
 #include <utility>
 #include <variant>
 
-#include "domain/orbital/game_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 #include "domain/orbital/scoring_policy.hpp"
 
 namespace snake {
 namespace orbital {
-namespace game_authority {
+namespace round_authority {
 namespace mechanics {
 
 // ============================================================================
@@ -33,6 +33,6 @@ inline Scores applyEffect(Scores scores, const scoring_policy::PointEffect& effe
 }
 
 }  // namespace mechanics
-}  // namespace game_authority
+}  // namespace round_authority
 }  // namespace orbital
 }  // namespace snake

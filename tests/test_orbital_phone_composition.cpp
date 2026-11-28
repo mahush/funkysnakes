@@ -114,7 +114,7 @@ TEST_F(PhoneCompositionTest, TransmitsAtDueOpportunityBeforeLaterSubmission) {
 TEST_F(PhoneCompositionTest, RejectsSubmissionAfterConclusion) {
   // Given: the game started and concluded
   startGame();
-  phone_.concluded(game_authority::GameConcluded{ROUND, game_authority::Result{std::nullopt}});
+  phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
 
   // When: the player submits
   SubmissionOutcome outcome = phone_.submit(Point{3, 4}, atStep(5));
@@ -214,7 +214,7 @@ TEST_F(PhoneCompositionTest, TransmitsNothingAfterConclusion) {
   // Given: the game started, the player submitted in step 0, and the game concluded
   startGame();
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
-  phone_.concluded(game_authority::GameConcluded{ROUND, game_authority::Result{std::nullopt}});
+  phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
 
   // When: the time of the opportunity of step 1 comes
   phone_.transmitAtDueOpportunities(atStep(1));

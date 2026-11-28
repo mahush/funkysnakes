@@ -86,7 +86,7 @@ target_compile_options(snake_actors PRIVATE
 add_executable(orbital_domain_runner
   src/orbital_domain_runner.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
-  semantic_artifacts/src/domain/orbital/game_authority.cpp
+  semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
   semantic_artifacts/src/domain/orbital/pursuit_policy.cpp
@@ -116,7 +116,7 @@ add_executable(orbital_snake
   src/orbital_view.cpp
   src/orbital_controls.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
-  semantic_artifacts/src/domain/orbital/game_authority.cpp
+  semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
   semantic_artifacts/src/domain/orbital/pursuit_policy.cpp
@@ -183,8 +183,8 @@ if(SNAKE_BUILD_TESTS)
     semantic_artifacts/src/domain/orbital/arena_authority.cpp
     tests/test_orbital_scoring_policy.cpp
     semantic_artifacts/src/domain/orbital/scoring_policy.cpp
-    tests/test_orbital_game_authority.cpp
-    semantic_artifacts/src/domain/orbital/game_authority.cpp
+    tests/test_orbital_round_authority.cpp
+    semantic_artifacts/src/domain/orbital/round_authority.cpp
     tests/test_orbital_game_domain_application.cpp
     tests/test_orbital_delivery_order.cpp
     tests/test_orbital_frame.cpp

@@ -38,7 +38,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     ended_with_round.push_back(events);
   }
 
-  void concluded(const game_authority::GameConcluded& concluded) override {
+  void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back("concluded");
     conclusions.push_back(concluded);
   }
@@ -68,7 +68,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   std::vector<OrderSubmitted> submitted;
   std::vector<game_boundary::StepReport> steps;
   std::vector<ArenaEvents> ended_with_round;
-  std::vector<game_authority::GameConcluded> conclusions;
+  std::vector<round_authority::RoundConcluded> conclusions;
   std::optional<game_boundary::Views> views;  // The latest views
 };
 

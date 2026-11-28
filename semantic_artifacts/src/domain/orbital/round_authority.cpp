@@ -1,4 +1,4 @@
-#include "domain/orbital/game_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 
 #include <algorithm>
 #include <set>
@@ -8,11 +8,11 @@
 
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
-#include "game_authority_mechanics.hpp"
+#include "round_authority_mechanics.hpp"
 
 namespace snake {
 namespace orbital {
-namespace game_authority {
+namespace round_authority {
 
 namespace {
 
@@ -103,7 +103,7 @@ bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>
              transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
 }
 
-// The player's chain as the known histories determine it, with the bonus it earned over the game
+// The player's chain as the known histories determine it, with the bonus it earned over the round
 Chain deriveChain(const PlayerId& player,
                   const std::vector<OrderTransmitted>& transmitted,
                   const std::vector<ObservedStep>& steps) {
@@ -218,7 +218,7 @@ State startRound(RoundId round, const std::vector<PlayerId>& players) {
   return state;
 }
 
-std::tuple<State, std::vector<HandoverGranted>, std::optional<GameConcluded>> observeStep(
+std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
     State state,
     StepId now,
     const std::vector<ActivationOutcome>& activations,
@@ -245,7 +245,7 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<GameConcluded>> ob
     chain.bonus_held = 0;
   }
   state.result_ = decideResult(state.scores_.banked);
-  return {state, std::move(granted), GameConcluded{state.round_, *state.result_}};
+  return {state, std::move(granted), RoundConcluded{state.round_, *state.result_}};
 }
 
 std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state, const OrderTransmitted& transmitted) {
@@ -299,7 +299,7 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
   // A choice made now hands over only if its submission is sent at the first opportunity after the completion
   const StepId handover_opportunity = transmission_schedule_policy::firstOpportunityAfterCompletion(*completion);
   const bool sent_in_time = transmission_schedule_policy::opportunityOfSubmission(context.now) == handover_opportunity;
-  // The game concludes before an opportunity at or after its end could transmit the choice
+  // The round concludes before an opportunity at or after its end could transmit the choice
   if (handover_opportunity >= pacing_policy::LAST_STEP || !sent_in_time || context.transmission_pending) {
     return HandoverProspect::NONE;
   }
@@ -311,6 +311,6 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
   return qualifies ? HandoverProspect::SUCCESSOR_READY : HandoverProspect::NONE;
 }
 
-}  // namespace game_authority
+}  // namespace round_authority
 }  // namespace orbital
 }  // namespace snake

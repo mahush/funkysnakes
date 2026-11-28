@@ -15,26 +15,26 @@
 
 namespace snake {
 namespace orbital {
-namespace game_authority {
+namespace round_authority {
 
 /**
- * Orbital Game Authority - owns the evolution of an Orbital Orders game as a whole
+ * Orbital Round Authority - owns the evolution of an Orbital Orders round as a whole
  *
- * Owns whether the game runs, the banked and held points, each player's handover chain and
- * the final result. A game is one round. It sits beside the Arena and Order Selection Authorities: it reads
+ * Owns whether the round runs, the banked and held points, each player's handover chain and
+ * the final result. It sits beside the Arena and Order Selection Authorities: it reads
  * what the Arena Authority reports and the Order Selection Authority's transmission history, uses the Orbital Scoring
- * Policy for point values, the Orbital Pacing Policy for the game duration and the Transmission Schedule
+ * Policy for point values, the Orbital Pacing Policy for the round duration and the Transmission Schedule
  * Policy for the handover window, and announces the
  * conclusion as an intent, which the realization routes to the Arena Authority (end of execution) and to the
  * Order Selection Authority (cancel the selections).
  *
  * Points: an event's points are applied as the Scoring Policy's point effects say; points held for
  * an order are settled when the order ends, as the Scoring Policy decides for its end reason. An
- * order ends when the Arena Authority reports its ending, or with the round when the game concludes while it
+ * order ends when the Arena Authority reports its ending, or with the round when it concludes while it
  * still executes.
  *
  * Within one step, the step's events are scored before conclusion is checked, so a step due at
- * the end of the game still counts.
+ * the end of the round still counts.
  *
  * Handover chain: a successor H hands over from its predecessor F, the player's order that executed
  * last before H activated, when
@@ -49,7 +49,7 @@ namespace game_authority {
  * as HandoverGranted and earns the
  * Scoring Policy's bonus for its position in it, held for H like its food points: banked when H completes,
  * dropped when H ends otherwise, which breaks the chain. An order activating without handing over, an
- * interruption, the player's snake dying (whether or not an order was executing) and the end of the game
+ * interruption, the player's snake dying (whether or not an order was executing) and the end of the round
  * break the chain; a rejected order never executed and changes nothing.
  * F's held points are settled by F's own ending and are not affected by its successor.
  *
@@ -62,7 +62,7 @@ namespace game_authority {
  */
 
 /**
- * @brief Outcome of a concluded game
+ * @brief Outcome of a concluded round
  */
 struct Result {
   std::optional<PlayerId> winner;  // Highest banked score; empty for a draw
@@ -71,11 +71,11 @@ struct Result {
 };
 
 /**
- * @brief Intent announcing that the game concluded
+ * @brief Intent announcing that the round concluded
  *
- * Conclusion ends the game's time: no step follows the one that concluded the game.
+ * Conclusion ends the round's time: no step follows the one that concluded the round.
  */
-struct GameConcluded {
+struct RoundConcluded {
   RoundId round;
   Result result;
 };
@@ -91,7 +91,7 @@ struct ObservedStep {
 };
 
 /**
- * @brief A handover the Game Authority counted
+ * @brief A handover the Round Authority counted
  */
 struct HandoverGranted {
   PlayerId player;
@@ -109,13 +109,13 @@ struct HandoverGranted {
  */
 struct Chain {
   int length{0};        // Consecutive handovers of the current chain
-  int bonus_banked{0};  // Handover bonus banked so far over the whole game
+  int bonus_banked{0};  // Handover bonus banked so far over the whole round
   int bonus_held{0};    // Handover bonus held for the executing order, banked if it completes
   // Completion of the player's last executed order while no other order activated since and the snake
   // lives; a successor hands over from it only if transmitted at the first opportunity at or after it
   std::optional<StepId> open_completion;
   std::optional<StepId> last_activation;             // Activation of the player's last executed order
-  std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the game, by successor
+  std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the round, by successor
 };
 
 /**
@@ -131,10 +131,10 @@ enum class HandoverProspect;
 struct ProspectContext;
 
 /**
- * @brief Game state owned by the Orbital Game Authority
+ * @brief Round state owned by the Orbital Round Authority
  *
  * A value that callers store, pass and replace with the results of the transitions below. Its
- * fields are private: the game is read through the queries and evolves only through the
+ * fields are private: the round is read through the queries and evolves only through the
  * transitions.
  */
 class State {
@@ -142,7 +142,7 @@ class State {
   RoundId round_;
   StepId now_{0};                 // Last observed step
   Scores scores_;                 // Banked points per player, held points per order
-  std::optional<Result> result_;  // Set once the game concluded
+  std::optional<Result> result_;  // Set once the round concluded
 
   // Histories the handover chain is derived from
   std::map<PlayerId, std::vector<OrderTransmitted>> transmissions_;  // Learned transmissions per player
@@ -153,7 +153,7 @@ class State {
   friend State startRound(RoundId round, const std::vector<PlayerId>& players);
 
   // Transitions
-  friend std::tuple<State, std::vector<HandoverGranted>, std::optional<GameConcluded>> observeStep(
+  friend std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
       State state,
       StepId now,
       const std::vector<ActivationOutcome>& activations,
@@ -173,11 +173,11 @@ class State {
 // ============================================================================
 
 /**
- * @brief Start a game
+ * @brief Start a round
  *
  * @param round Identity of the round
  * @param players Players taking part, all starting with zero points
- * @return Running game
+ * @return Running round
  */
 State startRound(RoundId round, const std::vector<PlayerId>& players);
 
@@ -186,9 +186,9 @@ State startRound(RoundId round, const std::vector<PlayerId>& players);
 // ============================================================================
 
 /**
- * @brief Score one arena step and conclude the game if it is over
+ * @brief Score one arena step and conclude the round if it is over
  *
- * The game is over with the Pacing Policy's last step or when no snake is alive any more.
+ * The round is over with the Pacing Policy's last step or when no snake is alive any more.
  * Steps observed after conclusion change nothing.
  *
  * Activations of the step count as handovers as far as the activating orders' transmissions are
@@ -199,15 +199,15 @@ State startRound(RoundId round, const std::vector<PlayerId>& players);
  * can attribute food to an order that already ended; delivering complete steps once and in order
  * is the realization's guarantee.
  *
- * @param state Current game state
+ * @param state Current round state
  * @param now The observed step
  * @param activations Activation outcomes of the step
  * @param events Arena events of the step, in order
  * @param alive Players whose snake is still alive after the step
- * @return Tuple of (updated state, handovers counted with this step, conclusion intent if the game
+ * @return Tuple of (updated state, handovers counted with this step, conclusion intent if the round
  *         concluded with this step)
  */
-std::tuple<State, std::vector<HandoverGranted>, std::optional<GameConcluded>> observeStep(
+std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
     State state,
     StepId now,
     const std::vector<ActivationOutcome>& activations,
@@ -228,9 +228,9 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<GameConcluded>> ob
  * Admitted input: the Order Selection Authority's transmissions of this round, in any order relative to the
  * steps.
  *
- * @param state Current game state
+ * @param state Current round state
  * @param transmitted The transmission
- * @return Tuple of (updated game state, handovers counted now)
+ * @return Tuple of (updated round state, handovers counted now)
  */
 std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state, const OrderTransmitted& transmitted);
 
@@ -239,10 +239,10 @@ std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state,
 // ============================================================================
 
 /**
- * @brief Whether the game is still running (not yet concluded)
+ * @brief Whether the round is still running (not yet concluded)
  *
- * @param state Current game state
- * @return True until the game concluded
+ * @param state Current round state
+ * @return True until the round concluded
  */
 bool isRunning(const State& state);
 
@@ -257,18 +257,18 @@ struct PlayerScore {
 };
 
 /**
- * @brief Projection of the game state for presentation
+ * @brief Projection of the round state for presentation
  */
 struct View {
   std::map<PlayerId, PlayerScore> players;
-  int remaining_steps;  // Steps still to come up to the last step of the game
+  int remaining_steps;  // Steps still to come up to the last step of the round
   std::optional<Result> result;
 };
 
 /**
- * @brief Project the game state
+ * @brief Project the round state
  *
- * @param state Current game state
+ * @param state Current round state
  * @return Points per player, remaining steps and the result once concluded
  */
 View view(const State& state);
@@ -299,12 +299,12 @@ struct ProspectContext {
  * The predecessor is the executing order, completing as expected, or else the last completed order
  * while its completion is open. A choice made now hands over if the opportunity of its submission is the
  * first opportunity after that completion (both Transmission Schedule Policy): the window. The
- * game concludes at the end of its duration before anything is transmitted then, so a window whose
+ * round concludes at the end of its duration before anything is transmitted then, so a window whose
  * opportunity falls at or after that end offers nothing. A transmitted order waiting for activation takes over first,
  * so nothing chosen now hands over from the predecessor. A selection hands over only if it replaced none and was
  * submitted at or after the predecessor's activation, as for a counted handover.
  *
- * @param state Current game state
+ * @param state Current round state
  * @param player The player
  * @param context The player's orders and current step as the other owners know them
  * @return NONE after conclusion, outside the window and when nothing chosen now could hand over;
@@ -312,6 +312,6 @@ struct ProspectContext {
  */
 HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
 
-}  // namespace game_authority
+}  // namespace round_authority
 }  // namespace orbital
 }  // namespace snake
