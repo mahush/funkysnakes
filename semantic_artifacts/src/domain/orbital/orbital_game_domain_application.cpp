@@ -116,7 +116,7 @@ Observations withViews(Observations observations, const State& state) {
                                round_authority::view(*state.game),
                                pacing_policy::STEP_INTERVAL,
                                pacing_policy::LAST_STEP,
-                               transmission_schedule_policy::opportunitiesOfGame(),
+                               transmission_schedule_policy::opportunitiesOfRound(),
                                std::move(completions),
                                std::move(selected_routes),
                                std::move(transmitted_routes),

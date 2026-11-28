@@ -13,10 +13,10 @@ namespace transmission_schedule_policy {
 /**
  * Transmission Schedule Policy - decides when the orbital link offers a transmission opportunity
  *
- * Stateless decision on the game's steps. The first opportunity falls on the first arena step; the
- * interval from one opportunity to the next shrinks linearly over the game, from the longest interval
+ * Stateless decision on the round's steps. The first opportunity falls on the first arena step; the
+ * interval from one opportunity to the next shrinks linearly over the round, from the longest interval
  * at its start to the shortest at its end, taken at the earlier opportunity and rounded to the
- * nearest whole number of steps, so the link grows busier as the game goes on. With 200 ms steps the
+ * nearest whole number of steps, so the link grows busier as the round goes on. With 200 ms steps the
  * shortest interval comes out as 3 steps, 0.6 s.
  *
  * An order passes three events: it is submitted (selected, still replaceable), transmitted at an opportunity
@@ -28,15 +28,15 @@ namespace transmission_schedule_policy {
  * at an opportunity is the Order Selection Authority's; the Policy keeps no orders.
  */
 
-constexpr std::chrono::milliseconds MIN_INTERVAL{500};   // At the end of the game
-constexpr std::chrono::milliseconds MAX_INTERVAL{4000};  // At the start of the game
+constexpr std::chrono::milliseconds MIN_INTERVAL{500};   // At the end of the round
+constexpr std::chrono::milliseconds MAX_INTERVAL{4000};  // At the start of the round
 constexpr StepId FIRST_OPPORTUNITY{1};
 
 /**
  * @brief Number of steps from an opportunity to the next one
  *
  * @param opportunity Step of an opportunity (not negative)
- * @return Steps on the line from MAX_INTERVAL at the start of the game down to MIN_INTERVAL at its end
+ * @return Steps on the line from MAX_INTERVAL at the start of the round down to MIN_INTERVAL at its end
  *         (and after it), linear in the opportunity's time, rounded to the nearest whole number of steps
  *         (halves round up), at least one: 20 steps at the start, 3 at the end
  */
@@ -124,11 +124,11 @@ constexpr StepId firstOpportunityAfterCompletion(StepId completed_in) { return f
 constexpr StepId opportunityOfSubmission(StepId submitted_in) { return nextOpportunityAfter(submitted_in); }
 
 /**
- * @brief Every opportunity of a game
+ * @brief Every opportunity of a round
  *
- * @return Steps of the opportunities up to the last step of the game (Pacing Policy), in step order; computed once
+ * @return Steps of the opportunities up to the last step of the round (Pacing Policy), in step order; computed once
  */
-inline const std::vector<StepId>& opportunitiesOfGame() {
+inline const std::vector<StepId>& opportunitiesOfRound() {
   static const std::vector<StepId> opportunities = [] {
     std::vector<StepId> result;
     for (StepId opportunity = FIRST_OPPORTUNITY; opportunity <= pacing_policy::LAST_STEP;

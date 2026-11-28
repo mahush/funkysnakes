@@ -476,8 +476,8 @@ TEST_F(HostCompositionTest, RecordsRoundConcludedReceiptAfterConclusion) {
   runToConclusion();
 
   // When: A's transmission of the last opportunity arrives
-  const OrderTransmitted transmitted =
-      makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, transmission_schedule_policy::opportunitiesOfGame().back().value);
+  const OrderTransmitted transmitted = makeOrderTransmitted(
+      PLAYER_A, 1, Point{12, 8}, transmission_schedule_policy::opportunitiesOfRound().back().value);
   host_.forward(transmitted);
 
   // Then: its receipt is recorded with the refusal ROUND_CONCLUDED, and nothing waits

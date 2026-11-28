@@ -22,9 +22,9 @@ class TransmissionScheduleInterval : public ::testing::TestWithParam<IntervalCas
 
 }  // namespace
 
-/// @brief The interval shrinks from 4 s (20 steps) at the start of the game to 0.5 s at its end, always a whole
+/// @brief The interval shrinks from 4 s (20 steps) at the start of the round to 0.5 s at its end, always a whole
 /// number of 200 ms steps, so the end comes out as 3 steps, 0.6 s
-TEST_P(TransmissionScheduleInterval, ShrinksLinearlyOverGameRoundedToSteps) {
+TEST_P(TransmissionScheduleInterval, ShrinksLinearlyOverRoundInWholeSteps) {
   // When: the interval after an opportunity is computed
   int interval = transmission_schedule_policy::intervalAfter(GetParam().opportunity);
 
@@ -32,7 +32,7 @@ TEST_P(TransmissionScheduleInterval, ShrinksLinearlyOverGameRoundedToSteps) {
   EXPECT_EQ(interval, GetParam().expected_interval);
 }
 
-INSTANTIATE_TEST_SUITE_P(Game,
+INSTANTIATE_TEST_SUITE_P(Round,
                          TransmissionScheduleInterval,
                          ::testing::Values(IntervalCase{StepId{0}, 20},
                                            IntervalCase{StepId{150}, 16},
@@ -79,8 +79,8 @@ TEST(TransmissionSchedulePolicy, OffersOpportunityAfterLongestInterval) {
   EXPECT_TRUE(opportunity);
 }
 
-/// @brief Near the end of the game the opportunities chain at the shortest interval
-TEST(TransmissionSchedulePolicy, OffersOpportunityEveryThirdStepAtEndOfGame) {
+/// @brief Near the end of the round the opportunities chain at the shortest interval
+TEST(TransmissionSchedulePolicy, OffersOpportunityEveryThirdStepAtEndOfRound) {
   // When: the opportunity at step 596 and the step after it are checked
   bool at_opportunity = transmission_schedule_policy::isOpportunity(StepId{596});
   bool after_it = transmission_schedule_policy::isOpportunity(StepId{597});
@@ -186,11 +186,11 @@ TEST(TransmissionSchedulePolicy, OffersFirstOpportunityFromStepBetweenOpportunit
   EXPECT_EQ(first, StepId{21});
 }
 
-/// @section transmission_schedule_policy::opportunitiesOfGame
+/// @section transmission_schedule_policy::opportunitiesOfRound
 
-TEST(TransmissionSchedulePolicy, SchedulesSeventyOneOpportunitiesPerGame) {
-  // When: the opportunities of a game are listed
-  const std::vector<StepId>& opportunities = transmission_schedule_policy::opportunitiesOfGame();
+TEST(TransmissionSchedulePolicy, SchedulesSeventyOneOpportunitiesPerRound) {
+  // When: the opportunities of a round are listed
+  const std::vector<StepId>& opportunities = transmission_schedule_policy::opportunitiesOfRound();
 
   // Then: there are 71, from step 1 to step 599
   ASSERT_EQ(opportunities.size(), 71U);
