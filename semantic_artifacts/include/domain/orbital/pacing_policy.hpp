@@ -9,9 +9,9 @@ namespace orbital {
 namespace pacing_policy {
 
 /**
- * Orbital Pacing Policy - decides the pace of an Orbital Orders game
+ * Orbital Pacing Policy - decides the pace of an Orbital Orders round
  *
- * Stateless decisions on the game timeline: how often the arena steps and how long a game lasts.
+ * Stateless decisions on the round timeline: how often the arena steps and how long a round lasts.
  * It keeps no clock and concludes nothing.
  *
  * Step k spans the time from the arena's k-th movement up to its next one; step 0 spans the time from
@@ -22,7 +22,7 @@ namespace pacing_policy {
 // Interval between arena steps; steps fall due at its multiples, the first one interval after round start
 constexpr std::chrono::milliseconds STEP_INTERVAL{200};
 
-// Time limit of a game, counted from round start
+// Time limit of a round, counted from round start
 constexpr std::chrono::minutes GAME_DURATION{2};
 
 // Step that falls due when the time limit is reached; no step follows it

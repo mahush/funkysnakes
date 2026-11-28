@@ -37,7 +37,7 @@ void PhoneComposition::transmitAtDueOpportunities(std::chrono::milliseconds host
   if (phase_ != GamePhase::RUNNING) {
     return;
   }
-  const std::vector<StepId>& opportunities = transmission_schedule_policy::opportunitiesOfGame();
+  const std::vector<StepId>& opportunities = transmission_schedule_policy::opportunitiesOfRound();
   while (next_opportunity_ < opportunities.size() &&
          game_->t0 + pacing_policy::timeOfStep(opportunities[next_opportunity_]) <= host_time) {
     auto [selections, transmissions] =
