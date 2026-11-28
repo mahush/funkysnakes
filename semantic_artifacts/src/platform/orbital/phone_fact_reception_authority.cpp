@@ -1,4 +1,4 @@
-#include "platform/orbital/transmission_reception_authority.hpp"
+#include "platform/orbital/phone_fact_reception_authority.hpp"
 
 #include <map>
 #include <optional>
@@ -10,7 +10,7 @@
 namespace snake {
 namespace orbital {
 namespace platform {
-namespace transmission_reception_authority {
+namespace phone_fact_reception_authority {
 
 namespace {
 
@@ -95,7 +95,7 @@ std::optional<Refusal> receive(const State& state, const OrderSubmitted& /* subm
 
 std::vector<OrderTransmitted> waiting(const State& state) { return state.waiting_; }
 
-}  // namespace transmission_reception_authority
+}  // namespace phone_fact_reception_authority
 }  // namespace platform
 }  // namespace orbital
 }  // namespace snake

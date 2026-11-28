@@ -11,10 +11,10 @@
 namespace snake {
 namespace orbital {
 namespace platform {
-namespace transmission_reception_authority {
+namespace phone_fact_reception_authority {
 
 /**
- * Transmission Reception Authority - owns which of a phone's facts take effect on arrival, and which transmissions of a
+ * Phone Fact Reception Authority - owns which of a phone's facts take effect on arrival, and which transmissions of a
  * round wait for their step
  *
  * Platform Authority: where a phone's facts travel over a link, they can arrive early or late, also before the round
@@ -76,7 +76,7 @@ struct DiscardedTransmission {
 };
 
 /**
- * @brief Reception state owned by the Transmission Reception Authority
+ * @brief Reception state owned by the Phone Fact Reception Authority
  *
  * A value that callers store, pass and replace with the results of the transitions below. Its fields are private: it
  * is read through the queries and evolves only through the transitions.
@@ -201,7 +201,7 @@ std::optional<Refusal> receive(const State& state, const OrderSubmitted& submitt
  */
 std::vector<OrderTransmitted> waiting(const State& state);
 
-}  // namespace transmission_reception_authority
+}  // namespace phone_fact_reception_authority
 }  // namespace platform
 }  // namespace orbital
 }  // namespace snake

@@ -20,7 +20,7 @@ namespace placement_link {
  * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
  *
  * Platform code without meaning. Every link delivers its messages as their receivers admit them; for the host that is
- * the Transmission Reception Authority's admitted input. A transport that resends, for instance after a reconnect, does
+ * the Phone Fact Reception Authority's admitted input. A transport that resends, for instance after a reconnect, does
  * not do that by itself.
  */
 

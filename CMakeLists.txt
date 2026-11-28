@@ -168,8 +168,8 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_transmission_schedule_policy.cpp
     tests/test_orbital_transmission_participation_policy.cpp
     semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
-    tests/test_orbital_transmission_reception_authority.cpp
-    semantic_artifacts/src/platform/orbital/transmission_reception_authority.cpp
+    tests/test_orbital_phone_fact_reception_authority.cpp
+    semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
     tests/test_orbital_phone_composition.cpp
     realizations/orbital_loopback/phone_composition.cpp
     tests/test_orbital_admission_policy.cpp
