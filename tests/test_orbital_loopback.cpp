@@ -92,10 +92,10 @@ using SubmissionsByStep = std::map<int, std::vector<std::pair<PlayerId, Point>>>
 struct WholeGame {
   std::vector<ComparableViews> reference_views;  // After every step and its submissions
   std::vector<ComparableViews> host_views;
-  std::vector<game_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
-  std::vector<game_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
-  std::vector<game_authority::GameConcluded> reference_conclusions;
-  std::vector<game_authority::GameConcluded> host_conclusions;
+  std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
+  std::vector<round_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
+  std::vector<round_authority::RoundConcluded> reference_conclusions;
+  std::vector<round_authority::RoundConcluded> host_conclusions;
 };
 
 /**
@@ -190,8 +190,8 @@ TEST(OrbitalLoopback, CountsHandoverChainAsDomainApplicationDoes) {
   // Then: the reference counts a chain of two handovers, the second with twice the bonus, the host counts the same,
   //       and the views agree after every step
   EXPECT_EQ(game.reference_handovers,
-            (std::vector<game_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10},
-                                                          {PLAYER_A, OrderNumber{3}, 2, 20}}));
+            (std::vector<round_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10},
+                                                           {PLAYER_A, OrderNumber{3}, 2, 20}}));
   EXPECT_EQ(game.host_handovers, game.reference_handovers);
   EXPECT_EQ(game.host_views, game.reference_views);
 }

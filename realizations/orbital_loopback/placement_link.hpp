@@ -2,9 +2,9 @@
 
 #include <chrono>
 
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
+#include "domain/orbital/round_authority.hpp"
 
 namespace snake {
 namespace orbital {
@@ -16,7 +16,7 @@ namespace placement_link {
  *
  * A placement link connects two placements of one realization. It carries the owners' facts that the canonical
  * composition passes directly: the device forwards what its player's Order Selection Authority published, and the host
- * tells the device that the game started and that the Game Authority concluded it. It is not a system boundary: both
+ * tells the device that the game started and that the Round Authority concluded it. It is not a system boundary: both
  * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
  *
  * Platform code without meaning. Every link delivers its messages as their receivers admit them; for the host that is
@@ -63,9 +63,9 @@ class HostToPhone {
   virtual void gameStarted(const GameStarted& started) = 0;
 
   /**
-   * @brief The Game Authority concluded the game
+   * @brief The Round Authority concluded the game
    */
-  virtual void concluded(const game_authority::GameConcluded& concluded) = 0;
+  virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 };
 
 }  // namespace placement_link

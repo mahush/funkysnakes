@@ -59,7 +59,7 @@ struct RecordingPhone : placement_link::HostToPhone {
     starts.push_back(started);
   }
 
-  void concluded(const game_authority::GameConcluded& concluded) override {
+  void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back(name + ".concluded");
     conclusions.push_back(concluded);
   }
@@ -67,7 +67,7 @@ struct RecordingPhone : placement_link::HostToPhone {
   std::string name;
   std::vector<std::string>& calls;  // Shared with the players' side
   std::vector<GameStarted> starts;
-  std::vector<game_authority::GameConcluded> conclusions;
+  std::vector<round_authority::RoundConcluded> conclusions;
 };
 
 // A players' side that forwards a submission record to the host as soon as it learns of the first step

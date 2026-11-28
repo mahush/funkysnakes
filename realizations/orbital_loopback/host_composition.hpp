@@ -11,10 +11,10 @@
 #include "domain/common/players.hpp"
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/arena_authority.hpp"
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 #include "orbital_loopback/placement_link.hpp"
 #include "platform/orbital/phone_fact_reception_authority.hpp"
 
@@ -28,10 +28,10 @@ namespace loopback {
 struct TransmissionReceipt {
   OrderTransmitted transmitted;
   std::optional<platform::phone_fact_reception_authority::Refusal> refusal;  // Empty if it was received
-  // Handovers the Game Authority counted on learning it, which it does only for a received transmission; none under the
-  // admitted input, where a transmission is learned before the step that activates its order, so its handovers come
+  // Handovers the Round Authority counted on learning it, which it does only for a received transmission; none under
+  // the admitted input, where a transmission is learned before the step that activates its order, so its handovers come
   // with that step's report
-  std::vector<game_authority::HandoverGranted> handovers;
+  std::vector<round_authority::HandoverGranted> handovers;
 
   bool operator==(const TransmissionReceipt& other) const noexcept {
     return transmitted == other.transmitted && refusal == other.refusal && handovers == other.handovers;
@@ -62,7 +62,7 @@ struct Record {
 };
 
 /**
- * Host composition - the host of the distributed Orbital realization: Arena, Game and Phone Fact Reception
+ * Host composition - the host of the distributed Orbital realization: Arena, Round and Phone Fact Reception
  * Authorities and a selection view projected from the players' devices, with a composition of its own
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the host supplies the host time and the
@@ -78,9 +78,9 @@ struct Record {
  * - A forwarded record takes effect as the Phone Fact Reception Authority receives it; its receipt is recorded.
  * - A received submission record shows the order in the selection view.
  * - A received transmission ends showing the player's selection, waits for its step (Phone Fact Reception
- *   Authority) and is learned (Game Authority).
+ *   Authority) and is learned (Round Authority).
  * - Each step: the orders that take part (Phone Fact Reception Authority) → step (Arena Authority) → score, advance
- *   handover chains and check end (Game Authority) → if concluded: end execution (Arena Authority) → clear the
+ *   handover chains and check end (Round Authority) → if concluded: end execution (Arena Authority) → clear the
  *   selection view → discard what still waits (Phone Fact Reception Authority); late, superseded and discarded
  *   transmissions are recorded. After the conclusion's report, every device learns of it.
  *
@@ -127,7 +127,7 @@ class HostComposition : public placement_link::PhoneToHost {
    * @brief Run every step that is due by the given host time
    *
    * Runs, in step order, every step that has not run yet and whose time (Pacing Policy, from t0) the host time has
-   * reached. Carries out the Game Authority's conclusion (see game_authority::GameConcluded): no step runs after the
+   * reached. Carries out the Round Authority's conclusion (see round_authority::RoundConcluded): no step runs after the
    * step that concluded the game. A time by which no further step is due, also one earlier than before, runs no step.
    * Before a game has started nothing changes and nothing is reported.
    *
@@ -159,7 +159,7 @@ class HostComposition : public placement_link::PhoneToHost {
    */
   struct State {
     std::optional<arena_authority::State> arena;  // Empty until a game started
-    std::optional<game_authority::State> game;
+    std::optional<round_authority::State> game;
     platform::phone_fact_reception_authority::State reception{platform::phone_fact_reception_authority::initial()};
     order_selection_authority::View selections;  // Projected from the devices' records
     std::chrono::milliseconds t0{0};             // Host game clock when the game started

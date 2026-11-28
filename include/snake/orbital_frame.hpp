@@ -53,9 +53,9 @@ struct Cell {
 using CellGrid = std::vector<std::vector<Cell>>;
 
 /**
- * @brief What choosing a successor would earn the player right now, as the Game Authority decides it
+ * @brief What choosing a successor would earn the player right now, as the Round Authority decides it
  */
-using HandoverHint = orbital::game_authority::HandoverProspect;
+using HandoverHint = orbital::round_authority::HandoverProspect;
 
 /**
  * @brief Everything the panel of one player shows

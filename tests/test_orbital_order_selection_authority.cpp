@@ -110,7 +110,7 @@ TEST(OrderSelectionAuthority, KeepsSelectionsOfOtherPlayers) {
             (Selection{Order{ROUND, b, PLAYER_B, Point{8, 1}}, StepId{0}, std::nullopt}));
 }
 
-/// @brief The submission step is the domain fact the Game Authority relates to the Arena Authority's history
+/// @brief The submission step is the domain fact the Round Authority relates to the Arena Authority's history
 TEST(OrderSelectionAuthority, PublishesSubmissionWithItsTargetAndStep) {
   // When: player A submits an order in step 6
   auto [state, submitted] = order_selection_authority::submit(order_selection_authority::startRound(ROUND),

@@ -29,7 +29,7 @@ namespace phone_fact_reception_authority {
  * different phones may arrive in any order. A transport that resends, for instance after a reconnect, does not keep
  * the guarantee by itself.
  *
- * It owns no selection (Order Selection Authority), decides no activation (Arena Authority) and no points (Game
+ * It owns no selection (Order Selection Authority), decides no activation (Arena Authority) and no points (Round
  * Authority), and keeps no outcome of an order it handed over.
  */
 

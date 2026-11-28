@@ -1,6 +1,6 @@
 // Orbital Orders domain runner: plays the defining histories through the Domain Application and
 // prints what happened, step by step: selections and transmissions (Order Selection Authority), activations and
-// endings (Arena Authority) and the resulting score and handover chain (Game Authority). No actors, timers, networking
+// endings (Arena Authority) and the resulting score and handover chain (Round Authority). No actors, timers, networking
 // or rendering. Each history starts in a small hand-picked world through the Domain Application's test
 // setup seam, so the traces are reference-only (see TestAccess).
 
@@ -133,12 +133,12 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
     }
   }
 
-  void concluded(const game_authority::GameConcluded& /* concluded */) override { std::cout << "  game over\n"; }
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override { std::cout << "  game over\n"; }
 
   void viewsUpdated(const game_boundary::Views& views) override {
     step_interval_ = views.step_interval;
     if (stepped_) {
-      const game_authority::PlayerScore& score = views.game.players.at(PLAYER_A);
+      const round_authority::PlayerScore& score = views.game.players.at(PLAYER_A);
       std::cout << "            A: banked " << score.banked << ", held " << score.held << ", chain " << score.chain
                 << " (next handover +" << score.next_handover << ")\n";
       stepped_ = false;

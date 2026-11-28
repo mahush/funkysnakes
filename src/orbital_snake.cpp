@@ -105,12 +105,12 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void stepReported(const orbital::game_boundary::StepReport& step) override {
-    for (const orbital::game_authority::HandoverGranted& handover : step.handovers) {
+    for (const orbital::round_authority::HandoverGranted& handover : step.handovers) {
       granted_[handover.player] = handover.bonus;
     }
   }
   void ordersEndedWithRound(const orbital::ArenaEvents& /* events */) override {}
-  void concluded(const orbital::game_authority::GameConcluded& /* concluded */) override {}
+  void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
   void viewsUpdated(const Views& views) override { views_ = views; }
 
   // Views of the current game; the game reports them once it started

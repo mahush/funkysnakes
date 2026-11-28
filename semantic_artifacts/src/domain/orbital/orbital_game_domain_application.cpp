@@ -28,12 +28,12 @@ using mechanics::Observations;
 
 bool isStarted(const State& state) { return state.game.has_value(); }
 
-// Phase of the game, read from whether one started and from the Game Authority
+// Phase of the game, read from whether one started and from the Round Authority
 GamePhase phaseOf(const State& state) {
   if (!isStarted(state)) {
     return GamePhase::NOT_STARTED;
   }
-  return game_authority::isRunning(*state.game) ? GamePhase::RUNNING : GamePhase::CONCLUDED;
+  return round_authority::isRunning(*state.game) ? GamePhase::RUNNING : GamePhase::CONCLUDED;
 }
 
 // Route an order to each player's target would get from the snake's current position
@@ -75,15 +75,15 @@ std::map<PlayerId, StepId> expectedCompletions(const arena_authority::State& are
   return completions;
 }
 
-// What choosing a successor would earn each player now, as the Game Authority decides it from the player's
+// What choosing a successor would earn each player now, as the Round Authority decides it from the player's
 // executing order (Arena Authority), selection (Order Selection Authority) and transmitted orders
-std::map<PlayerId, game_authority::HandoverProspect> handoverProspects(
+std::map<PlayerId, round_authority::HandoverProspect> handoverProspects(
     const State& state,
     const order_selection_authority::View& selections,
     const std::map<PlayerId, StepId>& completions) {
-  std::map<PlayerId, game_authority::HandoverProspect> prospects;
+  std::map<PlayerId, round_authority::HandoverProspect> prospects;
   for (const PlayerId& player : arena_authority::alivePlayers(*state.arena)) {
-    game_authority::ProspectContext context{
+    round_authority::ProspectContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
     if (auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
@@ -96,7 +96,7 @@ std::map<PlayerId, game_authority::HandoverProspect> handoverProspects(
         std::any_of(state.transmitted.begin(), state.transmitted.end(), [&player](const OrderTransmitted& sent) {
           return sent.player == player;
         });
-    prospects[player] = game_authority::handoverProspect(*state.game, player, context);
+    prospects[player] = round_authority::handoverProspect(*state.game, player, context);
   }
   return prospects;
 }
@@ -109,11 +109,11 @@ Observations withViews(Observations observations, const State& state) {
     std::map<PlayerId, std::vector<Direction>> transmitted_routes =
         routesTo(*state.arena, mechanics::transmittedTargets(state.transmitted));
     std::map<PlayerId, StepId> completions = expectedCompletions(*state.arena);
-    std::map<PlayerId, game_authority::HandoverProspect> prospects = handoverProspects(state, selections, completions);
+    std::map<PlayerId, round_authority::HandoverProspect> prospects = handoverProspects(state, selections, completions);
     observations.views = Views{arena_authority::view(*state.arena),
                                std::move(selections),
                                state.transmitted,
-                               game_authority::view(*state.game),
+                               round_authority::view(*state.game),
                                pacing_policy::STEP_INTERVAL,
                                pacing_policy::LAST_STEP,
                                transmission_schedule_policy::opportunitiesOfGame(),
@@ -133,8 +133,8 @@ std::vector<PlayerId> playersOf(const arena_authority::RoundSetup& setup) {
   return players;
 }
 
-// Carry out the Game Authority's conclusion intent: end execution, then cancel the selections
-std::tuple<State, Observations> conclude(State state, const game_authority::GameConcluded& concluded) {
+// Carry out the Round Authority's conclusion intent: end execution, then cancel the selections
+std::tuple<State, Observations> conclude(State state, const round_authority::RoundConcluded& concluded) {
   auto [arena, end_events] = arena_authority::endRound(std::move(*state.arena));
   state.arena = std::move(arena);
   state.selections = order_selection_authority::cancel(std::move(*state.selections));
@@ -154,7 +154,7 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   state.transmitted = std::move(waiting);
   auto [arena, activations, events] = arena_authority::tick(random_int_fn, std::move(*state.arena), released);
   state.arena = std::move(arena);
-  auto [game, handovers, concluded] = game_authority::observeStep(
+  auto [game, handovers, concluded] = round_authority::observeStep(
       std::move(*state.game), step, activations, events, arena_authority::alivePlayers(*state.arena));
   state.game = std::move(game);
 
@@ -169,9 +169,10 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
     state.selections = std::move(selections);
     state.transmitted.insert(state.transmitted.end(), transmissions.begin(), transmissions.end());
     for (const OrderTransmitted& transmitted : transmissions) {
-      auto [game_with_transmission, granted] = game_authority::observeTransmission(std::move(*state.game), transmitted);
+      auto [game_with_transmission, granted] =
+          round_authority::observeTransmission(std::move(*state.game), transmitted);
       state.game = std::move(game_with_transmission);
-      std::vector<game_authority::HandoverGranted>& reported = observations.steps.back().handovers;
+      std::vector<round_authority::HandoverGranted>& reported = observations.steps.back().handovers;
       reported.insert(reported.end(), granted.begin(), granted.end());
     }
     observations.steps.back().transmissions = std::move(transmissions);
@@ -193,7 +194,7 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
   state.arena = arena_authority::startRound(random_int_fn, setup);
   state.selections = order_selection_authority::startRound(setup.round);
   state.transmitted.clear();
-  state.game = game_authority::startRound(setup.round, playersOf(setup));
+  state.game = round_authority::startRound(setup.round, playersOf(setup));
   state.clock = VirtualClock{};
   Observations observations = withViews({}, state);
   return {std::move(state), std::move(observations)};
@@ -233,13 +234,13 @@ std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn,
   }
 
   const std::chrono::milliseconds until = state.clock.now + elapsed.duration;
-  while (game_authority::isRunning(*state.game) && state.clock.next_step <= until) {
+  while (round_authority::isRunning(*state.game) && state.clock.next_step <= until) {
     state.clock.now = state.clock.next_step;
     auto [next, step_observations] = runStep(random_int_fn, std::move(state));
     state = std::move(next);
     observations = appendObservations(std::move(observations), std::move(step_observations));
   }
-  if (game_authority::isRunning(*state.game)) {
+  if (round_authority::isRunning(*state.game)) {
     state.clock.now = until;
   }
 

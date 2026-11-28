@@ -10,10 +10,10 @@
 #include "domain/common/players.hpp"
 #include "domain/orbital/arena_authority.hpp"
 #include "domain/orbital/arena_events.hpp"
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 
 namespace snake {
 namespace orbital {
@@ -111,8 +111,8 @@ struct StepReport {
   StepId step;
   std::vector<ActivationOutcome> activations;
   ArenaEvents events;
-  std::vector<OrderTransmitted> transmissions;             // Orders transmitted at the end of the step
-  std::vector<game_authority::HandoverGranted> handovers;  // Handovers the Game Authority counted with the step
+  std::vector<OrderTransmitted> transmissions;              // Orders transmitted at the end of the step
+  std::vector<round_authority::HandoverGranted> handovers;  // Handovers the Round Authority counted with the step
 };
 
 /**
@@ -129,14 +129,14 @@ struct Views {
   arena_authority::View arena;
   order_selection_authority::View selections;
   std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
-  game_authority::View game;
+  round_authority::View game;
   std::chrono::milliseconds step_interval;                        // Interval between arena steps (Pacing Policy)
   StepId last_step;                                               // Last step of the game (Pacing Policy)
   std::vector<StepId> transmission_schedule;                      // Every opportunity of the game, in step order
   std::map<PlayerId, StepId> expected_completions;                // Step each executing order is expected to complete
   std::map<PlayerId, std::vector<Direction>> selected_routes;     // Route each selected order would get now
   std::map<PlayerId, std::vector<Direction>> transmitted_routes;  // Route each transmitted order would get now
-  std::map<PlayerId, game_authority::HandoverProspect> handover_prospects;  // What choosing a successor earns now
+  std::map<PlayerId, round_authority::HandoverProspect> handover_prospects;  // What choosing a successor earns now
 };
 
 // ============================================================================
@@ -220,7 +220,7 @@ class PlayersEndOutbound {
    *
    * @param concluded Its result
    */
-  virtual void concluded(const game_authority::GameConcluded& concluded) = 0;
+  virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 
   /**
    * @brief Views after an interaction or execution input, once the game started

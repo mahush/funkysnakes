@@ -20,7 +20,7 @@ using game_boundary::SubmissionRejectionReason;
  *   is rejected, each with its own reason
  *
  * What an admitted interaction does is decided by the Authorities it reaches. Whether the game is
- * running or concluded is the Game Authority's.
+ * running or concluded is the Round Authority's.
  */
 
 /**
@@ -28,8 +28,8 @@ using game_boundary::SubmissionRejectionReason;
  */
 enum class GamePhase {
   NOT_STARTED,  // No game has started yet
-  RUNNING,      // The game has started and not concluded (Game Authority)
-  CONCLUDED     // The game has concluded (Game Authority)
+  RUNNING,      // The game has started and not concluded (Round Authority)
+  CONCLUDED     // The game has concluded (Round Authority)
 };
 
 /**

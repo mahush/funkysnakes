@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "domain/orbital/arena_events.hpp"
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
+#include "domain/orbital/round_authority.hpp"
 
 namespace snake {
 namespace orbital {
@@ -26,7 +26,7 @@ struct Observations {
   std::optional<OrderSubmitted> submitted;  // For an accepted Submit: the Order Selection Authority's submission record
   std::vector<game_boundary::StepReport> steps;  // Every step that ran, oldest first
   ArenaEvents end_of_round_events;               // Orders ended because the game concluded
-  std::optional<game_authority::GameConcluded> concluded;
+  std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;  // Views after the interaction, once started
 };
 

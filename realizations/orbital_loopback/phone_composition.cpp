@@ -25,7 +25,7 @@ void PhoneComposition::gameStarted(const placement_link::GameStarted& started) {
   phase_ = GamePhase::RUNNING;
 }
 
-void PhoneComposition::concluded(const game_authority::GameConcluded& /*concluded*/) {
+void PhoneComposition::concluded(const round_authority::RoundConcluded& /*concluded*/) {
   if (phase_ != GamePhase::RUNNING) {
     return;
   }

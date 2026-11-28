@@ -9,10 +9,10 @@
 
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/arena_authority.hpp"
-#include "domain/orbital/game_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/pacing_policy.hpp"
+#include "domain/orbital/round_authority.hpp"
 
 namespace snake {
 namespace orbital {
@@ -25,7 +25,7 @@ using game_boundary::Submit;
 /**
  * Orbital Game Domain Application - canonical single-process realization of Orbital Orders
  *
- * Composes the Arena, Order Selection and Game Authorities and their Policies without actors, timers,
+ * Composes the Arena, Order Selection and Round Authorities and their Policies without actors, timers,
  * networking or rendering. The owners hold all of the game's meaning and stay pure; the Domain
  * Application keeps the game's state, routes interactions and Authority outputs mechanically through
  * pure composition, and makes no gameplay decision of its own. Its only effects are calls of the
@@ -50,10 +50,10 @@ using game_boundary::Submit;
  * submission is selected (Order Selection Authority) in the step the clock is in (Pacing Policy). Each step that
  * falls due runs:
  *   transmitted orders that take part in the step (Transmission Schedule Policy) → step (Arena Authority)
- *   → score, advance handover chains and check end (Game Authority)
+ *   → score, advance handover chains and check end (Round Authority)
  *   → if concluded: end execution (Arena Authority) → cancel the selections (Order Selection Authority)
  *   → otherwise, at an opportunity of the Transmission Schedule Policy: transmit the selections
- *     (Order Selection Authority) → learn the transmissions (Game Authority)
+ *     (Order Selection Authority) → learn the transmissions (Round Authority)
  * So a transmitted order is tried at the step after its transmission, before that step's movement, and
  * the Arena Authority decides its outcome in that step. No transmitted order is left at the conclusion.
  * Which step a submission belongs to is the Pacing Policy's answer for the clock's time (see pacing_policy::stepAt).
@@ -130,7 +130,7 @@ struct State {
   std::optional<arena_authority::State> arena;  // Empty until a game started
   std::optional<order_selection_authority::State> selections;
   std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
-  std::optional<game_authority::State> game;
+  std::optional<round_authority::State> game;
   VirtualClock clock;
 };
 
@@ -180,7 +180,7 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   /**
    * @brief Let game time pass: run every arena step that falls due
    *
-   * Carries out the Game Authority's conclusion (see game_authority::GameConcluded): the clock stops
+   * Carries out the Round Authority's conclusion (see round_authority::RoundConcluded): the clock stops
    * at the step that concluded the game, and time passing afterwards changes nothing. Before a game
    * has started there is no game time: nothing changes and nothing is reported. A negative elapsed
    * time is refused before anything changes.
