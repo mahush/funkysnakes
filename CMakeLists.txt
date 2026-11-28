@@ -89,7 +89,7 @@ add_executable(orbital_domain_runner
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-  semantic_artifacts/src/domain/orbital/pursuit_policy.cpp
+  semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
   semantic_artifacts/src/domain/common/snake_model.cpp
@@ -119,7 +119,7 @@ add_executable(orbital_snake
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-  semantic_artifacts/src/domain/orbital/pursuit_policy.cpp
+  semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
   semantic_artifacts/src/domain/common/snake_model.cpp
@@ -176,7 +176,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_loopback.cpp
     realizations/orbital_loopback/host_composition.cpp
     tests/test_orbital_admission_policy.cpp
-    tests/test_orbital_pursuit_policy.cpp
+    tests/test_orbital_routing_policy.cpp
     tests/test_orbital_order_selection_authority.cpp
     semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
     tests/test_orbital_arena_authority.cpp
@@ -192,7 +192,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_controls.cpp
     src/orbital_controls.cpp
     semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-    semantic_artifacts/src/domain/orbital/pursuit_policy.cpp
+    semantic_artifacts/src/domain/orbital/routing_policy.cpp
     tests/test_classic_game_domain_application.cpp
     semantic_artifacts/src/domain/classic/classic_arena_authority.cpp
     semantic_artifacts/src/domain/classic/classic_game_lifecycle_authority.cpp

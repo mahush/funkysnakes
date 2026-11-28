@@ -6,7 +6,7 @@
 #include "domain/common/game_logic.hpp"
 #include "domain/common/snake_model_evolve.hpp"
 #include "domain/orbital/food_policy.hpp"
-#include "domain/orbital/pursuit_policy.hpp"
+#include "domain/orbital/routing_policy.hpp"
 #include "funkypipes/bind_front.hpp"
 #include "funkypipes/make_pipe.hpp"
 #include "snake/generic_lens.hpp"
@@ -58,7 +58,7 @@ std::tuple<ActiveOrders, ActivationOutcome, ArenaEvents> tryActivate(ActiveOrder
 
   const Snake& snake = snakes.at(order.player);
   std::vector<Direction> route =
-      pursuit_policy::planRoute(snake_model::head(snake), snake_model::currentDirection(snake), order.target, board);
+      routing_policy::planRoute(snake_model::head(snake), snake_model::currentDirection(snake), order.target, board);
 
   ArenaEvents events;
   std::optional<OrderNumber> replaced;
@@ -254,7 +254,7 @@ std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, co
       !isOnBoard(target, state.board_)) {
     return std::nullopt;
   }
-  return pursuit_policy::planRoute(
+  return routing_policy::planRoute(
       snake_model::head(snake->second), snake_model::currentDirection(snake->second), target, state.board_);
 }
 
