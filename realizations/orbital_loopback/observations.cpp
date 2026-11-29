@@ -1,0 +1,255 @@
+#include "orbital_loopback/observations.hpp"
+
+#include <optional>
+#include <variant>
+
+namespace snake {
+namespace orbital {
+namespace loopback {
+
+namespace reception = platform::phone_fact_reception_authority;
+
+namespace {
+
+std::string pointText(Point point) { return "(" + std::to_string(point.x) + "," + std::to_string(point.y) + ")"; }
+
+std::string orderText(const PlayerId& player, OrderNumber order) { return player + " #" + std::to_string(order.value); }
+
+std::string optionalOrderText(const std::optional<OrderNumber>& order) {
+  return order ? "#" + std::to_string(order->value) : "-";
+}
+
+std::string stepText(StepId step) { return std::to_string(step.value); }
+
+const char* directionText(Direction direction) {
+  switch (direction) {
+    case Direction::UP:
+      return "U";
+    case Direction::DOWN:
+      return "D";
+    case Direction::LEFT:
+      return "L";
+    case Direction::RIGHT:
+      return "R";
+  }
+  return "?";
+}
+
+std::string routeText(const std::vector<Direction>& route) {
+  std::string text;
+  for (Direction direction : route) {
+    text += directionText(direction);
+  }
+  return text.empty() ? "-" : text;
+}
+
+const char* rejectionText(RejectionReason reason) {
+  switch (reason) {
+    case RejectionReason::SNAKE_DEAD:
+      return "snake dead";
+    case RejectionReason::TARGET_OFF_BOARD:
+      return "target off board";
+    case RejectionReason::ROUND_ENDED:
+      return "round ended";
+  }
+  return "?";
+}
+
+const char* endText(EndReason reason) {
+  switch (reason) {
+    case EndReason::COMPLETED:
+      return "completed";
+    case EndReason::INTERRUPTED:
+      return "interrupted";
+    case EndReason::ELIMINATED:
+      return "eliminated";
+    case EndReason::ROUND_ENDED:
+      return "round ended";
+  }
+  return "?";
+}
+
+const char* submissionRejectionText(game_boundary::SubmissionRejectionReason reason) {
+  switch (reason) {
+    case game_boundary::SubmissionRejectionReason::NOT_STARTED:
+      return "not started";
+    case game_boundary::SubmissionRejectionReason::CONCLUDED:
+      return "concluded";
+  }
+  return "?";
+}
+
+std::string refusalText(const std::optional<reception::Refusal>& refusal) {
+  if (!refusal) {
+    return "received";
+  }
+  switch (*refusal) {
+    case reception::Refusal::ROUND_NOT_STARTED:
+      return "refused, round not started";
+    case reception::Refusal::ROUND_CONCLUDED:
+      return "refused, round concluded";
+  }
+  return "?";
+}
+
+struct OutcomeText {
+  std::string operator()(const game_boundary::SubmissionAccepted& accepted) const {
+    return "accepted " + orderText(accepted.player, accepted.order) + " in step " + stepText(accepted.submitted_at);
+  }
+  std::string operator()(const game_boundary::SubmissionRejected& rejected) const {
+    return "rejected submission of " + rejected.player + ", " + submissionRejectionText(rejected.reason);
+  }
+};
+
+struct ActivationText {
+  std::string operator()(const OrderActivated& activated) const {
+    return "activated " + orderText(activated.player, activated.order) + " replacing " +
+           optionalOrderText(activated.replaced) + " route " + routeText(activated.route);
+  }
+  std::string operator()(const OrderRejected& rejected) const {
+    return "rejected " + orderText(rejected.player, rejected.order) + ", " + rejectionText(rejected.reason);
+  }
+};
+
+struct EventText {
+  std::string operator()(const OrderEnded& ended) const {
+    return "ended " + orderText(ended.player, ended.order) + ", " + endText(ended.reason) + ", replacement " +
+           optionalOrderText(ended.replacement);
+  }
+  std::string operator()(const FoodCollected& collected) const {
+    return "food collected by " + collected.player + " at " + pointText(collected.position) + " during " +
+           optionalOrderText(collected.during);
+  }
+  std::string operator()(const Bitten& bitten) const { return bitten.victim + " bitten by " + bitten.biter; }
+  std::string operator()(const SelfBitten& bitten) const { return bitten.player + " bit itself"; }
+  std::string operator()(const MutualBite& bite) const {
+    return "mutual bite of " + bite.first + " and " + bite.second;
+  }
+};
+
+std::string indented(const std::string& line) { return "    " + line; }
+
+}  // namespace
+
+std::string describe(const OrderSubmitted& submitted) {
+  return "submitted " + orderText(submitted.player, submitted.order) + " to " + pointText(submitted.target) +
+         " in step " + stepText(submitted.submitted_at) + " replacing " + optionalOrderText(submitted.replaced) +
+         " round " + std::to_string(submitted.round.value);
+}
+
+std::string describe(const OrderTransmitted& transmitted) {
+  return "transmitted " + orderText(transmitted.player, transmitted.order) + " to " + pointText(transmitted.target) +
+         " submitted in step " + stepText(transmitted.submitted_at) + " in step " +
+         stepText(transmitted.transmitted_at) + " replacing " + optionalOrderText(transmitted.replaced) + " round " +
+         std::to_string(transmitted.round.value);
+}
+
+std::string describe(const game_boundary::SubmissionOutcome& outcome) { return std::visit(OutcomeText{}, outcome); }
+
+std::string describe(const ActivationOutcome& outcome) { return std::visit(ActivationText{}, outcome); }
+
+std::string describe(const ArenaEvent& event) { return std::visit(EventText{}, event); }
+
+std::string describe(const round_authority::HandoverGranted& handover) {
+  return "handover to " + orderText(handover.player, handover.order) + " chain " + std::to_string(handover.chain) +
+         " bonus " + std::to_string(handover.bonus);
+}
+
+std::string describe(const round_authority::RoundConcluded& concluded) {
+  return "concluded round " + std::to_string(concluded.round.value) + ", " +
+         (concluded.result.winner ? "winner " + *concluded.result.winner : std::string{"draw"});
+}
+
+std::string describe(const SubmissionReceipt& receipt) {
+  return describe(receipt.submitted) + ": " + refusalText(receipt.refusal);
+}
+
+std::string describe(const TransmissionReceipt& receipt) {
+  std::string text = describe(receipt.transmitted) + ": " + refusalText(receipt.refusal);
+  for (const round_authority::HandoverGranted& handover : receipt.handovers) {
+    text += ", " + describe(handover);
+  }
+  return text;
+}
+
+std::string describe(const reception::LateTransmission& late) {
+  return "late: " + describe(late.transmitted) + ", handed over for step " + stepText(late.step);
+}
+
+std::string describe(const reception::SupersededTransmission& superseded) {
+  return "superseded: " + describe(superseded.transmitted) + ", by #" + std::to_string(superseded.by.value) +
+         " in step " + stepText(superseded.step);
+}
+
+std::string describe(const reception::DiscardedTransmission& discarded) {
+  return "discarded at the conclusion: " + describe(discarded.transmitted);
+}
+
+std::vector<std::string> describeTimeline(const Observations& observations) {
+  std::vector<std::string> lines;
+  for (const auto& [player, device] : observations.devices) {
+    lines.push_back("device of " + player);
+    for (const game_boundary::SubmissionOutcome& outcome : device.outcomes) {
+      lines.push_back(indented(describe(outcome)));
+    }
+    for (const OrderSubmitted& submitted : device.submitted) {
+      lines.push_back(indented(describe(submitted)));
+    }
+    for (const OrderTransmitted& transmitted : device.transmitted) {
+      lines.push_back(indented(describe(transmitted)));
+    }
+  }
+  lines.push_back("steps");
+  for (const game_boundary::StepReport& step : observations.steps) {
+    if (step.activations.empty() && step.events.empty() && step.handovers.empty()) {
+      continue;
+    }
+    lines.push_back("  step " + stepText(step.step));
+    for (const ActivationOutcome& outcome : step.activations) {
+      lines.push_back(indented(describe(outcome)));
+    }
+    for (const ArenaEvent& event : step.events) {
+      lines.push_back(indented(describe(event)));
+    }
+    for (const round_authority::HandoverGranted& handover : step.handovers) {
+      lines.push_back(indented(describe(handover)));
+    }
+  }
+  for (const ArenaEvents& events : observations.ended_with_round) {
+    for (const ArenaEvent& event : events) {
+      lines.push_back("  with the round: " + describe(event));
+    }
+  }
+  for (const round_authority::RoundConcluded& concluded : observations.conclusions) {
+    lines.push_back("  " + describe(concluded));
+  }
+  if (!observations.checkpoints.empty()) {
+    for (const auto& [player, score] : observations.checkpoints.rbegin()->second.views.game.players) {
+      lines.push_back("  banked by " + player + ": " + std::to_string(score.banked));
+    }
+  }
+  const Record& host = observations.host;
+  if (!host.submission_receipts.empty() || !host.receipts.empty()) {
+    lines.push_back("host");
+    for (const SubmissionReceipt& receipt : host.submission_receipts) {
+      lines.push_back(indented(describe(receipt)));
+    }
+    for (const TransmissionReceipt& receipt : host.receipts) {
+      lines.push_back(indented(describe(receipt)));
+    }
+    for (const reception::LateTransmission& late : host.late) {
+      lines.push_back(indented(describe(late)));
+    }
+    for (const reception::SupersededTransmission& superseded : host.superseded) {
+      lines.push_back(indented(describe(superseded)));
+    }
+    for (const reception::DiscardedTransmission& discarded : host.discarded) {
+      lines.push_back(indented(describe(discarded)));
+    }
+  }
+  return lines;
+}
+
+}  // namespace loopback
+}  // namespace orbital
+}  // namespace snake
