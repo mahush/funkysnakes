@@ -1,0 +1,582 @@
+#include "orbital_loopback/comparison.hpp"
+
+#include <algorithm>
+#include <map>
+#include <optional>
+#include <set>
+#include <utility>
+#include <variant>
+
+#include "domain/common/snake_model.hpp"
+
+namespace snake {
+namespace orbital {
+namespace loopback {
+
+namespace {
+
+namespace reception = platform::phone_fact_reception_authority;
+
+using Lines = std::vector<std::string>;
+using LinesByPlayer = std::map<PlayerId, Lines>;
+
+// The realization's concluding step, its highest reported one, if it concluded: from there on a device's facts are set
+// aside; a step reported again or out of order does not move it
+class ConcludingStep {
+ public:
+  explicit ConcludingStep(const Observations& realization) {
+    if (!realization.conclusions.empty() && !realization.steps.empty()) {
+      step_ = std::max_element(realization.steps.begin(),
+                               realization.steps.end(),
+                               [](const game_boundary::StepReport& lhs, const game_boundary::StepReport& rhs) {
+                                 return lhs.step < rhs.step;
+                               })
+                  ->step;
+    }
+  }
+
+  bool includes(StepId step) const { return step_ && step >= *step_; }
+
+ private:
+  std::optional<StepId> step_;
+};
+
+std::string pointText(Point point) { return "(" + std::to_string(point.x) + "," + std::to_string(point.y) + ")"; }
+
+std::string joined(const Lines& lines) {
+  std::string text;
+  for (const std::string& line : lines) {
+    text += (text.empty() ? "" : "; ") + line;
+  }
+  return text.empty() ? "nothing" : text;
+}
+
+// The lines followed by more lines
+Lines appended(Lines lines, const Lines& more) {
+  lines.insert(lines.end(), more.begin(), more.end());
+  return lines;
+}
+
+// The divergences and set-aside facts of both comparisons, the first's first
+Comparison combined(Comparison comparison, const Comparison& more) {
+  comparison.divergences = appended(std::move(comparison.divergences), more.divergences);
+  comparison.set_aside = appended(std::move(comparison.set_aside), more.set_aside);
+  return comparison;
+}
+
+// Where two lists of lines differ: the first differing line, or the extra ones; nothing if they are equal
+Lines compareLines(const std::string& label, const Lines& reference, const Lines& realization) {
+  if (reference == realization) {
+    return {};
+  }
+  const std::size_t common = std::min(reference.size(), realization.size());
+  for (std::size_t i = 0; i < common; ++i) {
+    if (reference[i] != realization[i]) {
+      return {label + ", item " + std::to_string(i + 1) + ": reference `" + reference[i] + "`, realization `" +
+              realization[i] + "`"};
+    }
+  }
+  const Lines& longer = reference.size() > realization.size() ? reference : realization;
+  const Lines extra{longer.begin() + static_cast<std::ptrdiff_t>(common), longer.end()};
+  return {label + ": only the " + (&longer == &reference ? "reference" : "realization") + " has `" + joined(extra) +
+          "`"};
+}
+
+Lines compareLinesByPlayer(const std::string& label, const LinesByPlayer& reference, const LinesByPlayer& realization) {
+  std::set<PlayerId> players;
+  for (const auto& [player, lines] : reference) {
+    players.insert(player);
+  }
+  for (const auto& [player, lines] : realization) {
+    players.insert(player);
+  }
+  Lines divergences;
+  for (const PlayerId& player : players) {
+    auto in_reference = reference.find(player);
+    auto in_realization = realization.find(player);
+    divergences = appended(std::move(divergences),
+                           compareLines(label + ", " + player,
+                                        in_reference == reference.end() ? Lines{} : in_reference->second,
+                                        in_realization == realization.end() ? Lines{} : in_realization->second));
+  }
+  return divergences;
+}
+
+template <typename TItem>
+Lines describedAll(const std::vector<TItem>& items) {
+  Lines lines;
+  for (const TItem& item : items) {
+    lines.push_back(describe(item));
+  }
+  return lines;
+}
+
+// ----------------------------------------------------------------------------
+// Steps: the items concerning each player
+// ----------------------------------------------------------------------------
+
+std::vector<PlayerId> playersConcerned(const ArenaEvent& event) {
+  struct Concerned {
+    std::vector<PlayerId> operator()(const OrderEnded& ended) const { return {ended.player}; }
+    std::vector<PlayerId> operator()(const FoodCollected& collected) const { return {collected.player}; }
+    std::vector<PlayerId> operator()(const Bitten& bitten) const { return {bitten.victim, bitten.biter}; }
+    std::vector<PlayerId> operator()(const SelfBitten& bitten) const { return {bitten.player}; }
+    std::vector<PlayerId> operator()(const MutualBite& bite) const { return {bite.first, bite.second}; }
+  };
+  return std::visit(Concerned{}, event);
+}
+
+PlayerId playerConcerned(const ActivationOutcome& outcome) {
+  return std::visit([](const auto& item) { return item.player; }, outcome);
+}
+
+LinesByPlayer eventsByPlayer(const ArenaEvents& events) {
+  LinesByPlayer lines;
+  for (const ArenaEvent& event : events) {
+    for (const PlayerId& player : playersConcerned(event)) {
+      lines[player].push_back(describe(event));
+    }
+  }
+  return lines;
+}
+
+LinesByPlayer itemsByPlayer(const game_boundary::StepReport& step) {
+  LinesByPlayer lines;
+  for (const ActivationOutcome& outcome : step.activations) {
+    lines[playerConcerned(outcome)].push_back(describe(outcome));
+  }
+  for (const auto& [player, events] : eventsByPlayer(step.events)) {
+    lines[player].insert(lines[player].end(), events.begin(), events.end());
+  }
+  for (const round_authority::HandoverGranted& handover : step.handovers) {
+    lines[handover.player].push_back(describe(handover));
+  }
+  return lines;
+}
+
+// The reported steps' numbers, in the order they were reported
+Lines stepNumbers(const Observations& observations) {
+  Lines numbers;
+  for (const game_boundary::StepReport& step : observations.steps) {
+    numbers.push_back(std::to_string(step.step.value));
+  }
+  return numbers;
+}
+
+std::map<StepId, const game_boundary::StepReport*> stepsById(const Observations& observations) {
+  std::map<StepId, const game_boundary::StepReport*> steps;
+  for (const game_boundary::StepReport& step : observations.steps) {
+    steps[step.step] = &step;
+  }
+  return steps;
+}
+
+Lines compareSteps(const Observations& reference, const Observations& realization) {
+  const auto reference_steps = stepsById(reference);
+  const auto realization_steps = stepsById(realization);
+  std::set<StepId> steps;
+  for (const auto& [step, report] : reference_steps) {
+    steps.insert(step);
+  }
+  for (const auto& [step, report] : realization_steps) {
+    steps.insert(step);
+  }
+  // Each step reported once and in order, which the reports indexed by step no longer show
+  Lines divergences = compareLines("step order", stepNumbers(reference), stepNumbers(realization));
+  for (StepId step : steps) {
+    const std::string label = "step " + std::to_string(step.value);
+    auto in_reference = reference_steps.find(step);
+    auto in_realization = realization_steps.find(step);
+    if (in_reference == reference_steps.end() || in_realization == realization_steps.end()) {
+      divergences.push_back(label + ": ran only in the " +
+                            (in_reference == reference_steps.end() ? "realization" : "reference"));
+      continue;
+    }
+    divergences = appended(
+        std::move(divergences),
+        compareLinesByPlayer(label, itemsByPlayer(*in_reference->second), itemsByPlayer(*in_realization->second)));
+  }
+
+  ArenaEvents reference_ended;
+  for (const ArenaEvents& events : reference.ended_with_round) {
+    reference_ended.insert(reference_ended.end(), events.begin(), events.end());
+  }
+  ArenaEvents realization_ended;
+  for (const ArenaEvents& events : realization.ended_with_round) {
+    realization_ended.insert(realization_ended.end(), events.begin(), events.end());
+  }
+  divergences = appended(
+      std::move(divergences),
+      compareLinesByPlayer("ended with the round", eventsByPlayer(reference_ended), eventsByPlayer(realization_ended)));
+  return appended(
+      std::move(divergences),
+      compareLines("conclusion", describedAll(reference.conclusions), describedAll(realization.conclusions)));
+}
+
+// ----------------------------------------------------------------------------
+// The devices' facts, and what the host made of them
+// ----------------------------------------------------------------------------
+
+bool acceptedFrom(const game_boundary::SubmissionOutcome& outcome, const ConcludingStep& concluding) {
+  const auto* accepted = std::get_if<game_boundary::SubmissionAccepted>(&outcome);
+  return accepted != nullptr && concluding.includes(accepted->submitted_at);
+}
+
+Comparison compareOutcomes(const PlayerId& player,
+                           const DeviceObservations& reference,
+                           const DeviceObservations& realization,
+                           const ConcludingStep& concluding) {
+  Comparison comparison;
+  const std::string label = "submission outcomes, " + player;
+  const std::size_t common = std::min(reference.outcomes.size(), realization.outcomes.size());
+  for (std::size_t i = 0; i < common; ++i) {
+    const std::string tap = label + ", tap " + std::to_string(i + 1);
+    if (acceptedFrom(realization.outcomes[i], concluding)) {
+      comparison.set_aside.push_back(tap + ": device " + describe(realization.outcomes[i]) + ", reference " +
+                                     describe(reference.outcomes[i]));
+    } else if (describe(reference.outcomes[i]) != describe(realization.outcomes[i])) {
+      comparison.divergences.push_back(tap + ": reference `" + describe(reference.outcomes[i]) + "`, realization `" +
+                                       describe(realization.outcomes[i]) + "`");
+    }
+  }
+  if (reference.outcomes.size() != realization.outcomes.size()) {
+    comparison.divergences.push_back(label + ": reference has " + std::to_string(reference.outcomes.size()) +
+                                     ", realization " + std::to_string(realization.outcomes.size()));
+  }
+  return comparison;
+}
+
+std::optional<TransmissionReceipt> receiptOf(const Record& host, const OrderTransmitted& transmitted) {
+  for (const TransmissionReceipt& receipt : host.receipts) {
+    if (receipt.transmitted == transmitted) {
+      return receipt;
+    }
+  }
+  return std::nullopt;
+}
+
+bool discarded(const Record& host, const OrderTransmitted& transmitted) {
+  return std::any_of(
+      host.discarded.begin(), host.discarded.end(), [&transmitted](const reception::DiscardedTransmission& item) {
+        return item.transmitted == transmitted;
+      });
+}
+
+// A device's transmission from the concluding step on: set aside if it took no effect on the host
+Comparison setAsideTransmission(const Record& host, const OrderTransmitted& transmitted) {
+  const std::optional<TransmissionReceipt> receipt = receiptOf(host, transmitted);
+  if (receipt && receipt->refusal == reception::Refusal::ROUND_CONCLUDED) {
+    return Comparison{{}, {describe(*receipt)}};
+  }
+  if (receipt && !receipt->refusal && discarded(host, transmitted)) {
+    return Comparison{{}, {describe(*receipt) + ", then discarded at the conclusion"}};
+  }
+  return Comparison{{"from the concluding step on, " + describe(transmitted) + ": " +
+                     (receipt ? "took effect on the host" : "never reached the host")},
+                    {}};
+}
+
+Comparison compareDevices(const Observations& reference,
+                          const Observations& realization,
+                          const ConcludingStep& concluding) {
+  std::set<PlayerId> players;
+  for (const auto& [player, device] : reference.devices) {
+    players.insert(player);
+  }
+  for (const auto& [player, device] : realization.devices) {
+    players.insert(player);
+  }
+  Comparison comparison;
+  for (const PlayerId& player : players) {
+    const DeviceObservations reference_device =
+        reference.devices.count(player) != 0 ? reference.devices.at(player) : DeviceObservations{};
+    const DeviceObservations realization_device =
+        realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
+    comparison =
+        combined(std::move(comparison), compareOutcomes(player, reference_device, realization_device, concluding));
+
+    Lines submitted;
+    for (const OrderSubmitted& record : realization_device.submitted) {
+      if (concluding.includes(record.submitted_at)) {
+        comparison.set_aside.push_back("device of " + player + ": " + describe(record));
+      } else {
+        submitted.push_back(describe(record));
+      }
+    }
+    comparison.divergences =
+        appended(std::move(comparison.divergences),
+                 compareLines("submission records, " + player, describedAll(reference_device.submitted), submitted));
+
+    Lines transmitted;
+    for (const OrderTransmitted& record : realization_device.transmitted) {
+      if (concluding.includes(record.transmitted_at)) {
+        comparison = combined(std::move(comparison), setAsideTransmission(realization.host, record));
+      } else {
+        transmitted.push_back(describe(record));
+      }
+    }
+    comparison.divergences = appended(
+        std::move(comparison.divergences),
+        compareLines("transmission records, " + player, describedAll(reference_device.transmitted), transmitted));
+  }
+  return comparison;
+}
+
+// The submission records the host received from a player's device, in the order it received them
+Lines submissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
+  Lines records;
+  for (const SubmissionReceipt& receipt : host.submission_receipts) {
+    if (receipt.submitted.player == player) {
+      records.push_back(describe(receipt.submitted));
+    }
+  }
+  return records;
+}
+
+// The transmission records the host received from a player's device, in the order it received them
+Lines transmissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
+  Lines records;
+  for (const TransmissionReceipt& receipt : host.receipts) {
+    if (receipt.transmitted.player == player) {
+      records.push_back(describe(receipt.transmitted));
+    }
+  }
+  return records;
+}
+
+// Whether the host received every record each device made, once and in order, and none from a player without a
+// device: the links deliver what is in flight before a run ends, so records from the concluding step on count too
+Lines compareReceipts(const Observations& realization) {
+  std::set<PlayerId> players;
+  for (const auto& [player, device] : realization.devices) {
+    players.insert(player);
+  }
+  for (const SubmissionReceipt& receipt : realization.host.submission_receipts) {
+    players.insert(receipt.submitted.player);
+  }
+  for (const TransmissionReceipt& receipt : realization.host.receipts) {
+    players.insert(receipt.transmitted.player);
+  }
+  Lines divergences;
+  for (const PlayerId& player : players) {
+    const DeviceObservations device =
+        realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
+    divergences = appended(std::move(divergences),
+                           compareLines("host's receipts of submission records, " + player,
+                                        describedAll(device.submitted),
+                                        submissionRecordsReceivedFrom(realization.host, player)));
+    divergences = appended(std::move(divergences),
+                           compareLines("host's receipts of transmission records, " + player,
+                                        describedAll(device.transmitted),
+                                        transmissionRecordsReceivedFrom(realization.host, player)));
+  }
+  return divergences;
+}
+
+Comparison compareHostRecord(const Record& host, const ConcludingStep& concluding) {
+  Comparison comparison;
+  for (const SubmissionReceipt& receipt : host.submission_receipts) {
+    if (receipt.refusal == reception::Refusal::ROUND_CONCLUDED) {
+      comparison.set_aside.push_back("host: " + describe(receipt));
+    } else if (receipt.refusal) {
+      comparison.divergences.push_back("host: " + describe(receipt));
+    }
+  }
+  for (const TransmissionReceipt& receipt : host.receipts) {
+    const bool from_conclusion = concluding.includes(receipt.transmitted.transmitted_at);
+    if ((receipt.refusal && !from_conclusion) || !receipt.handovers.empty()) {
+      comparison.divergences.push_back("host: " + describe(receipt));
+    }
+  }
+  for (const reception::LateTransmission& late : host.late) {
+    comparison.divergences.push_back("host deviation, " + describe(late));
+  }
+  for (const reception::SupersededTransmission& superseded : host.superseded) {
+    comparison.divergences.push_back("host deviation, " + describe(superseded));
+  }
+  for (const reception::DiscardedTransmission& item : host.discarded) {
+    if (!concluding.includes(item.transmitted.transmitted_at)) {
+      comparison.divergences.push_back("host deviation, " + describe(item));
+    }
+  }
+  return comparison;
+}
+
+// ----------------------------------------------------------------------------
+// Views at the checkpoints
+// ----------------------------------------------------------------------------
+
+const char* directionText(Direction direction) {
+  switch (direction) {
+    case Direction::UP:
+      return "U";
+    case Direction::DOWN:
+      return "D";
+    case Direction::LEFT:
+      return "L";
+    case Direction::RIGHT:
+      return "R";
+  }
+  return "?";
+}
+
+std::string routeText(const std::vector<Direction>& route) {
+  std::string text;
+  for (Direction direction : route) {
+    text += directionText(direction);
+  }
+  return text.empty() ? "-" : text;
+}
+
+const char* prospectText(round_authority::HandoverProspect prospect) {
+  switch (prospect) {
+    case round_authority::HandoverProspect::NONE:
+      return "none";
+    case round_authority::HandoverProspect::CHOOSE_NOW:
+      return "choose now";
+    case round_authority::HandoverProspect::SUCCESSOR_READY:
+      return "successor ready";
+  }
+  return "?";
+}
+
+Lines worldLines(const game_boundary::Views& views) {
+  const arena_authority::View& arena = views.arena;
+  Lines lines{"step " + std::to_string(arena.step.value) + (arena.ended ? ", ended" : "") + ", board " +
+              std::to_string(arena.board.width) + "x" + std::to_string(arena.board.height)};
+  for (const auto& [player, snake] : arena.snakes) {
+    std::string body = pointText(snake_model::head(snake));
+    for (Point point : snake_model::tail(snake)) {
+      body += pointText(point);
+    }
+    lines.push_back("snake of " + player + (snake_model::alive(snake) ? ", alive" : ", dead") + ", heading " +
+                    directionText(snake_model::currentDirection(snake)) + ", " + body);
+  }
+  std::string food = "food";
+  for (Point point : arena.food) {
+    food += " " + pointText(point);
+  }
+  lines.push_back(food);
+  for (const auto& [player, active] : arena.active) {
+    lines.push_back("executing " + player + " #" + std::to_string(active.id.value) + " to " + pointText(active.target) +
+                    " route " + routeText(active.remaining_route));
+  }
+  for (const auto& [player, step] : views.expected_completions) {
+    lines.push_back("expected completion of " + player + " in step " + std::to_string(step.value));
+  }
+  return lines;
+}
+
+Lines roundLines(const game_boundary::Views& views) {
+  Lines lines;
+  for (const auto& [player, score] : views.game.players) {
+    lines.push_back(player + ": banked " + std::to_string(score.banked) + ", held " + std::to_string(score.held) +
+                    ", chain " + std::to_string(score.chain) + ", next handover " +
+                    std::to_string(score.next_handover));
+  }
+  lines.push_back("remaining steps " + std::to_string(views.game.remaining_steps));
+  if (views.game.result) {
+    lines.push_back(views.game.result->winner ? "winner " + *views.game.result->winner : std::string{"draw"});
+  }
+  return lines;
+}
+
+// Waiting transmissions made up to the step, by player, each player's in the order of the view: across players their
+// order carries no meaning
+Lines waitingLines(const game_boundary::Views& views, StepId up_to) {
+  std::vector<OrderTransmitted> waiting;
+  for (const OrderTransmitted& transmitted : views.transmitted) {
+    if (transmitted.transmitted_at <= up_to) {
+      waiting.push_back(transmitted);
+    }
+  }
+  std::stable_sort(waiting.begin(), waiting.end(), [](const OrderTransmitted& lhs, const OrderTransmitted& rhs) {
+    return lhs.player < rhs.player;
+  });
+  return describedAll(waiting);
+}
+
+Lines selectionLines(const game_boundary::Views& views) {
+  Lines lines;
+  for (const auto& [player, selection] : views.selections.selections) {
+    lines.push_back("selection of " + player + ": " + selection.order.player + " #" +
+                    std::to_string(selection.order.id.value) + " of round " +
+                    std::to_string(selection.order.round.value) + " to " + pointText(selection.order.target) +
+                    " in step " + std::to_string(selection.submitted_at.value) +
+                    (selection.replaced ? " replacing #" + std::to_string(selection.replaced->value) : ""));
+  }
+  for (const auto& [player, route] : views.selected_routes) {
+    lines.push_back("selected route of " + player + " " + routeText(route));
+  }
+  for (const auto& [player, route] : views.transmitted_routes) {
+    lines.push_back("transmitted route of " + player + " " + routeText(route));
+  }
+  for (const auto& [player, prospect] : views.handover_prospects) {
+    lines.push_back("handover prospect of " + player + " " + prospectText(prospect));
+  }
+  return lines;
+}
+
+// Whether the devices' facts were settled at the step's checkpoint; at or after the concluding step, facts from it on
+// do not count
+bool settled(StepId step, const Checkpoint& checkpoint, const ConcludingStep& concluding) {
+  if (concluding.includes(step)) {
+    return std::all_of(checkpoint.unsettled.begin(), checkpoint.unsettled.end(), [&concluding](StepId unsettled) {
+      return concluding.includes(unsettled);
+    });
+  }
+  return checkpoint.unsettled.empty();
+}
+
+Lines compareCheckpoints(const Observations& reference,
+                         const Observations& realization,
+                         const ConcludingStep& concluding) {
+  std::set<StepId> steps;
+  for (const auto& [step, checkpoint] : reference.checkpoints) {
+    steps.insert(step);
+  }
+  for (const auto& [step, checkpoint] : realization.checkpoints) {
+    steps.insert(step);
+  }
+  Lines divergences;
+  for (StepId step : steps) {
+    const std::string label = "checkpoint " + std::to_string(step.value);
+    auto in_reference = reference.checkpoints.find(step);
+    auto in_realization = realization.checkpoints.find(step);
+    if (in_reference == reference.checkpoints.end() || in_realization == realization.checkpoints.end()) {
+      divergences.push_back(label + ": only in the " +
+                            (in_reference == reference.checkpoints.end() ? "realization" : "reference"));
+      continue;
+    }
+    const game_boundary::Views& expected = in_reference->second.views;
+    const game_boundary::Views& actual = in_realization->second.views;
+    divergences =
+        appended(std::move(divergences), compareLines(label + ", world", worldLines(expected), worldLines(actual)));
+    divergences =
+        appended(std::move(divergences), compareLines(label + ", round", roundLines(expected), roundLines(actual)));
+    divergences = appended(std::move(divergences),
+                           compareLines(label + ", waiting", waitingLines(expected, step), waitingLines(actual, step)));
+    if (settled(step, in_realization->second, concluding)) {
+      divergences = appended(std::move(divergences),
+                             compareLines(label + ", selections", selectionLines(expected), selectionLines(actual)));
+    }
+  }
+  return divergences;
+}
+
+}  // namespace
+
+Comparison compare(const Observations& reference, const Observations& realization) {
+  const ConcludingStep concluding{realization};
+  Comparison comparison = compareDevices(reference, realization, concluding);
+  comparison.divergences = appended(std::move(comparison.divergences), compareSteps(reference, realization));
+  comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
+  comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
+  comparison.divergences =
+      appended(std::move(comparison.divergences), compareCheckpoints(reference, realization, concluding));
+  return comparison;
+}
+
+}  // namespace loopback
+}  // namespace orbital
+}  // namespace snake

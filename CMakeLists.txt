@@ -180,6 +180,7 @@ if(SNAKE_BUILD_TESTS)
     realizations/orbital_loopback/observations.cpp
     realizations/orbital_loopback/simulated_driver.cpp
     realizations/orbital_loopback/event_queue.cpp
+    realizations/orbital_loopback/comparison.cpp
     tests/test_orbital_admission_policy.cpp
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_order_selection_authority.cpp
