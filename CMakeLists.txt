@@ -175,6 +175,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
     realizations/orbital_loopback/host_composition.cpp
+    realizations/orbital_loopback/observations.cpp
     tests/test_orbital_admission_policy.cpp
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_order_selection_authority.cpp
