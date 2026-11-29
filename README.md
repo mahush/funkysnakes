@@ -213,6 +213,10 @@ cmake --build build
 # Print traces of the Orbital Orders domain histories (no platform needed)
 ./build/orbital_domain_runner
 
+# Play one Orbital Orders game over the loopback realization (host and two phones) in simulated time and compare it
+# with the Domain Application; [seed] [on-time|jitter|late|ahead]; overview: realizations/orbital_loopback/README.md
+./build/orbital_loopback_runner 1 jitter
+
 # Run tests
 ./build/test_snake
 ```
