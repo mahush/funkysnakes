@@ -109,6 +109,43 @@ target_compile_options(orbital_domain_runner PRIVATE
   $<$<CONFIG:Release>:-O3>
 )
 
+# Orbital Orders loopback runner: one game over the loopback realization in simulated time, compared with the Domain
+# Application
+add_executable(orbital_loopback_runner
+  src/orbital_loopback_runner.cpp
+  realizations/orbital_loopback/comparison.cpp
+  realizations/orbital_loopback/observations.cpp
+  realizations/orbital_loopback/host_composition.cpp
+  realizations/orbital_loopback/phone_composition.cpp
+  realizations/orbital_loopback/simulated_driver.cpp
+  realizations/orbital_loopback/event_queue.cpp
+  semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
+  semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
+  semantic_artifacts/src/domain/orbital/arena_authority.cpp
+  semantic_artifacts/src/domain/orbital/round_authority.cpp
+  semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
+  semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
+  semantic_artifacts/src/domain/orbital/routing_policy.cpp
+  semantic_artifacts/src/domain/orbital/scoring_policy.cpp
+  semantic_artifacts/src/domain/common/game_logic.cpp
+  semantic_artifacts/src/domain/common/snake_model.cpp
+  semantic_artifacts/src/domain/common/snake_predicates.cpp
+)
+
+target_include_directories(orbital_loopback_runner PRIVATE
+  ${PROJECT_SOURCE_DIR}/include
+  ${PROJECT_SOURCE_DIR}/semantic_artifacts/include
+  ${PROJECT_SOURCE_DIR}/realizations
+)
+
+target_link_libraries(orbital_loopback_runner PRIVATE funkypipes)
+
+target_compile_options(orbital_loopback_runner PRIVATE
+  -Wall -Wextra -Wpedantic -Werror
+  $<$<CONFIG:Debug>:-g -O0>
+  $<$<CONFIG:Release>:-O3>
+)
+
 # Orbital Orders in the terminal: thin shell around the Orbital Game Domain Application
 add_executable(orbital_snake
   src/orbital_snake.cpp
@@ -237,6 +274,7 @@ add_custom_target(check_domain_includes ALL
 )
 add_dependencies(snake_actors check_domain_includes)
 add_dependencies(orbital_domain_runner check_domain_includes)
+add_dependencies(orbital_loopback_runner check_domain_includes)
 add_dependencies(orbital_snake check_domain_includes)
 if(SNAKE_BUILD_TESTS)
   add_dependencies(test_snake check_domain_includes)
