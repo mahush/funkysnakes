@@ -1,0 +1,101 @@
+#include "orbital_loopback/event_queue.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+namespace snake {
+namespace orbital {
+namespace loopback {
+
+using std::chrono::milliseconds;
+
+// ----------------------------------------------------------------------------
+// EventQueue
+// ----------------------------------------------------------------------------
+
+milliseconds EventQueue::now() const { return now_; }
+
+bool EventQueue::empty() const {
+  return std::all_of(sources_.begin(), sources_.end(), [](const auto& source) { return source.second.events.empty(); });
+}
+
+milliseconds EventQueue::add(const EventSource& source, milliseconds at, std::function<void()> action_fn) {
+  SourceQueue& queue = sources_[source];
+  const milliseconds time = std::max({at, queue.last, now_});
+  queue.last = time;
+  queue.events.push_back(Event{time, std::move(action_fn)});
+  return time;
+}
+
+std::vector<EventSource> EventQueue::candidates() const {
+  std::vector<EventSource> candidates;
+  milliseconds earliest{0};
+  for (const auto& [source, queue] : sources_) {
+    if (queue.events.empty()) {
+      continue;
+    }
+    const milliseconds at = queue.events.front().at;
+    if (candidates.empty() || at < earliest) {
+      candidates.clear();
+      earliest = at;
+    }
+    if (at == earliest) {
+      candidates.push_back(source);
+    }
+  }
+  return candidates;
+}
+
+void EventQueue::runFirstEventOf(const EventSource& source) {
+  const std::vector<EventSource> due = candidates();
+  if (std::find(due.begin(), due.end(), source) == due.end()) {
+    throw std::invalid_argument{"only a candidate's first event may happen next"};
+  }
+  std::deque<Event>& events = sources_.at(source).events;
+  Event event = std::move(events.front());
+  events.pop_front();
+  now_ = event.at;
+  event.action_fn();
+}
+
+// ----------------------------------------------------------------------------
+// TieBreaker
+// ----------------------------------------------------------------------------
+
+TieBreaker::TieBreaker(bool seeded, unsigned variation_seed, std::vector<std::size_t> picks)
+    : seeded_{seeded}, picks_{std::move(picks)} {
+  // A stream of its own, apart from the other draws started with the same seed
+  std::seed_seq seed{variation_seed, 1U};
+  engine_.seed(seed);
+}
+
+TieBreaker TieBreaker::seeded(unsigned variation_seed) { return TieBreaker{true, variation_seed, {}}; }
+
+TieBreaker TieBreaker::following(std::vector<std::size_t> picks) { return TieBreaker{false, 0, std::move(picks)}; }
+
+std::size_t TieBreaker::breakTie(std::size_t among) {
+  if (among == 0) {
+    throw std::invalid_argument{"a tie needs a candidate"};
+  }
+  if (among == 1) {
+    return 0;
+  }
+  std::size_t picked = 0;
+  if (seeded_) {
+    picked = std::uniform_int_distribution<std::size_t>{0, among - 1}(engine_);
+  } else if (tie_breaks_.size() < picks_.size()) {
+    picked = picks_[tie_breaks_.size()];
+    if (picked >= among) {
+      throw std::out_of_range{"a given pick names no candidate"};
+    }
+  }
+  tie_breaks_.push_back(TieBreak{picked, among});
+  return picked;
+}
+
+const std::vector<TieBreak>& TieBreaker::tieBreaks() const { return tie_breaks_; }
+
+}  // namespace loopback
+}  // namespace orbital
+}  // namespace snake
