@@ -1,4 +1,5 @@
-// Tests for the simulated driver of the loopback realization: what it guarantees of every run, whatever the timing.
+// Tests for the simulated driver of the loopback realization and the comparison with the Domain Application: the same
+// inputs run under varied timing, within the timing contract and outside it.
 
 #include <gtest/gtest.h>
 
@@ -9,6 +10,8 @@
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
+#include "domain/orbital/transmission_schedule_policy.hpp"
+#include "orbital_loopback/comparison.hpp"
 #include "orbital_loopback/simulated_driver.hpp"
 
 namespace snake {
@@ -39,6 +42,17 @@ Inputs makeWholeGame(unsigned random_seed) {
                     {PLAYER_A, Point{1, 14}, atStep(131) + milliseconds{60}},
                     {PLAYER_B, Point{10, 10}, atStep(590)},
                     {PLAYER_A, Point{5, 5}, atStep(599) + milliseconds{150}},
+                }};
+}
+
+// A's order 1 completes in step 25, its successor 2 hands over, and so does 3
+Inputs makeHandoverChain(unsigned random_seed) {
+  return Inputs{ROUND,
+                random_seed,
+                {
+                    {PLAYER_A, Point{3, 11}, atStep(1)},
+                    {PLAYER_A, Point{24, 11}, atStep(23)},
+                    {PLAYER_A, Point{14, 11}, atStep(45)},
                 }};
 }
 
@@ -78,6 +92,93 @@ Timing makeStepClockAhead() {
 std::string refusedTimingName(const ::testing::TestParamInfo<Timing>& info) {
   const std::vector<std::string> names{"StepLoopLateByAStep", "OverriddenLinkDelay", "StepClockAhead"};
   return names.at(info.index);
+}
+
+bool startsWith(const std::string& text, const std::string& prefix) { return text.rfind(prefix, 0) == 0; }
+
+std::size_t countStartingWith(const std::vector<std::string>& lines, const std::string& prefix) {
+  return static_cast<std::size_t>(std::count_if(
+      lines.begin(), lines.end(), [&prefix](const std::string& line) { return startsWith(line, prefix); }));
+}
+
+std::string joinedLines(const std::vector<std::string>& lines) {
+  std::string text;
+  for (const std::string& line : lines) {
+    text += line + "\n";
+  }
+  return text;
+}
+
+// The submission records the host received from a player's device, in the order it received them
+std::vector<OrderSubmitted> submissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
+  std::vector<OrderSubmitted> records;
+  for (const SubmissionReceipt& receipt : host.submission_receipts) {
+    if (receipt.submitted.player == player) {
+      records.push_back(receipt.submitted);
+    }
+  }
+  return records;
+}
+
+// The transmission records the host received from a player's device, in the order it received them
+std::vector<OrderTransmitted> transmissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
+  std::vector<OrderTransmitted> records;
+  for (const TransmissionReceipt& receipt : host.receipts) {
+    if (receipt.transmitted.player == player) {
+      records.push_back(receipt.transmitted);
+    }
+  }
+  return records;
+}
+
+// The first transmission of a player is delayed by the given time, every other message keeps its drawn delay
+LinkDelayFn makeFirstTransmissionDelay(const PlayerId& player, milliseconds delay) {
+  return [player, delay, delayed = false](const LinkMessage& message) mutable -> std::optional<milliseconds> {
+    if (delayed || message.phone != player || !std::holds_alternative<OrderTransmitted>(message.message)) {
+      return std::nullopt;
+    }
+    delayed = true;
+    return delay;
+  };
+}
+
+// The phones learn of the conclusion the given time late
+LinkDelayFn makeConclusionDelay(milliseconds delay) {
+  return [delay](const LinkMessage& message) -> std::optional<milliseconds> {
+    if (std::holds_alternative<round_authority::RoundConcluded>(message.message)) {
+      return delay;
+    }
+    return std::nullopt;
+  };
+}
+
+// The first checkpoint whose devices' facts were settled and whose views pass the check
+template <typename TCheckFn>
+StepId firstSettledCheckpointWhere(const Observations& observations, TCheckFn&& check_fn) {
+  for (const auto& [step, checkpoint] : observations.checkpoints) {
+    if (checkpoint.unsettled.empty() && check_fn(checkpoint.views)) {
+      return step;
+    }
+  }
+  return StepId{-1};
+}
+
+// The first settled checkpoint at which A has a selection
+StepId firstSettledCheckpointWithSelectionOfA(const Observations& observations) {
+  return firstSettledCheckpointWhere(
+      observations, [](const game_boundary::Views& views) { return views.selections.selections.count(PLAYER_A) != 0; });
+}
+
+// The first settled checkpoint at which A has a handover prospect
+StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observations) {
+  return firstSettledCheckpointWhere(
+      observations, [](const game_boundary::Views& views) { return views.handover_prospects.count(PLAYER_A) != 0; });
+}
+
+// A handover prospect other than the given one
+round_authority::HandoverProspect makeOtherProspect(round_authority::HandoverProspect prospect) {
+  return prospect == round_authority::HandoverProspect::NONE ? round_authority::HandoverProspect::CHOOSE_NOW
+                                                             : round_authority::HandoverProspect::NONE;
 }
 
 }  // namespace
@@ -132,6 +233,90 @@ INSTANTIATE_TEST_SUITE_P(Timings,
                          refusedTimingName);
 
 /// @section playOverSimulatedLoopback
+///
+/// @subsection within the timing contract
+
+/// @brief Without lateness or delay, the simulation reproduces what the directly wired loopback tests show
+TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationOnTime) {
+  // When: a whole game runs in the Domain Application and over the loopback without lateness or delay
+  const Inputs inputs = makeWholeGame(7);
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, {}));
+
+  // Then: the observations agree and nothing is set aside
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+  EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
+}
+
+class OrbitalSimulatedLoopbackJitter : public ::testing::TestWithParam<unsigned> {};
+
+/// @brief Seeded lateness, delays and shuffled simultaneous events within the contract change no fact
+TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverWholeGame) {
+  // Given: a timing within the contract
+  const Inputs inputs = makeWholeGame(GetParam());
+  const Timing timing = makeJitter(GetParam());
+  ASSERT_TRUE(keepsTimingContract(inputs, timing));
+
+  // When: the game runs in the Domain Application and over the loopback with that timing
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the observations agree
+  EXPECT_TRUE(comparison.agrees()) << "random seed and variation seed " << GetParam() << "\n"
+                                   << joinedLines(comparison.divergences);
+}
+
+/// @brief Handovers depend on when selections, transmissions and steps meet on the host
+TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverHandoverChain) {
+  // Given: a timing within the contract
+  const Inputs inputs = makeHandoverChain(GetParam());
+  const Timing timing = makeJitter(GetParam());
+  ASSERT_TRUE(keepsTimingContract(inputs, timing));
+
+  // When: the chain runs in the Domain Application and over the loopback with that timing
+  const Observations reference = playInDomainApplication(inputs);
+  const Comparison comparison = compare(reference, playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the reference counts a chain of two handovers, and the observations agree
+  std::size_t handovers = 0;
+  for (const game_boundary::StepReport& step : reference.steps) {
+    handovers += step.handovers.size();
+  }
+  EXPECT_EQ(handovers, 2U);
+  EXPECT_TRUE(comparison.agrees()) << "random seed and variation seed " << GetParam() << "\n"
+                                   << joinedLines(comparison.divergences);
+}
+
+INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalSimulatedLoopbackJitter, ::testing::Range(1U, 21U));
+
+/// @brief Taps at the times of opportunities and steps race the host's step and the phones' timers
+TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultaneousEvents) {
+  // Given: A selects before the first opportunity and transmits there, as the host steps; at the second opportunity
+  //        B taps, as A's and B's timers fire and the host steps
+  const StepId first = transmission_schedule_policy::FIRST_OPPORTUNITY;
+  const StepId second = transmission_schedule_policy::nextOpportunityAfter(first);
+  const Inputs inputs{ROUND,
+                      3,
+                      {
+                          {PLAYER_A, Point{12, 8}, milliseconds{100}},
+                          {PLAYER_A, Point{20, 3}, atStep(first.value + 3)},
+                          {PLAYER_B, Point{2, 2}, atStep(second.value)},
+                      },
+                      atStep(second.value + 2)};
+  const Observations reference = playInDomainApplication(inputs);
+
+  // When: the inputs run over the loopback once for every order of simultaneous events
+  std::size_t runs = 0;
+  std::vector<std::string> divergences;
+  const bool complete = playInEveryOrderOverSimulatedLoopback(inputs, {}, 20000, [&](const Observations& realization) {
+    ++runs;
+    const Comparison comparison = compare(reference, realization);
+    divergences.insert(divergences.end(), comparison.divergences.begin(), comparison.divergences.end());
+  });
+
+  // Then: every order was played, there were several, and none diverged
+  EXPECT_TRUE(complete);
+  EXPECT_GT(runs, 1U);
+  EXPECT_TRUE(divergences.empty()) << joinedLines(divergences);
+}
 
 /// @brief Same seeds, same run: a failing seed replays exactly
 TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameSeeds) {
@@ -144,6 +329,70 @@ TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameSeeds) {
   // Then: the timeline and the link log are the same
   EXPECT_EQ(describeTimeline(second), describeTimeline(first));
   EXPECT_EQ(second.link_log, first.link_log);
+}
+
+/// @brief A run lasts as long as its inputs say in both runs, whatever taps come later
+TEST(OrbitalSimulatedLoopback, PlaysNoTapAfterTheRunEnds) {
+  // When: a run that lasts ten steps, with a tap at step 30, plays in the Domain Application and over the loopback
+  const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{12, 8}, atStep(30)}}, atStep(10)};
+  const Observations reference = playInDomainApplication(inputs);
+  const Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+
+  // Then: both stop at step 10 and agree
+  const Comparison comparison = compare(reference, realization);
+  EXPECT_EQ(reference.steps.back().step, StepId{10});
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+}
+
+/// @brief Inputs list taps in any order; both runs play them in time order
+TEST(OrbitalSimulatedLoopback, PlaysTapsInTimeOrder) {
+  // When: A's later tap is listed first, and the inputs play in the Domain Application and over the loopback
+  const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{20, 3}, atStep(6)}, {PLAYER_A, Point{12, 8}, atStep(3)}}, atStep(10)};
+  const Observations reference = playInDomainApplication(inputs);
+  const Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+
+  // Then: both runs submit the earlier tap first, and the observations agree
+  const Comparison comparison = compare(reference, realization);
+  const OrderSubmitted& first_in_reference = reference.devices.at(PLAYER_A).submitted.front();
+  const OrderSubmitted& first_in_realization = realization.devices.at(PLAYER_A).submitted.front();
+  EXPECT_EQ(first_in_reference.target, (Point{12, 8}));
+  EXPECT_EQ(first_in_reference.submitted_at, StepId{3});
+  EXPECT_EQ(first_in_realization, first_in_reference);
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+}
+
+/// @brief A delay hook that keeps state starts afresh in every run, so one timing gives the same run every time
+TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameTimingWithDelayHook) {
+  // Given: a run whose timing delays A's first transmission by a second
+  Timing timing;
+  timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
+  const Observations first = playOverSimulatedLoopback(makeHandoverChain(3), timing);
+
+  // When: the same inputs run again with the same timing
+  const Observations second = playOverSimulatedLoopback(makeHandoverChain(3), timing);
+
+  // Then: the link log is the same
+  EXPECT_EQ(second.link_log, first.link_log);
+}
+
+/// @brief A submission record has no step to arrive by: one from just before the conclusion may arrive after it, is
+///        refused, and is set aside, as the conclusion clears the selection it would show in both runs
+TEST(OrbitalSimulatedLoopback, SetsAsideSubmissionRecordThatArrivesAfterTheConclusion) {
+  // Given: A taps 50 ms before the time limit, and every message takes 110 ms
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::GAME_DURATION - milliseconds{50}}}};
+  Timing timing;
+  timing.min_link_delay = milliseconds{110};
+  timing.max_link_delay = milliseconds{110};
+  ASSERT_TRUE(keepsTimingContract(inputs, timing));
+
+  // When: the game runs in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the observations agree; the host's refusal of the record is set aside
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+  EXPECT_EQ(comparison.set_aside,
+            (std::vector<std::string>{"host: submitted Player A #1 to (12,8) in step 599 replacing - round 1: refused, "
+                                      "round concluded"}));
 }
 
 /// @subsection transport guarantee
@@ -159,21 +408,262 @@ TEST(OrbitalSimulatedLoopback, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) 
 
   // Then: per player, the host received exactly the device's facts, in the device's order
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
-    std::vector<OrderSubmitted> submitted;
-    for (const SubmissionReceipt& receipt : realization.host.submission_receipts) {
-      if (receipt.submitted.player == player) {
-        submitted.push_back(receipt.submitted);
-      }
-    }
-    std::vector<OrderTransmitted> transmitted;
-    for (const TransmissionReceipt& receipt : realization.host.receipts) {
-      if (receipt.transmitted.player == player) {
-        transmitted.push_back(receipt.transmitted);
-      }
-    }
-    EXPECT_EQ(submitted, realization.devices.at(player).submitted) << player;
-    EXPECT_EQ(transmitted, realization.devices.at(player).transmitted) << player;
+    EXPECT_EQ(submissionRecordsReceivedFrom(realization.host, player), realization.devices.at(player).submitted)
+        << player;
+    EXPECT_EQ(transmissionRecordsReceivedFrom(realization.host, player), realization.devices.at(player).transmitted)
+        << player;
   }
+}
+
+/// @subsection outside the timing contract
+
+/// @brief A late transmission runs a step late, which the host logs and the comparison reports
+TEST(OrbitalSimulatedLoopback, ReportsLateTransmissionAsDivergence) {
+  // Given: A's first transmission takes a second to reach the host
+  const Inputs inputs = makeWholeGame(7);
+  Timing timing;
+  timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
+
+  // When: the game runs in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the late transmission is reported as the host's deviation
+  EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, late: transmitted Player A #1"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A late order never runs when a newer one of its player is due in the same step
+TEST(OrbitalSimulatedLoopback, ReportsSupersededTransmissionAsDivergence) {
+  // Given: A selects before the first opportunity and again before the second, and the first transmission reaches
+  //        the host only just after the second opportunity
+  const StepId first = transmission_schedule_policy::FIRST_OPPORTUNITY;
+  const StepId second = transmission_schedule_policy::nextOpportunityAfter(first);
+  const Inputs inputs{ROUND,
+                      7,
+                      {
+                          {PLAYER_A, Point{12, 8}, milliseconds{100}},
+                          {PLAYER_A, Point{20, 3}, atStep(first.value + 4)},
+                      },
+                      atStep(second.value + 5)};
+  Timing timing;
+  timing.link_delay_fn =
+      makeFirstTransmissionDelay(PLAYER_A, atStep(second.value) - atStep(first.value) + milliseconds{50});
+
+  // When: the inputs run in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the first transmission is reported as superseded by the second
+  EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, superseded: transmitted Player A #1"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A transmission due before the conclusion that arrives after it was lost; the host refuses it
+TEST(OrbitalSimulatedLoopback, ReportsTransmissionLostAtConclusionAsDivergence) {
+  // Given: A selects before the last opportunity, and its transmission takes until after the game to arrive
+  const StepId last = transmission_schedule_policy::opportunitiesOfRound().back();
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, atStep(last.value - 1)}}};
+  Timing timing;
+  timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, pacing_policy::GAME_DURATION);
+
+  // When: the game runs in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the host's refusal of the transmission is reported
+  EXPECT_EQ(countStartingWith(comparison.divergences, "host: transmitted Player A #1"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A phone that learns of the conclusion late still accepts taps; they are set aside, not compared
+TEST(OrbitalSimulatedLoopback, SetsAsideTapsAfterTheConclusion) {
+  // Given: the phones learn of the conclusion a second late, and A taps in between
+  Inputs inputs = makeWholeGame(7);
+  inputs.taps.push_back({PLAYER_A, Point{9, 9}, pacing_policy::GAME_DURATION + milliseconds{100}});
+  inputs.until = pacing_policy::GAME_DURATION + milliseconds{500};
+  Timing timing;
+  timing.link_delay_fn = makeConclusionDelay(milliseconds{1000});
+
+  // When: the game runs in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: the observations agree; the accepted tap and its record are set aside
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.set_aside, "submission outcomes, Player A"), 1U)
+      << joinedLines(comparison.set_aside);
+  EXPECT_EQ(countStartingWith(comparison.set_aside, "device of Player A: submitted Player A #"), 1U)
+      << joinedLines(comparison.set_aside);
+}
+
+/// @subsection faulty reports
+
+/// @brief A step is reported once and in order; the realization's index by step would hide a repeated report
+TEST(OrbitalSimulatedLoopback, ReportsStepReportedTwiceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose host then reports its first step again
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  realization.steps.push_back(realization.steps.front());
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the order of the steps diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "step order: only the realization has `1`"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief The concluding step is the highest reported one, so a step reported again sets no device's fact aside
+TEST(OrbitalSimulatedLoopback, KeepsConcludingStepWhenEarlierStepIsReportedAgain) {
+  // Given: an agreeing run of the handover chain whose host then reports its first step again
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  realization.steps.push_back(realization.steps.front());
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: only the order of the steps diverges, and nothing is set aside
+  EXPECT_EQ(comparison.divergences, (std::vector<std::string>{"step order: only the realization has `1`"}));
+  EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
+}
+
+/// @brief Within a player the order of waiting transmissions counts, across players it does not
+TEST(OrbitalSimulatedLoopback, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDivergence) {
+  // Given: an agreeing run of the handover chain whose checkpoint at A's first transmission shows A's transmission and
+  //        a later one waiting, in the reference in that order and in the realization the other way round
+  const Inputs inputs = makeHandoverChain(3);
+  Observations reference = playInDomainApplication(inputs);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const OrderTransmitted earlier = reference.devices.at(PLAYER_A).transmitted.front();
+  OrderTransmitted later = earlier;
+  later.order = OrderNumber{earlier.order.value + 1};
+  reference.checkpoints.at(earlier.transmitted_at).views.transmitted = {earlier, later};
+  realization.checkpoints.at(earlier.transmitted_at).views.transmitted = {later, earlier};
+
+  // When: the runs are compared
+  const Comparison comparison = compare(reference, realization);
+
+  // Then: the waiting transmissions at that checkpoint diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences,
+                              "checkpoint " + std::to_string(earlier.transmitted_at.value) + ", waiting"),
+            1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A selection is identified by its round, player and number, not only by the player it is filed under
+TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherRoundAsDivergence) {
+  // Given: an agreeing run of the handover chain whose settled checkpoint shows A's selection in another round
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const StepId step = firstSettledCheckpointWithSelectionOfA(realization);
+  realization.checkpoints.at(step).views.selections.selections.at(PLAYER_A).order.round = RoundId{ROUND.value + 1};
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the selections at that checkpoint diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "checkpoint " + std::to_string(step.value) + ", selections"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A selection is identified by its round, player and number, not only by the player it is filed under
+TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherPlayerAsDivergence) {
+  // Given: an agreeing run of the handover chain whose settled checkpoint files a selection of B under A
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const StepId step = firstSettledCheckpointWithSelectionOfA(realization);
+  realization.checkpoints.at(step).views.selections.selections.at(PLAYER_A).order.player = PLAYER_B;
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the selections at that checkpoint diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "checkpoint " + std::to_string(step.value) + ", selections"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief Views that depend on selections are compared once the devices' facts are settled
+TEST(OrbitalSimulatedLoopback, ReportsOtherHandoverProspectAtSettledCheckpointAsDivergence) {
+  // Given: an agreeing run of the handover chain whose settled checkpoint shows another handover prospect for A
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
+  round_authority::HandoverProspect& prospect = realization.checkpoints.at(step).views.handover_prospects.at(PLAYER_A);
+  prospect = makeOtherProspect(prospect);
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the selections at that checkpoint diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "checkpoint " + std::to_string(step.value) + ", selections"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief While a device's fact is in flight, views that depend on selections may differ and are not compared
+TEST(OrbitalSimulatedLoopback, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) {
+  // Given: an agreeing run of the handover chain whose checkpoint shows another handover prospect for A while a fact
+  //        of its step is unsettled
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
+  Checkpoint& checkpoint = realization.checkpoints.at(step);
+  checkpoint.views.handover_prospects.at(PLAYER_A) =
+      makeOtherProspect(checkpoint.views.handover_prospects.at(PLAYER_A));
+  checkpoint.unsettled = {step};
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the observations agree
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+}
+
+/// @brief The host receives every record a device made, once and in order (transport guarantee)
+TEST(OrbitalSimulatedLoopback, ReportsRecordTheHostNeverReceivedAsDivergence) {
+  // Given: an agreeing run of the handover chain whose host lost its first transmission receipt
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  realization.host.receipts.erase(realization.host.receipts.begin());
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the host's receipts of A's transmission records diverge from A's device
+  EXPECT_EQ(countStartingWith(comparison.divergences, "host's receipts of transmission records, Player A"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief The host receives records only from the devices that made them
+TEST(OrbitalSimulatedLoopback, ReportsReceiptFromPlayerWithoutDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose host also received A's first transmission record as if from a
+  //        third player without a device
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  TransmissionReceipt receipt = realization.host.receipts.front();
+  receipt.transmitted.player = "Player C";
+  realization.host.receipts.push_back(receipt);
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the host's receipts of that player's transmission records diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "host's receipts of transmission records, Player C"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @subsection faulty integration
+
+/// @brief A host whose step loop runs a step ahead of the phones diverges in its steps, not only in what it logs
+TEST(OrbitalSimulatedLoopback, ReportsHostSteppingAheadOfPhonesAsDivergence) {
+  // Given: the host's step loop reads a clock one step ahead of the one it gave the phones
+  const Inputs inputs = makeWholeGame(7);
+  Timing timing;
+  timing.step_clock_ahead = pacing_policy::STEP_INTERVAL;
+
+  // When: the game runs in the Domain Application and over the loopback
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: steps or checkpoints differ beside the host's own deviations
+  EXPECT_GT(countStartingWith(comparison.divergences, "step "), 0U) << joinedLines(comparison.divergences);
+  EXPECT_GT(countStartingWith(comparison.divergences, "checkpoint "), 0U) << joinedLines(comparison.divergences);
 }
 
 }  // namespace loopback
