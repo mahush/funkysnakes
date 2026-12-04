@@ -44,19 +44,15 @@ TEST(OrbitalDeliveryOrder, ReachesCanonicalScoreWhenTransmissionReachesGameAutho
   canonical.submit(app::Submit{PLAYER_A, Point{4, 6}});
   canonical.elapse(app::TimeElapsed{milliseconds{2200}});
   //        and a Round Authority that learns F's transmission and all steps of that history first
-  std::vector<OrderTransmitted> transmissions;
-  for (const game_boundary::StepReport& report : players.steps) {
-    transmissions.insert(transmissions.end(), report.transmissions.begin(), report.transmissions.end());
-  }
   round_authority::State game = std::get<0>(round_authority::observeTransmission(
-      round_authority::startRound(setup.round, {PLAYER_A, PLAYER_B}), transmissions.at(0)));
+      round_authority::startRound(setup.round, {PLAYER_A, PLAYER_B}), players.transmitted.at(0)));
   for (const game_boundary::StepReport& report : players.steps) {
     game = std::get<0>(round_authority::observeStep(
         std::move(game), report.step, report.activations, report.events, {PLAYER_A, PLAYER_B}));
   }
 
   // When: G's transmission record reaches that Round Authority after G's completion
-  game = std::get<0>(round_authority::observeTransmission(std::move(game), transmissions.at(1)));
+  game = std::get<0>(round_authority::observeTransmission(std::move(game), players.transmitted.at(1)));
 
   // Then: its score and chain equal those of the canonical history, which banked F's points and G's handover bonus
   const round_authority::PlayerScore& canonical_score = players.views->game.players.at(PLAYER_A);

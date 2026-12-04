@@ -48,7 +48,7 @@ struct Checkpoint {
  */
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
-  std::vector<game_boundary::StepReport> steps;  // Without transmissions, which are the devices' records
+  std::vector<game_boundary::StepReport> steps;
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
   std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run

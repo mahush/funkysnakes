@@ -87,11 +87,7 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
     observations_.devices[submitted.player].submitted.push_back(submitted);
   }
 
-  void stepReported(const game_boundary::StepReport& step) override {
-    game_boundary::StepReport without_transmissions = step;
-    without_transmissions.transmissions.clear();
-    observations_.steps.push_back(std::move(without_transmissions));
-  }
+  void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
 
   void orderTransmitted(const OrderTransmitted& transmitted) override {
     observations_.devices[transmitted.player].transmitted.push_back(transmitted);
