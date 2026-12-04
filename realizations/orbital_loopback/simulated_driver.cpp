@@ -140,10 +140,9 @@ class SimulatedLink {
 // A phone's end of its link to the host
 class Uplink : public placement_link::PhoneToHost {
  public:
-  Uplink(Simulation& simulation, PlayerId phone, Observations& observations)
+  Uplink(Simulation& simulation, PlayerId phone)
       : simulation_{simulation},
         phone_{std::move(phone)},
-        observations_{observations},
         link_{simulation, EventSource{EventSource::Kind::LINK_TO_HOST, phone_}} {}
 
   void forward(const OrderSubmitted& submitted) override;
@@ -155,7 +154,6 @@ class Uplink : public placement_link::PhoneToHost {
  private:
   Simulation& simulation_;
   PlayerId phone_;
-  Observations& observations_;
   SimulatedLink link_;
   HostComposition* host_{nullptr};
 };
@@ -195,8 +193,8 @@ class Simulation {
     std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
     for (const PlayerId& player : players()) {
       observations_.devices[player];
-      uplinks_[player] = std::make_unique<Uplink>(*this, player, observations_);
-      phones_[player] = std::make_unique<PhoneComposition>(player, *uplinks_[player]);
+      uplinks_[player] = std::make_unique<Uplink>(*this, player);
+      phones_[player] = std::make_unique<PhoneComposition>(player, players_side_, *uplinks_[player]);
       downlinks_[player] = std::make_unique<Downlink>(*this, player, *phones_[player]);
       downlinks.emplace_back(*downlinks_[player]);
     }
@@ -295,9 +293,7 @@ class Simulation {
     }
   }
 
-  void takeTap(const Tap& tap) {
-    observations_.devices[tap.player].outcomes.push_back(phones_.at(tap.player)->submit(tap.target, now()));
-  }
+  void takeTap(const Tap& tap) { phones_.at(tap.player)->submit(tap.target, now()); }
 
   // Steps of the facts in flight, and of those arrived although from a step after the given one
   std::vector<StepId> unsettledAfter(StepId step) const {
@@ -336,7 +332,6 @@ void SimulatedLink::send(const LinkMessage& message, std::function<void()> deliv
 }
 
 void Uplink::forward(const OrderSubmitted& submitted) {
-  observations_.devices[phone_].submitted.push_back(submitted);
   simulation_.sent(submitted.submitted_at);
   link_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, submitted}, [this, submitted] {
     simulation_.arrived(submitted.submitted_at);
@@ -345,7 +340,6 @@ void Uplink::forward(const OrderSubmitted& submitted) {
 }
 
 void Uplink::forward(const OrderTransmitted& transmitted) {
-  observations_.devices[phone_].transmitted.push_back(transmitted);
   simulation_.sent(transmitted.transmitted_at);
   link_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, transmitted}, [this, transmitted] {
     simulation_.arrived(transmitted.transmitted_at);

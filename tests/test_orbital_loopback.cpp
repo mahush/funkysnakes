@@ -110,8 +110,8 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   RecordingPlayers host_players;
   DirectLink link_a;
   DirectLink link_b;
-  PhoneComposition phone_a{PLAYER_A, link_a};
-  PhoneComposition phone_b{PLAYER_B, link_b};
+  PhoneComposition phone_a{PLAYER_A, host_players, link_a};
+  PhoneComposition phone_b{PLAYER_B, host_players, link_b};
   HostComposition host{host_players, {phone_a, phone_b}, makeFixedRandom()};
   link_a.host = &host;
   link_b.host = &host;
