@@ -226,8 +226,8 @@ TEST_F(HostCompositionTest, HandsTransmissionToArenaInItsScheduledStep) {
   EXPECT_TRUE(host_.record().late.empty());
 }
 
-/// @brief A step report on the host carries no transmissions: they reach the host after their step
-TEST_F(HostCompositionTest, ReportsStepWithoutTransmissions) {
+/// @brief Transmission records are the devices' to report; the host records the ones it receives as receipts
+TEST_F(HostCompositionTest, ReportsNoTransmissionRecord) {
   // Given: A's order transmitted in step 1 arrived before step 1 ran
   startGame();
   host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1));
@@ -235,8 +235,8 @@ TEST_F(HostCompositionTest, ReportsStepWithoutTransmissions) {
   // When: step 1 runs
   runNextStep();
 
-  // Then: its report lists no transmission
-  EXPECT_TRUE(players_.steps.back().transmissions.empty());
+  // Then: the players learn of no transmission record from the host
+  EXPECT_TRUE(players_.transmitted.empty());
 }
 
 TEST_F(HostCompositionTest, RecordsLateTransmission) {

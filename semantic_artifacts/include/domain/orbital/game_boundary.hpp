@@ -111,7 +111,6 @@ struct StepReport {
   StepId step;
   std::vector<ActivationOutcome> activations;
   ArenaEvents events;
-  std::vector<OrderTransmitted> transmissions;              // Orders transmitted at the end of the step
   std::vector<round_authority::HandoverGranted> handovers;  // Handovers the Round Authority counted with the step
 };
 

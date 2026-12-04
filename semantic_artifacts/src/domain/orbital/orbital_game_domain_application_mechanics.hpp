@@ -18,14 +18,22 @@ namespace orbital_game_domain_application {
 namespace mechanics {
 
 /**
+ * @brief What one step caused: its report and the transmission records made at its opportunity
+ */
+struct StepObservations {
+  game_boundary::StepReport report;
+  std::vector<OrderTransmitted> transmitted;
+};
+
+/**
  * @brief Everything one interaction or execution input caused, in order of occurrence
  */
 struct Observations {
   std::optional<game_boundary::StartRejected> start_rejected;  // For a refused Start
   std::optional<game_boundary::SubmissionOutcome> submission;  // For Submit
   std::optional<OrderSubmitted> submitted;  // For an accepted Submit: the Order Selection Authority's submission record
-  std::vector<game_boundary::StepReport> steps;  // Every step that ran, oldest first
-  ArenaEvents end_of_round_events;               // Orders ended because the game concluded
+  std::vector<StepObservations> steps;      // Every step that ran, oldest first
+  ArenaEvents end_of_round_events;          // Orders ended because the game concluded
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;  // Views after the interaction, once started
 };
@@ -95,9 +103,9 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
   if (observations.submitted) {
     players.orderSubmitted(*observations.submitted);
   }
-  for (const game_boundary::StepReport& step : observations.steps) {
-    players.stepReported(step);
-    for (const OrderTransmitted& transmitted : step.transmissions) {
+  for (const StepObservations& step : observations.steps) {
+    players.stepReported(step.report);
+    for (const OrderTransmitted& transmitted : step.transmitted) {
       players.orderTransmitted(transmitted);
     }
   }

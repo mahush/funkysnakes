@@ -25,6 +25,7 @@ using game_boundary::SubmissionRejected;
 using game_boundary::Views;
 using mechanics::appendObservations;
 using mechanics::Observations;
+using mechanics::StepObservations;
 
 bool isStarted(const State& state) { return state.game.has_value(); }
 
@@ -159,7 +160,8 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   state.game = std::move(game);
 
   Observations observations;
-  observations.steps.push_back(StepReport{step, std::move(activations), std::move(events), {}, std::move(handovers)});
+  observations.steps.push_back(
+      StepObservations{StepReport{step, std::move(activations), std::move(events), std::move(handovers)}, {}});
   if (concluded) {
     auto [concluded_state, conclusion] = conclude(std::move(state), *concluded);
     return {std::move(concluded_state), appendObservations(std::move(observations), std::move(conclusion))};
@@ -172,10 +174,10 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
       auto [game_with_transmission, granted] =
           round_authority::observeTransmission(std::move(*state.game), transmitted);
       state.game = std::move(game_with_transmission);
-      std::vector<round_authority::HandoverGranted>& reported = observations.steps.back().handovers;
+      std::vector<round_authority::HandoverGranted>& reported = observations.steps.back().report.handovers;
       reported.insert(reported.end(), granted.begin(), granted.end());
     }
-    observations.steps.back().transmissions = std::move(transmissions);
+    observations.steps.back().transmitted = std::move(transmissions);
   }
   return {std::move(state), std::move(observations)};
 }

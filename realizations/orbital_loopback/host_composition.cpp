@@ -204,7 +204,7 @@ std::tuple<State, Observations> stepped(const RandomIntGeneratorFn& random_int_f
   state.game = std::move(game);
 
   observations.steps.push_back(
-      game_boundary::StepReport{step, std::move(activations), std::move(events), {}, std::move(handovers)});
+      game_boundary::StepReport{step, std::move(activations), std::move(events), std::move(handovers)});
   if (concluded) {
     std::tie(state, observations) = concludedWith(std::move(state), std::move(observations), *concluded);
   }

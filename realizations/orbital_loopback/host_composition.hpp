@@ -69,9 +69,9 @@ struct Record {
  * randomness and delivers the messages; each step runs once the host time reaches it, as the Pacing Policy times the
  * steps from the start. It routes the owners' facts as the Domain
  * Application does, but shares no code with it. Of the Domain System Boundary it reports what the realization places on
- * the host: start refusals, steps, orders ended with the round, the conclusion and the views; submissions and their
- * outcomes are the devices'. A step report carries no transmissions: they reach the host after their step and are
- * recorded on arrival as receipts.
+ * the host: start refusals, steps, orders ended with the round, the conclusion and the views; submissions, their
+ * outcomes and transmissions are the devices'. A transmission reaches the host after its step and is recorded on
+ * arrival as a receipt.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
  *   started.

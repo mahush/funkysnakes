@@ -158,13 +158,11 @@ class OrbitalGameDomainApplication : public ::testing::Test {
   }
 
   /**
-   * @brief Whether a step reported the order as transmitted
+   * @brief Whether the order's transmission record was reported
    */
   bool isTransmitted(const PlayerId& player, OrderNumber id) const {
-    return std::any_of(players_.steps.begin(), players_.steps.end(), [&](const game_boundary::StepReport& step) {
-      return std::any_of(step.transmissions.begin(), step.transmissions.end(), [&](const OrderTransmitted& sent) {
-        return sent.player == player && sent.order == id;
-      });
+    return std::any_of(players_.transmitted.begin(), players_.transmitted.end(), [&](const OrderTransmitted& sent) {
+      return sent.player == player && sent.order == id;
     });
   }
 
@@ -543,9 +541,9 @@ TEST_F(OrbitalGameDomainApplication, TransmitsSelectedOrderAtOpportunity) {
 
   // Then: G is transmitted at the end of that step, with its submission time, and not yet tried
   EXPECT_FALSE(activationOf(PLAYER_A, g).has_value());
-  ASSERT_EQ(players_.steps.back().transmissions.size(), 1U);
-  EXPECT_EQ(players_.steps.back().transmissions.front().order, g);
-  EXPECT_EQ(players_.steps.back().transmissions.front().submitted_at, StepId{0});
+  ASSERT_EQ(players_.transmitted.size(), 1U);
+  EXPECT_EQ(players_.transmitted.front().order, g);
+  EXPECT_EQ(players_.transmitted.front().submitted_at, StepId{0});
 }
 
 /// @brief The players learn of a transmission after the step whose opportunity made it (Transmission Schedule Policy)
@@ -836,11 +834,12 @@ TEST_F(OrbitalGameDomainApplication, ReportsSameStepsAndViewsForOneAdvanceAndIts
     in_parts.elapse(app::TimeElapsed{milliseconds{200}});
   }
 
-  // Then: both report the same steps with the same activations and events, and lead to the same views
+  // Then: both report the same steps with the same activations and events, the same transmissions, and lead to the
+  //       same views
   const std::vector<game_boundary::StepReport>& at_once_steps = at_once_players.steps;
   const std::vector<game_boundary::StepReport>& in_parts_steps = in_parts_players.steps;
   ASSERT_EQ(at_once_steps.size(), 5U);
-  ASSERT_EQ(at_once_steps[0].transmissions.size(), 1U);
+  ASSERT_EQ(at_once_players.transmitted.size(), 1U);
   ASSERT_EQ(at_once_steps[1].activations.size(), 1U);
   ASSERT_FALSE(at_once_steps[3].events.empty());
   ASSERT_EQ(in_parts_steps.size(), at_once_steps.size());
@@ -848,8 +847,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsSameStepsAndViewsForOneAdvanceAndIts
     EXPECT_EQ(in_parts_steps[i].step, at_once_steps[i].step);
     EXPECT_EQ(in_parts_steps[i].activations, at_once_steps[i].activations);
     EXPECT_EQ(in_parts_steps[i].events, at_once_steps[i].events);
-    EXPECT_EQ(in_parts_steps[i].transmissions, at_once_steps[i].transmissions);
   }
+  EXPECT_EQ(in_parts_players.transmitted, at_once_players.transmitted);
   EXPECT_EQ(viewedOutcome(*in_parts_players.views), viewedOutcome(*at_once_players.views));
 }
 
