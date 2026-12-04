@@ -27,7 +27,7 @@ using std::chrono::milliseconds;
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }
 
 // A link message as one line of the link log
-std::string describe(const LinkMessage& message) {
+std::string describe(const placement_link::LinkMessage& message) {
   struct MessageText {
     std::string operator()(const OrderSubmitted& submitted) const { return loopback::describe(submitted); }
     std::string operator()(const OrderTransmitted& transmitted) const { return loopback::describe(transmitted); }
@@ -38,8 +38,8 @@ std::string describe(const LinkMessage& message) {
       return loopback::describe(concluded);
     }
   };
-  return (message.direction == LinkMessage::Direction::TO_HOST ? message.phone + " to host: "
-                                                               : "host to " + message.phone + ": ") +
+  return (message.direction == placement_link::LinkMessage::Direction::TO_HOST ? message.phone + " to host: "
+                                                                               : "host to " + message.phone + ": ") +
          std::visit(MessageText{}, message.message);
 }
 
@@ -136,7 +136,7 @@ class SimulatedLink {
   SimulatedLink(Simulation& simulation, EventSource source) : simulation_{simulation}, source_{std::move(source)} {}
 
   // Send a message; deliver_fn runs when it arrives
-  void send(const LinkMessage& message, std::function<void()> deliver_fn);
+  void send(const placement_link::LinkMessage& message, std::function<void()> deliver_fn);
 
  private:
   Simulation& simulation_;
@@ -173,12 +173,12 @@ class Downlink : public placement_link::HostToPhone {
         link_{simulation, EventSource{EventSource::Kind::LINK_TO_PHONE, phone_id_}} {}
 
   void gameStarted(const placement_link::GameStarted& started) override {
-    link_.send(LinkMessage{phone_id_, LinkMessage::Direction::TO_PHONE, started},
+    link_.send(placement_link::LinkMessage{phone_id_, placement_link::LinkMessage::Direction::TO_PHONE, started},
                [this, started] { phone_.gameStarted(started); });
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
-    link_.send(LinkMessage{phone_id_, LinkMessage::Direction::TO_PHONE, concluded},
+    link_.send(placement_link::LinkMessage{phone_id_, placement_link::LinkMessage::Direction::TO_PHONE, concluded},
                [this, concluded] { phone_.concluded(concluded); });
   }
 
@@ -258,7 +258,7 @@ class Simulation {
     return events_.add(source, at, std::move(action_fn));
   }
 
-  milliseconds delayOf(const LinkMessage& message) {
+  milliseconds delayOf(const placement_link::LinkMessage& message) {
     if (timing_.link_delay_fn) {
       if (std::optional<milliseconds> delay = timing_.link_delay_fn(message)) {
         return *delay;
@@ -268,7 +268,7 @@ class Simulation {
   }
 
   // Log a link message: when it was sent and when it will be delivered
-  void logLinkMessage(const LinkMessage& message, milliseconds arrival) {
+  void logLinkMessage(const placement_link::LinkMessage& message, milliseconds arrival) {
     observations_.link_log.push_back(timeText(now()) + " sent, " + timeText(arrival) +
                                      " delivered: " + describe(message));
   }
@@ -331,7 +331,7 @@ class Simulation {
   std::unique_ptr<HostComposition> host_;
 };
 
-void SimulatedLink::send(const LinkMessage& message, std::function<void()> deliver_fn) {
+void SimulatedLink::send(const placement_link::LinkMessage& message, std::function<void()> deliver_fn) {
   const milliseconds arrival =
       simulation_.add(source_, simulation_.now() + simulation_.delayOf(message), std::move(deliver_fn));
   simulation_.logLinkMessage(message, arrival);
@@ -339,18 +339,20 @@ void SimulatedLink::send(const LinkMessage& message, std::function<void()> deliv
 
 void Uplink::forward(const OrderSubmitted& submitted) {
   simulation_.sent(submitted.submitted_at);
-  link_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, submitted}, [this, submitted] {
-    simulation_.arrived(submitted.submitted_at);
-    host_->forward(submitted);
-  });
+  link_.send(placement_link::LinkMessage{phone_, placement_link::LinkMessage::Direction::TO_HOST, submitted},
+             [this, submitted] {
+               simulation_.arrived(submitted.submitted_at);
+               host_->forward(submitted);
+             });
 }
 
 void Uplink::forward(const OrderTransmitted& transmitted) {
   simulation_.sent(transmitted.transmitted_at);
-  link_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, transmitted}, [this, transmitted] {
-    simulation_.arrived(transmitted.transmitted_at);
-    host_->forward(transmitted);
-  });
+  link_.send(placement_link::LinkMessage{phone_, placement_link::LinkMessage::Direction::TO_HOST, transmitted},
+             [this, transmitted] {
+               simulation_.arrived(transmitted.transmitted_at);
+               host_->forward(transmitted);
+             });
 }
 
 // The picks for the next run of an enumeration: the given run's picks up to its last tie with an untried candidate,

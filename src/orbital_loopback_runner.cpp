@@ -67,7 +67,8 @@ std::optional<Timing> makeTiming(const std::string& name, unsigned seed) {
     return timing;
   }
   if (name == "late") {
-    timing.link_delay_fn = [delayed = false](const LinkMessage& message) mutable -> std::optional<milliseconds> {
+    timing.link_delay_fn =
+        [delayed = false](const placement_link::LinkMessage& message) mutable -> std::optional<milliseconds> {
       if (delayed || message.phone != PLAYER_A || !std::holds_alternative<OrderTransmitted>(message.message)) {
         return std::nullopt;
       }

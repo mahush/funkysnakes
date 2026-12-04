@@ -77,7 +77,7 @@ Timing makeStepLoopLateByAStep() {
 // Timing within the contract, but with a hook that may override the drawn delays, even if it overrides none
 Timing makeOverriddenLinkDelay() {
   Timing timing = makeJitter(1);
-  timing.link_delay_fn = [](const LinkMessage&) -> std::optional<milliseconds> { return std::nullopt; };
+  timing.link_delay_fn = [](const placement_link::LinkMessage&) -> std::optional<milliseconds> { return std::nullopt; };
   return timing;
 }
 
@@ -133,7 +133,8 @@ std::vector<OrderTransmitted> transmissionRecordsReceivedFrom(const Record& host
 
 // The first transmission of a player is delayed by the given time, every other message keeps its drawn delay
 LinkDelayFn makeFirstTransmissionDelay(const PlayerId& player, milliseconds delay) {
-  return [player, delay, delayed = false](const LinkMessage& message) mutable -> std::optional<milliseconds> {
+  return [player, delay, delayed = false](
+             const placement_link::LinkMessage& message) mutable -> std::optional<milliseconds> {
     if (delayed || message.phone != player || !std::holds_alternative<OrderTransmitted>(message.message)) {
       return std::nullopt;
     }
@@ -144,7 +145,7 @@ LinkDelayFn makeFirstTransmissionDelay(const PlayerId& player, milliseconds dela
 
 // The phones learn of the conclusion the given time late
 LinkDelayFn makeConclusionDelay(milliseconds delay) {
-  return [delay](const LinkMessage& message) -> std::optional<milliseconds> {
+  return [delay](const placement_link::LinkMessage& message) -> std::optional<milliseconds> {
     if (std::holds_alternative<round_authority::RoundConcluded>(message.message)) {
       return delay;
     }
