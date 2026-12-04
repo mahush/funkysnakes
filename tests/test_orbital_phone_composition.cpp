@@ -2,18 +2,19 @@
 
 #include <chrono>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
 #include "orbital_loopback/phone_composition.hpp"
+#include "orbital_recording_players.hpp"
 
 namespace snake {
 namespace orbital {
 namespace loopback {
 
 using game_boundary::SubmissionAccepted;
-using game_boundary::SubmissionOutcome;
 using game_boundary::SubmissionRejected;
 using game_boundary::SubmissionRejectionReason;
 using placement_link::GameStarted;
@@ -41,13 +42,26 @@ milliseconds atStep(int step, milliseconds offset = milliseconds{0}) {
   return T0 + pacing_policy::timeOfStep(StepId{step}) + offset;
 }
 
+// A player's side that submits another target as soon as it learns of its first submission's outcome
+struct SubmittingOnFirstOutcome : RecordingPlayers {
+  void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
+    RecordingPlayers::submissionOutcome(outcome);
+    if (phone != nullptr && submissions.size() == 1) {
+      phone->submit(Point{8, 1}, atStep(0, milliseconds{150}));
+    }
+  }
+
+  PhoneComposition* phone{nullptr};
+};
+
 class PhoneCompositionTest : public ::testing::Test {
  protected:
-  PhoneCompositionTest() : phone_{PLAYER_A, host_} {}
+  PhoneCompositionTest() : phone_{PLAYER_A, players_, host_} {}
 
   // The host started the game
   void startGame() { phone_.gameStarted(GameStarted{ROUND, T0}); }
 
+  RecordingPlayers players_;
   RecordingHost host_;
   PhoneComposition phone_;
 };
@@ -58,10 +72,11 @@ class PhoneCompositionTest : public ::testing::Test {
 
 TEST_F(PhoneCompositionTest, RejectsSubmissionBeforeGameStarted) {
   // When: the player submits before the host started the game
-  SubmissionOutcome outcome = phone_.submit(Point{3, 4}, atStep(0));
+  phone_.submit(Point{3, 4}, atStep(0));
 
-  // Then: it is rejected, and nothing is forwarded
-  EXPECT_EQ(std::get<SubmissionRejected>(outcome).reason, SubmissionRejectionReason::NOT_STARTED);
+  // Then: it is rejected, and nothing else is reported or forwarded
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome"}));
+  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
   EXPECT_TRUE(host_.forwarded.empty());
 }
 
@@ -71,15 +86,52 @@ TEST_F(PhoneCompositionTest, SelectsSubmissionInStepOfItsTime) {
   startGame();
 
   // When: the player submits halfway through step 22
-  SubmissionOutcome outcome = phone_.submit(Point{3, 4}, atStep(22, milliseconds{100}));
+  phone_.submit(Point{3, 4}, atStep(22, milliseconds{100}));
 
   // Then: it is accepted in step 22, and its submission record is forwarded
-  const SubmissionAccepted& accepted = std::get<SubmissionAccepted>(outcome);
+  ASSERT_EQ(players_.submissions.size(), 1U);
+  const SubmissionAccepted& accepted = std::get<SubmissionAccepted>(players_.submissions.front());
   EXPECT_EQ(accepted.order, OrderNumber{1});
   EXPECT_EQ(accepted.submitted_at, StepId{22});
   EXPECT_EQ(
       host_.forwarded,
       (std::vector<Forwarded>{OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{22}, std::nullopt}}));
+}
+
+/// @brief The device reports its part of the players' end in the order of the Domain Application
+TEST_F(PhoneCompositionTest, ReportsSubmissionRecordAfterItsOutcome) {
+  // Given: the game started
+  startGame();
+
+  // When: the player submits in step 3
+  phone_.submit(Point{3, 4}, atStep(3, milliseconds{100}));
+
+  // Then: the outcome and then the submission record are reported
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted"}));
+  EXPECT_EQ(players_.submitted,
+            (std::vector<OrderSubmitted>{
+                OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{3}, std::nullopt}}));
+}
+
+/// @brief A call from within a report waits for the report and its forwarding, so the host sees the device's order
+TEST(PhoneComposition, TakesCallDuringReportAsNextInput) {
+  // Given: a device whose player's side submits again on its first outcome, and the game started
+  SubmittingOnFirstOutcome players;
+  RecordingHost host;
+  PhoneComposition phone{PLAYER_A, players, host};
+  players.phone = &phone;
+  phone.gameStarted(GameStarted{ROUND, T0});
+
+  // When: the player submits
+  phone.submit(Point{3, 4}, atStep(0, milliseconds{100}));
+
+  // Then: the first submission is reported and forwarded completely before the second one
+  EXPECT_EQ(players.calls,
+            (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "submissionOutcome", "orderSubmitted"}));
+  EXPECT_EQ(host.forwarded,
+            (std::vector<Forwarded>{
+                OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, std::nullopt},
+                OrderSubmitted{ROUND, OrderNumber{2}, PLAYER_A, Point{8, 1}, StepId{0}, OrderNumber{1}}}));
 }
 
 /// @brief A device clock running behind the host's may read a time before the game started
@@ -88,10 +140,11 @@ TEST_F(PhoneCompositionTest, SelectsSubmissionBeforeGameStartTimeInStepZero) {
   startGame();
 
   // When: the player submits at a host time before the game started
-  SubmissionOutcome outcome = phone_.submit(Point{3, 4}, T0 - milliseconds{50});
+  phone_.submit(Point{3, 4}, T0 - milliseconds{50});
 
   // Then: it is accepted in step 0
-  EXPECT_EQ(std::get<SubmissionAccepted>(outcome).submitted_at, StepId{0});
+  ASSERT_EQ(players_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionAccepted>(players_.submissions.front()).submitted_at, StepId{0});
 }
 
 /// @brief The timer may fire late; an opportunity whose time came before the submission still takes place first
@@ -117,10 +170,11 @@ TEST_F(PhoneCompositionTest, RejectsSubmissionAfterConclusion) {
   phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
 
   // When: the player submits
-  SubmissionOutcome outcome = phone_.submit(Point{3, 4}, atStep(5));
+  phone_.submit(Point{3, 4}, atStep(5));
 
   // Then: it is rejected, and nothing is forwarded
-  EXPECT_EQ(std::get<SubmissionRejected>(outcome).reason, SubmissionRejectionReason::CONCLUDED);
+  ASSERT_EQ(players_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::CONCLUDED);
   EXPECT_TRUE(host_.forwarded.empty());
 }
 
@@ -138,6 +192,23 @@ TEST_F(PhoneCompositionTest, TransmitsSelectionAtItsOpportunity) {
   EXPECT_EQ(
       host_.forwarded.back(),
       (Forwarded{OrderTransmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, StepId{1}, std::nullopt}}));
+}
+
+/// @brief The device reports its part of the players' end: the transmission is made here, not on the host
+TEST_F(PhoneCompositionTest, ReportsTransmissionRecord) {
+  // Given: the game started, the player submitted in step 0, and only what follows is observed
+  startGame();
+  phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
+  players_.clear();
+
+  // When: the time of the opportunity of step 1 comes
+  phone_.transmitAtDueOpportunities(atStep(1));
+
+  // Then: the transmission record is reported
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"orderTransmitted"}));
+  EXPECT_EQ(players_.transmitted,
+            (std::vector<OrderTransmitted>{
+                OrderTransmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, StepId{1}, std::nullopt}}));
 }
 
 TEST_F(PhoneCompositionTest, TransmitsNothingBeforeOpportunity) {

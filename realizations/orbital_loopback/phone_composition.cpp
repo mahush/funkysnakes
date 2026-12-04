@@ -1,6 +1,7 @@
 #include "orbital_loopback/phone_composition.hpp"
 
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -13,10 +14,50 @@ namespace loopback {
 
 using admission_policy::GamePhase;
 
-PhoneComposition::PhoneComposition(PlayerId player, placement_link::PhoneToHost& host)
-    : player_{std::move(player)}, host_{host} {}
+PhoneComposition::PhoneComposition(PlayerId player,
+                                   game_boundary::PlayersEndOutbound& players,
+                                   placement_link::PhoneToHost& host)
+    : player_{std::move(player)}, players_{players}, host_{host} {}
 
-void PhoneComposition::gameStarted(const placement_link::GameStarted& started) {
+void PhoneComposition::gameStarted(const placement_link::GameStarted& started) { take(started); }
+
+void PhoneComposition::concluded(const round_authority::RoundConcluded& concluded) { take(concluded); }
+
+void PhoneComposition::transmitAtDueOpportunities(std::chrono::milliseconds host_time) {
+  take(DueOpportunitiesAt{host_time});
+}
+
+void PhoneComposition::submit(Point target, std::chrono::milliseconds host_time) { take(SubmitAt{target, host_time}); }
+
+void PhoneComposition::take(Input input) {
+  waiting_.push_back(std::move(input));
+  if (reporting_) {
+    return;  // A callback of the input under way called; the input waits for its turn
+  }
+
+  reporting_ = true;
+  while (!waiting_.empty()) {
+    const Input next = std::move(waiting_.front());
+    waiting_.pop_front();
+    std::visit(
+        [this](const auto& item) {
+          using TInput = std::decay_t<decltype(item)>;
+          if constexpr (std::is_same_v<TInput, placement_link::GameStarted>) {
+            takeGameStarted(item);
+          } else if constexpr (std::is_same_v<TInput, round_authority::RoundConcluded>) {
+            takeConcluded();
+          } else if constexpr (std::is_same_v<TInput, DueOpportunitiesAt>) {
+            takeDueOpportunities(item.host_time);
+          } else {
+            takeSubmission(item.target, item.host_time);
+          }
+        },
+        next);
+  }
+  reporting_ = false;
+}
+
+void PhoneComposition::takeGameStarted(const placement_link::GameStarted& started) {
   if (phase_ != GamePhase::NOT_STARTED) {
     return;
   }
@@ -25,7 +66,7 @@ void PhoneComposition::gameStarted(const placement_link::GameStarted& started) {
   phase_ = GamePhase::RUNNING;
 }
 
-void PhoneComposition::concluded(const round_authority::RoundConcluded& /*concluded*/) {
+void PhoneComposition::takeConcluded() {
   if (phase_ != GamePhase::RUNNING) {
     return;
   }
@@ -33,7 +74,7 @@ void PhoneComposition::concluded(const round_authority::RoundConcluded& /*conclu
   phase_ = GamePhase::CONCLUDED;
 }
 
-void PhoneComposition::transmitAtDueOpportunities(std::chrono::milliseconds host_time) {
+void PhoneComposition::takeDueOpportunities(std::chrono::milliseconds host_time) {
   if (phase_ != GamePhase::RUNNING) {
     return;
   }
@@ -45,24 +86,28 @@ void PhoneComposition::transmitAtDueOpportunities(std::chrono::milliseconds host
     selections_ = std::move(selections);
     ++next_opportunity_;
     for (const OrderTransmitted& transmitted : transmissions) {
+      players_.orderTransmitted(transmitted);
       host_.forward(transmitted);
     }
   }
 }
 
-game_boundary::SubmissionOutcome PhoneComposition::submit(Point target, std::chrono::milliseconds host_time) {
-  transmitAtDueOpportunities(host_time);
+void PhoneComposition::takeSubmission(Point target, std::chrono::milliseconds host_time) {
+  takeDueOpportunities(host_time);
   if (std::optional<game_boundary::SubmissionRejectionReason> reason =
           admission_policy::submissionRejectionIn(phase_)) {
-    return game_boundary::SubmissionRejected{player_, *reason};
+    players_.submissionOutcome(game_boundary::SubmissionRejected{player_, *reason});
+    return;
   }
 
   auto [selections, submitted] = order_selection_authority::submit(
       std::move(*selections_),
       order_selection_authority::Submission{player_, target, pacing_policy::stepAt(host_time - game_->t0)});
   selections_ = std::move(selections);
+  players_.submissionOutcome(
+      game_boundary::SubmissionAccepted{submitted.player, submitted.order, submitted.submitted_at});
+  players_.orderSubmitted(submitted);
   host_.forward(submitted);
-  return game_boundary::SubmissionAccepted{submitted.player, submitted.order, submitted.submitted_at};
 }
 
 }  // namespace loopback

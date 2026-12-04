@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <cstddef>
+#include <deque>
 #include <optional>
+#include <variant>
 
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
@@ -21,20 +23,30 @@ namespace loopback {
  * Application does, with a composition of its own
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
- * host's game clock, and delivers the messages.
+ * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
+ * the device: submission outcomes, submission records and transmission records; the rest is the host's.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
- *   falls in (Pacing Policy) and becomes the player's selection; its OrderSubmitted is forwarded.
+ *   falls in (Pacing Policy) and becomes the player's selection; its outcome and OrderSubmitted are reported, and the
+ *   OrderSubmitted is forwarded.
  * - At each opportunity of the Transmission Schedule Policy the selection is transmitted; its OrderTransmitted is
- *   forwarded. An opportunity takes place when its time is reached, so before a submission at or after that time.
+ *   reported and forwarded. An opportunity takes place when its time is reached, so before a submission at or after
+ *   that time.
  * - At the conclusion the selection is cancelled, and no opportunity takes place any more.
+ *
+ * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
+ * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
+ * effect once the current one is complete. The callbacks must not throw: an exception is a bug, and the device is not
+ * to be used after it.
  */
 class PhoneComposition : public placement_link::HostToPhone {
  public:
   /**
    * @param player The player this device belongs to
+   * @param players The player's side of what the device reports; must outlive the composition, its callbacks must not
+   *                throw
    * @param host Where the device forwards its Order Selection Authority's facts; must outlive the composition
    */
-  PhoneComposition(PlayerId player, placement_link::PhoneToHost& host);
+  PhoneComposition(PlayerId player, game_boundary::PlayersEndOutbound& players, placement_link::PhoneToHost& host);
 
   /**
    * @brief The host started the game; only the first start counts, a device plays one game
@@ -59,21 +71,48 @@ class PhoneComposition : public placement_link::HostToPhone {
   /**
    * @brief The player submits a target
    *
-   * Transmits at the opportunities due by host_time first, so the submission comes after them.
+   * Transmits at the opportunities due by host_time first, so the submission comes after them. Reports the outcome
+   * and, for an accepted submission, its submission record, in that order as in the Domain Application.
    *
    * @param target Board position
    * @param host_time The device's reading of the host game clock when the player submitted
-   * @return The outcome, as in the Domain Application
    */
-  game_boundary::SubmissionOutcome submit(Point target, std::chrono::milliseconds host_time);
+  void submit(Point target, std::chrono::milliseconds host_time);
 
  private:
+  // The opportunities due by a host time are to take place
+  struct DueOpportunitiesAt {
+    std::chrono::milliseconds host_time;
+  };
+
+  // The player submitted a target at a host time
+  struct SubmitAt {
+    Point target;
+    std::chrono::milliseconds host_time;
+  };
+
+  // An input waiting to take effect
+  using Input =
+      std::variant<placement_link::GameStarted, round_authority::RoundConcluded, DueOpportunitiesAt, SubmitAt>;
+
+  // Let the input take effect, report and forward it, after every earlier input
+  void take(Input input);
+
+  // What each input does
+  void takeGameStarted(const placement_link::GameStarted& started);
+  void takeConcluded();
+  void takeDueOpportunities(std::chrono::milliseconds host_time);
+  void takeSubmission(Point target, std::chrono::milliseconds host_time);
+
   PlayerId player_;
+  game_boundary::PlayersEndOutbound& players_;
   placement_link::PhoneToHost& host_;
   admission_policy::GamePhase phase_{admission_policy::GamePhase::NOT_STARTED};
   std::optional<placement_link::GameStarted> game_;
   std::optional<order_selection_authority::State> selections_;
   std::size_t next_opportunity_{0};  // Index in the game's opportunities of the next one to take place
+  std::deque<Input> waiting_;        // Inputs that arrived during a report or forwarding, oldest first
+  bool reporting_{false};            // Whether inputs are being taken, reported and forwarded
 };
 
 }  // namespace loopback
