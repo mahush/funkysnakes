@@ -375,8 +375,9 @@ std::optional<std::vector<std::size_t>> picksOfNextRun(const std::vector<TieBrea
 
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
   const milliseconds zero{0};
-  const bool taps_after_start_arrives = std::all_of(
-      inputs.taps.begin(), inputs.taps.end(), [&timing](const Tap& tap) { return tap.at > timing.max_link_delay; });
+  const std::vector<Tap> taps = tapsWithinRun(inputs);
+  const bool taps_after_start_arrives =
+      std::all_of(taps.begin(), taps.end(), [&timing](const Tap& tap) { return tap.at > timing.max_link_delay; });
   return timing.max_timer_lateness >= zero && timing.max_step_lateness >= zero && timing.min_link_delay >= zero &&
          timing.min_link_delay <= timing.max_link_delay &&
          timing.max_timer_lateness + timing.max_link_delay < pacing_policy::STEP_INTERVAL &&
