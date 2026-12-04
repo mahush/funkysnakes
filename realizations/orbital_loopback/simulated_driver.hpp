@@ -21,16 +21,16 @@ namespace loopback {
 
 /**
  * Simulated driver of the loopback realization: plays a run's inputs (the round, the seed of the owners' randomness,
- * the players' taps at given times and how long the run lasts) in simulated time through the host composition and one
- * phone composition per player, with the timing varied as configured, and plays the same inputs in the Domain
- * Application, so the observations of both runs can be compared
+ * the players' taps at given times and how long the run lasts) in simulated time through the Platform Application,
+ * with the timing varied as configured, and plays the same inputs in the Domain Application, so the observations of
+ * both runs can be compared
  *
- * Platform code. It plays the host's step loop, the phones' opportunity timers, the players' taps and the placement
- * links, and supplies the host game clock and the randomness; every decision of the product stays with the
- * compositions and their owners. The timing contract (keepsTimingContract) is platform semantics: it decides how the
- * platform may behave for a run to give the Domain Application's observations. It is not production code, but states
- * the context in which production code runs. Every placement reads the same host game clock: clock offsets between
- * devices are not simulated.
+ * Platform code. It plays the host's step loop, the phones' opportunity timers and the players' taps, carries the
+ * Platform Application's link messages, and supplies the host game clock and the randomness; every decision of the
+ * product stays with the compositions and their owners. The timing contract (keepsTimingContract) is platform
+ * semantics: it decides how the platform may behave for a run to give the Domain Application's observations. It is not
+ * production code, but states the context in which production code runs. Every placement reads the same host game
+ * clock: clock offsets between devices are not simulated.
  *
  * Everything happens as events of an EventQueue, each from a source (event_queue.hpp has the rule and its cases):
  * - Host's step loop: starts the game at START_TIME and calls runDueSteps at each step's time, up to the configured

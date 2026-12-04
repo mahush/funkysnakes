@@ -12,8 +12,7 @@
 #include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/event_queue.hpp"
-#include "orbital_loopback/host_composition.hpp"
-#include "orbital_loopback/phone_composition.hpp"
+#include "orbital_loopback/platform_application.hpp"
 
 namespace snake {
 namespace orbital {
@@ -127,93 +126,37 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
 // Simulation of the loopback realization
 // ----------------------------------------------------------------------------
 
-class Simulation;
-
-// One direction of a placement link: delivers each message once, after its delay. As an event source it never goes
-// back in time and keeps its order, so it delivers the messages in the order they were sent.
-class SimulatedLink {
- public:
-  SimulatedLink(Simulation& simulation, EventSource source) : simulation_{simulation}, source_{std::move(source)} {}
-
-  // Send a message; deliver_fn runs when it arrives
-  void send(const placement_link::LinkMessage& message, std::function<void()> deliver_fn);
-
- private:
-  Simulation& simulation_;
-  const EventSource source_;
-};
-
-// A phone's end of its link to the host
-class Uplink : public placement_link::PhoneToHost {
- public:
-  Uplink(Simulation& simulation, PlayerId phone)
-      : simulation_{simulation},
-        phone_{std::move(phone)},
-        link_{simulation, EventSource{EventSource::Kind::LINK_TO_HOST, phone_}} {}
-
-  void forward(const OrderSubmitted& submitted) override;
-  void forward(const OrderTransmitted& transmitted) override;
-
-  // Connect the link to the host; before every message
-  void connect(HostComposition& host) { host_ = &host; }
-
- private:
-  Simulation& simulation_;
-  PlayerId phone_;
-  SimulatedLink link_;
-  HostComposition* host_{nullptr};
-};
-
-// The host's end of its link to a phone
-class Downlink : public placement_link::HostToPhone {
- public:
-  Downlink(Simulation& simulation, PlayerId phone_id, PhoneComposition& phone)
-      : phone_id_{std::move(phone_id)},
-        phone_{phone},
-        link_{simulation, EventSource{EventSource::Kind::LINK_TO_PHONE, phone_id_}} {}
-
-  void gameStarted(const placement_link::GameStarted& started) override {
-    link_.send(placement_link::LinkMessage{phone_id_, placement_link::LinkMessage::Direction::TO_PHONE, started},
-               [this, started] { phone_.gameStarted(started); });
+// The step of the device's fact a message carries to the host, if it carries one
+std::optional<StepId> deviceFactStepOf(const placement_link::LinkMessage& message) {
+  if (const auto* submitted = std::get_if<OrderSubmitted>(&message.message)) {
+    return submitted->submitted_at;
   }
-
-  void concluded(const round_authority::RoundConcluded& concluded) override {
-    link_.send(placement_link::LinkMessage{phone_id_, placement_link::LinkMessage::Direction::TO_PHONE, concluded},
-               [this, concluded] { phone_.concluded(concluded); });
+  if (const auto* transmitted = std::get_if<OrderTransmitted>(&message.message)) {
+    return transmitted->transmitted_at;
   }
+  return std::nullopt;
+}
 
- private:
-  PlayerId phone_id_;
-  PhoneComposition& phone_;
-  SimulatedLink link_;
-};
-
-class Simulation {
+// The simulated platform of one run: plays the inputs and carries the link messages of the Platform Application as
+// events. Each link, one per phone and direction, is an event source: it never goes back in time and keeps its order,
+// so it delivers its messages in the order they were sent, each once, after a delay of its own.
+class Simulation : public LinkTransport {
  public:
   Simulation(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker)
       : inputs_{inputs},
         timing_{timing},
         tie_breaker_{tie_breaker},
         variation_{makeVariationEngine(timing.variation_seed)},
-        players_side_{observations_, false} {
-    std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
-    for (const PlayerId& player : players()) {
+        players_side_{observations_, false},
+        application_{players_side_, *this, makeSeededRandom(inputs.random_seed)} {
+    for (const PlayerId& player : application_.players()) {
       observations_.devices[player];
-      uplinks_[player] = std::make_unique<Uplink>(*this, player);
-      phones_[player] = std::make_unique<PhoneComposition>(player, players_side_, *uplinks_[player]);
-      downlinks_[player] = std::make_unique<Downlink>(*this, player, *phones_[player]);
-      downlinks.emplace_back(*downlinks_[player]);
-    }
-    host_ =
-        std::make_unique<HostComposition>(players_side_, std::move(downlinks), makeSeededRandom(inputs.random_seed));
-    for (auto& [player, uplink] : uplinks_) {
-      uplink->connect(*host_);
     }
   }
 
   Observations run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
-    events_.add(step_loop, START_TIME, [this] { host_->start(game_boundary::Start{inputs_.round}, START_TIME); });
+    events_.add(step_loop, START_TIME, [this] { application_.start(game_boundary::Start{inputs_.round}, START_TIME); });
     for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
       const milliseconds at = pacing_policy::timeOfStep(StepId{step});
       if (at > inputs_.until) {
@@ -222,7 +165,7 @@ class Simulation {
       events_.add(
           step_loop, START_TIME + at + draw(milliseconds{0}, timing_.max_step_lateness), [this] { runHostSteps(); });
     }
-    for (const PlayerId& player : players()) {
+    for (const PlayerId& player : application_.players()) {
       for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
         const milliseconds at = pacing_policy::timeOfStep(opportunity);
         if (at > inputs_.until) {
@@ -230,7 +173,7 @@ class Simulation {
         }
         events_.add(EventSource{EventSource::Kind::TIMER, player},
                     START_TIME + at + draw(milliseconds{0}, timing_.max_timer_lateness),
-                    [this, player] { phones_.at(player)->transmitAtDueOpportunities(now()); });
+                    [this, player] { application_.transmitAtDueOpportunities(player, now()); });
       }
     }
     for (const Tap& tap : tapsWithinRun(inputs_)) {
@@ -247,17 +190,29 @@ class Simulation {
       const StepId last = players_side_.lastStep();
       observations_.checkpoints.insert_or_assign(last, Checkpoint{*players_side_.latest(), unsettledAfter(last)});
     }
-    observations_.host = host_->record();
+    observations_.host = application_.record();
     return std::move(observations_);
   }
 
   milliseconds now() const { return events_.now(); }
 
-  // File an event of a source; returns the time it happens at
-  milliseconds add(const EventSource& source, milliseconds at, std::function<void()> action_fn) {
-    return events_.add(source, at, std::move(action_fn));
+  void send(const placement_link::LinkMessage& message) override {
+    const bool to_host = message.direction == placement_link::LinkMessage::Direction::TO_HOST;
+    const EventSource link{to_host ? EventSource::Kind::LINK_TO_HOST : EventSource::Kind::LINK_TO_PHONE, message.phone};
+    const std::optional<StepId> step = deviceFactStepOf(message);
+    if (step) {
+      sent(*step);
+    }
+    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, step] {
+      if (step) {
+        arrived(*step);
+      }
+      application_.deliver(message);
+    });
+    logLinkMessage(message, arrival);
   }
 
+ private:
   milliseconds delayOf(const placement_link::LinkMessage& message) {
     if (timing_.link_delay_fn) {
       if (std::optional<milliseconds> delay = timing_.link_delay_fn(message)) {
@@ -281,7 +236,6 @@ class Simulation {
     arrived_.push_back(step);
   }
 
- private:
   milliseconds draw(milliseconds min, milliseconds max) {
     if (max <= min) {
       return min;
@@ -293,13 +247,13 @@ class Simulation {
     const StepId before = players_side_.lastStep();
     const std::optional<game_boundary::Views> views_before = players_side_.latest();
     std::vector<StepId> unsettled = unsettledAfter(before);
-    host_->runDueSteps(now() + timing_.step_clock_ahead);
+    application_.runDueSteps(now() + timing_.step_clock_ahead);
     if (players_side_.lastStep() != before && views_before) {
       observations_.checkpoints.insert_or_assign(before, Checkpoint{*views_before, std::move(unsettled)});
     }
   }
 
-  void takeTap(const Tap& tap) { phones_.at(tap.player)->submit(tap.target, now()); }
+  void takeTap(const Tap& tap) { application_.submit(tap.player, tap.target, now()); }
 
   // Steps of the facts in flight, and of those arrived although from a step after the given one
   std::vector<StepId> unsettledAfter(StepId step) const {
@@ -325,35 +279,8 @@ class Simulation {
 
   Observations observations_;
   ObservationsRecorder players_side_;
-  std::map<PlayerId, std::unique_ptr<Uplink>> uplinks_;
-  std::map<PlayerId, std::unique_ptr<PhoneComposition>> phones_;
-  std::map<PlayerId, std::unique_ptr<Downlink>> downlinks_;
-  std::unique_ptr<HostComposition> host_;
+  PlatformApplication application_;
 };
-
-void SimulatedLink::send(const placement_link::LinkMessage& message, std::function<void()> deliver_fn) {
-  const milliseconds arrival =
-      simulation_.add(source_, simulation_.now() + simulation_.delayOf(message), std::move(deliver_fn));
-  simulation_.logLinkMessage(message, arrival);
-}
-
-void Uplink::forward(const OrderSubmitted& submitted) {
-  simulation_.sent(submitted.submitted_at);
-  link_.send(placement_link::LinkMessage{phone_, placement_link::LinkMessage::Direction::TO_HOST, submitted},
-             [this, submitted] {
-               simulation_.arrived(submitted.submitted_at);
-               host_->forward(submitted);
-             });
-}
-
-void Uplink::forward(const OrderTransmitted& transmitted) {
-  simulation_.sent(transmitted.transmitted_at);
-  link_.send(placement_link::LinkMessage{phone_, placement_link::LinkMessage::Direction::TO_HOST, transmitted},
-             [this, transmitted] {
-               simulation_.arrived(transmitted.transmitted_at);
-               host_->forward(transmitted);
-             });
-}
 
 // The picks for the next run of an enumeration: the given run's picks up to its last tie with an untried candidate,
 // which takes the next one; empty once every tie has tried all its candidates

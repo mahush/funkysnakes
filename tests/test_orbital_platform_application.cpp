@@ -1,0 +1,160 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "domain/orbital/pacing_policy.hpp"
+#include "orbital_loopback/platform_application.hpp"
+#include "orbital_recording_players.hpp"
+
+namespace snake {
+namespace orbital {
+namespace loopback {
+
+using game_boundary::SubmissionRejected;
+using game_boundary::SubmissionRejectionReason;
+using placement_link::GameStarted;
+using placement_link::LinkMessage;
+using std::chrono::milliseconds;
+
+namespace {
+
+constexpr RoundId ROUND{1};
+constexpr milliseconds T0{1000};  // Host game clock when the game starts
+
+// The platform's side of the links: keeps what the application sends, in order, and delivers nothing by itself
+class RecordingTransport : public LinkTransport {
+ public:
+  void send(const LinkMessage& message) override { sent.push_back(message); }
+
+  std::vector<LinkMessage> sent;
+};
+
+class PlatformApplicationTest : public ::testing::Test {
+ protected:
+  PlatformApplicationTest() : application_{players_, transport_, [](int /* min */, int max) { return max; }} {}
+
+  // The host starts the game, and every phone learns of it
+  void startGame() {
+    application_.start(game_boundary::Start{ROUND}, T0);
+    deliverSent();
+  }
+
+  // Deliver every message sent so far, in the order sent
+  void deliverSent() {
+    const std::vector<LinkMessage> sent = std::exchange(transport_.sent, {});
+    for (const LinkMessage& message : sent) {
+      application_.deliver(message);
+    }
+  }
+
+  RecordingPlayers players_;
+  RecordingTransport transport_;
+  PlatformApplication application_;
+};
+
+}  // namespace
+
+/// @section PlatformApplication::start
+
+/// @brief The phones learn of the start only over their links
+TEST_F(PlatformApplicationTest, SendsGameStartToEveryPhone) {
+  // When: the host starts the game
+  application_.start(game_boundary::Start{ROUND}, T0);
+
+  // Then: one message to each phone carries the start
+  ASSERT_EQ(transport_.sent.size(), 2U);
+  EXPECT_EQ(transport_.sent[0].phone, PLAYER_A);
+  EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_EQ(std::get<GameStarted>(transport_.sent[0].message).t0, T0);
+  EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
+  EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_EQ(std::get<GameStarted>(transport_.sent[1].message).t0, T0);
+}
+
+/// @section PlatformApplication::submit
+
+/// @brief A phone admits by the phase its link told it of, not by the host's
+TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
+  // Given: the host started the game, and the start has not reached the phones
+  application_.start(game_boundary::Start{ROUND}, T0);
+
+  // When: player A submits
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+
+  // Then: the submission is rejected as before the start, and only the starts were sent
+  ASSERT_EQ(players_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
+  EXPECT_EQ(transport_.sent.size(), 2U);
+}
+
+TEST_F(PlatformApplicationTest, SendsSubmissionRecordToHost) {
+  // Given: the game started
+  startGame();
+
+  // When: player A submits
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+
+  // Then: A's phone sends the submission record to the host
+  ASSERT_EQ(transport_.sent.size(), 1U);
+  EXPECT_EQ(transport_.sent.front().phone, PLAYER_A);
+  EXPECT_EQ(transport_.sent.front().direction, LinkMessage::Direction::TO_HOST);
+  EXPECT_EQ(std::get<OrderSubmitted>(transport_.sent.front().message).target, (Point{3, 4}));
+}
+
+/// @section PlatformApplication::deliver
+
+/// @brief The host shows a selection once the device's record reached it
+TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
+  // Given: the game started, and player A submitted
+  startGame();
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+
+  // When: the submission record reaches the host
+  deliverSent();
+
+  // Then: the host's views show A's selection
+  ASSERT_TRUE(players_.views.has_value());
+  EXPECT_EQ(players_.views->selections.selections.count(PLAYER_A), 1U);
+}
+
+/// @section PlatformApplication::transmitAtDueOpportunities
+
+TEST_F(PlatformApplicationTest, SendsTransmissionRecordToHostAtOpportunity) {
+  // Given: the game started, player A submitted in step 0, and only what follows is observed
+  startGame();
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  transport_.sent.clear();
+  players_.clear();
+
+  // When: the time of the opportunity of step 1 comes on A's phone
+  application_.transmitAtDueOpportunities(PLAYER_A, T0 + pacing_policy::timeOfStep(StepId{1}));
+
+  // Then: A's phone reports the transmission record and sends it to the host
+  ASSERT_EQ(players_.transmitted.size(), 1U);
+  EXPECT_EQ(players_.transmitted.front().transmitted_at, StepId{1});
+  ASSERT_EQ(transport_.sent.size(), 1U);
+  EXPECT_EQ(transport_.sent.front().direction, LinkMessage::Direction::TO_HOST);
+  EXPECT_EQ(std::get<OrderTransmitted>(transport_.sent.front().message).transmitted_at, StepId{1});
+}
+
+/// @section PlatformApplication::runDueSteps
+
+TEST_F(PlatformApplicationTest, ReportsStepsDueByHostTime) {
+  // Given: the game started
+  startGame();
+
+  // When: the host time reaches the time of step 2
+  application_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{2}));
+
+  // Then: the host reports steps 1 and 2
+  ASSERT_EQ(players_.steps.size(), 2U);
+  EXPECT_EQ(players_.steps[0].step, StepId{1});
+  EXPECT_EQ(players_.steps[1].step, StepId{2});
+}
+
+}  // namespace loopback
+}  // namespace orbital
+}  // namespace snake
