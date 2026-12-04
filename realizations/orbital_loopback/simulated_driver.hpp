@@ -107,8 +107,8 @@ struct Timing {
  * @brief Whether a run keeps the timing contract, under which it is to give the Domain Application's observations
  *
  * Every transmission reaches the host before the step it takes part in: timer lateness and link delay stay below one
- * step interval. The start reaches the phones before the first tap. No delay is overridden, and the integration is
- * correct. The host's step loop stays less than a step interval late, so every step has its checkpoint.
+ * step interval. The start reaches the phones before the first tap the run plays. No delay is overridden, and the
+ * integration is correct. The host's step loop stays less than a step interval late, so every step has its checkpoint.
  */
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
 

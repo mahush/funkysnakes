@@ -215,6 +215,18 @@ TEST(OrbitalSimulatedLoopback, RefusesTapBeforeStartCanReachThePhones) {
   EXPECT_FALSE(keeps);
 }
 
+/// @brief A tap after the run ends is not played, so it cannot come before the start reaches the phones
+TEST(OrbitalSimulatedLoopback, IgnoresTapAfterTheRunEnds) {
+  // When: a tap no later than the start can arrive falls after the time the run lasts
+  Timing timing;
+  timing.max_link_delay = milliseconds{50};
+  const bool keeps =
+      keepsTimingContract(Inputs{ROUND, 1, {{PLAYER_A, Point{3, 3}, milliseconds{50}}}, milliseconds{40}}, timing);
+
+  // Then: the run keeps the contract
+  EXPECT_TRUE(keeps);
+}
+
 class OrbitalSimulatedLoopbackRefusedTiming : public ::testing::TestWithParam<Timing> {};
 
 /// @brief A step loop a whole step late skips a checkpoint, an overridden delay escapes the drawn bounds, and a step
