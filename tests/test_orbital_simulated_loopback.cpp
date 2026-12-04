@@ -296,37 +296,6 @@ TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverHandoverCh
 
 INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalSimulatedLoopbackJitter, ::testing::Range(1U, 21U));
 
-/// @brief Taps at the times of opportunities and steps race the host's step and the phones' timers
-TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultaneousEvents) {
-  // Given: A selects before the first opportunity and transmits there, as the host steps; at the second opportunity
-  //        B taps, as A's and B's timers fire and the host steps
-  const StepId first = transmission_schedule_policy::FIRST_OPPORTUNITY;
-  const StepId second = transmission_schedule_policy::nextOpportunityAfter(first);
-  const Inputs inputs{ROUND,
-                      3,
-                      {
-                          {PLAYER_A, Point{12, 8}, milliseconds{100}},
-                          {PLAYER_A, Point{20, 3}, atStep(first.value + 3)},
-                          {PLAYER_B, Point{2, 2}, atStep(second.value)},
-                      },
-                      atStep(second.value + 2)};
-  const Observations reference = playInDomainApplication(inputs);
-
-  // When: the inputs run over the loopback once for every order of simultaneous events
-  std::size_t runs = 0;
-  std::vector<std::string> divergences;
-  const bool complete = playInEveryOrderOverSimulatedLoopback(inputs, {}, 20000, [&](const Observations& realization) {
-    ++runs;
-    const Comparison comparison = compare(reference, realization);
-    divergences.insert(divergences.end(), comparison.divergences.begin(), comparison.divergences.end());
-  });
-
-  // Then: every order was played, there were several, and none diverged
-  EXPECT_TRUE(complete);
-  EXPECT_GT(runs, 1U);
-  EXPECT_TRUE(divergences.empty()) << joinedLines(divergences);
-}
-
 /// @brief Same seeds, same run: a failing seed replays exactly
 TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameSeeds) {
   // Given: a run of a whole game with jitter
@@ -496,6 +465,57 @@ TEST(OrbitalSimulatedLoopback, SetsAsideTapsAfterTheConclusion) {
       << joinedLines(comparison.set_aside);
 }
 
+/// @subsection faulty integration
+
+/// @brief A host whose step loop runs a step ahead of the phones diverges in its steps, not only in what it logs
+TEST(OrbitalSimulatedLoopback, ReportsHostSteppingAheadOfPhonesAsDivergence) {
+  // When: the game runs in the Domain Application and over the loopback, and the host's step loop reads a clock one
+  //       step ahead of the one it gave the phones
+  const Inputs inputs = makeWholeGame(7);
+  Timing timing;
+  timing.step_clock_ahead = pacing_policy::STEP_INTERVAL;
+  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+
+  // Then: steps or checkpoints differ beside the host's own deviations
+  EXPECT_GT(countStartingWith(comparison.divergences, "step "), 0U) << joinedLines(comparison.divergences);
+  EXPECT_GT(countStartingWith(comparison.divergences, "checkpoint "), 0U) << joinedLines(comparison.divergences);
+}
+
+/// @section playInEveryOrderOverSimulatedLoopback
+
+/// @brief Taps at the times of opportunities and steps race the host's step and the phones' timers
+TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultaneousEvents) {
+  // Given: A selects before the first opportunity and transmits there, as the host steps; at the second opportunity
+  //        B taps, as A's and B's timers fire and the host steps
+  const StepId first = transmission_schedule_policy::FIRST_OPPORTUNITY;
+  const StepId second = transmission_schedule_policy::nextOpportunityAfter(first);
+  const Inputs inputs{ROUND,
+                      3,
+                      {
+                          {PLAYER_A, Point{12, 8}, milliseconds{100}},
+                          {PLAYER_A, Point{20, 3}, atStep(first.value + 3)},
+                          {PLAYER_B, Point{2, 2}, atStep(second.value)},
+                      },
+                      atStep(second.value + 2)};
+  const Observations reference = playInDomainApplication(inputs);
+
+  // When: the inputs run over the loopback once for every order of simultaneous events
+  std::size_t runs = 0;
+  std::vector<std::string> divergences;
+  const bool complete = playInEveryOrderOverSimulatedLoopback(inputs, {}, 20000, [&](const Observations& realization) {
+    ++runs;
+    const Comparison comparison = compare(reference, realization);
+    divergences.insert(divergences.end(), comparison.divergences.begin(), comparison.divergences.end());
+  });
+
+  // Then: every order was played, there were several, and none diverged
+  EXPECT_TRUE(complete);
+  EXPECT_GT(runs, 1U);
+  EXPECT_TRUE(divergences.empty()) << joinedLines(divergences);
+}
+
+/// @section compare
+///
 /// @subsection faulty reports
 
 /// @brief A step is reported once and in order; the realization's index by step would hide a repeated report
@@ -650,22 +670,6 @@ TEST(OrbitalSimulatedLoopback, ReportsReceiptFromPlayerWithoutDeviceAsDivergence
   // Then: the host's receipts of that player's transmission records diverge
   EXPECT_EQ(countStartingWith(comparison.divergences, "host's receipts of transmission records, Player C"), 1U)
       << joinedLines(comparison.divergences);
-}
-
-/// @subsection faulty integration
-
-/// @brief A host whose step loop runs a step ahead of the phones diverges in its steps, not only in what it logs
-TEST(OrbitalSimulatedLoopback, ReportsHostSteppingAheadOfPhonesAsDivergence) {
-  // When: the game runs in the Domain Application and over the loopback, and the host's step loop reads a clock one
-  //       step ahead of the one it gave the phones
-  const Inputs inputs = makeWholeGame(7);
-  Timing timing;
-  timing.step_clock_ahead = pacing_policy::STEP_INTERVAL;
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
-
-  // Then: steps or checkpoints differ beside the host's own deviations
-  EXPECT_GT(countStartingWith(comparison.divergences, "step "), 0U) << joinedLines(comparison.divergences);
-  EXPECT_GT(countStartingWith(comparison.divergences, "checkpoint "), 0U) << joinedLines(comparison.divergences);
 }
 
 }  // namespace loopback
