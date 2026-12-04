@@ -97,6 +97,9 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
   }
   for (const game_boundary::StepReport& step : observations.steps) {
     players.stepReported(step);
+    for (const OrderTransmitted& transmitted : step.transmissions) {
+      players.orderTransmitted(transmitted);
+    }
   }
   if (!observations.end_of_round_events.empty()) {
     players.ordersEndedWithRound(observations.end_of_round_events);
