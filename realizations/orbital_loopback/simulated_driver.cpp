@@ -316,7 +316,7 @@ class Simulation {
   }
 
   const Inputs& inputs_;
-  const Timing timing_;  // A copy, so a delay hook that keeps state starts afresh in every run
+  const Timing timing_;  // A copy, so state a delay hook holds by value starts afresh in every run
   TieBreaker& tie_breaker_;
   std::mt19937 variation_;  // Lateness and delays
   EventQueue events_;

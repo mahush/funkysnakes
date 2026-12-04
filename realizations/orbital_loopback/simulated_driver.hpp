@@ -84,6 +84,9 @@ struct LinkMessage {
 
 /**
  * @brief Delay of a message in place of the drawn one, or empty to keep the drawn one
+ *
+ * A run works on its own copy: state the hook holds by value starts afresh in every run, state it shares across copies
+ * (e.g. through a shared_ptr) carries over to the next run.
  */
 using LinkDelayFn = std::function<std::optional<std::chrono::milliseconds>(const LinkMessage&)>;
 
