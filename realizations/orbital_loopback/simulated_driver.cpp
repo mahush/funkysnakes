@@ -55,6 +55,12 @@ RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
   return [engine](int min, int max) { return std::uniform_int_distribution<int>{min, max}(*engine); };
 }
 
+// Engine of the lateness and delays: a stream of its own, apart from the other draws started with the same seed
+std::mt19937 makeVariationEngine(unsigned variation_seed) {
+  std::seed_seq seed{variation_seed, 2U};
+  return std::mt19937{seed};
+}
+
 // The taps a run plays, in time order: those up to the time it lasts; taps at the same time keep the order of the
 // inputs
 std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
@@ -188,7 +194,7 @@ class Simulation {
       : inputs_{inputs},
         timing_{timing},
         tie_breaker_{tie_breaker},
-        variation_{timing.variation_seed},
+        variation_{makeVariationEngine(timing.variation_seed)},
         players_side_{observations_, false} {
     std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
     for (const PlayerId& player : players()) {
