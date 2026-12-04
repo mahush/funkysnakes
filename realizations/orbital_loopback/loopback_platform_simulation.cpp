@@ -1,17 +1,15 @@
-#include "orbital_loopback/simulated_driver.hpp"
+#include "orbital_loopback/loopback_platform_simulation.hpp"
 
 #include <algorithm>
 #include <iterator>
-#include <map>
 #include <memory>
 #include <random>
 #include <set>
+#include <string>
 #include <utility>
+#include <variant>
 
-#include "domain/common/random_source.hpp"
-#include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
-#include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/platform_application.hpp"
 
 namespace snake {
@@ -20,7 +18,6 @@ namespace loopback {
 
 namespace {
 
-namespace app = orbital_game_domain_application;
 using std::chrono::milliseconds;
 
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }
@@ -42,89 +39,11 @@ std::string describe(const placement_link::LinkMessage& message) {
          std::visit(MessageText{}, message.message);
 }
 
-// The players, one device each
-const std::vector<PlayerId>& players() {
-  static const std::vector<PlayerId> PLAYERS{PLAYER_A, PLAYER_B};
-  return PLAYERS;
-}
-
-// Random source drawn from a seeded engine, so the realization and the Domain Application draw the same numbers
-RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
-  auto engine = std::make_shared<std::mt19937>(seed);
-  return [engine](int min, int max) { return std::uniform_int_distribution<int>{min, max}(*engine); };
-}
-
 // Engine of the lateness and delays: a stream of its own, apart from the other draws started with the same seed
 std::mt19937 makeVariationEngine(unsigned variation_seed) {
   std::seed_seq seed{variation_seed, 2U};
   return std::mt19937{seed};
 }
-
-// The taps a run plays, in time order: those up to the time it lasts; taps at the same time keep the order of the
-// inputs
-std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
-  std::vector<Tap> taps;
-  std::copy_if(inputs.taps.begin(), inputs.taps.end(), std::back_inserter(taps), [&inputs](const Tap& tap) {
-    return tap.at <= inputs.until;
-  });
-  std::stable_sort(taps.begin(), taps.end(), [](const Tap& lhs, const Tap& rhs) { return lhs.at < rhs.at; });
-  return taps;
-}
-
-PlayerId playerOf(const game_boundary::SubmissionOutcome& outcome) {
-  return std::visit([](const auto& item) { return item.player; }, outcome);
-}
-
-// The players' side of a run: writes what the game reports into observations
-class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
- public:
-  // checkpoints: whether every views report becomes the checkpoint of the last step that ran
-  ObservationsRecorder(Observations& observations, bool checkpoints)
-      : observations_{observations}, checkpoints_{checkpoints} {}
-
-  void startRejected(const game_boundary::StartRejected& /*rejected*/) override {}
-
-  void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
-    observations_.devices[playerOf(outcome)].outcomes.push_back(outcome);
-  }
-
-  void orderSubmitted(const OrderSubmitted& submitted) override {
-    observations_.devices[submitted.player].submitted.push_back(submitted);
-  }
-
-  void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
-
-  void orderTransmitted(const OrderTransmitted& transmitted) override {
-    observations_.devices[transmitted.player].transmitted.push_back(transmitted);
-  }
-
-  void ordersEndedWithRound(const ArenaEvents& events) override { observations_.ended_with_round.push_back(events); }
-
-  void concluded(const round_authority::RoundConcluded& concluded) override {
-    observations_.conclusions.push_back(concluded);
-  }
-
-  void viewsUpdated(const game_boundary::Views& views) override {
-    latest_ = views;
-    if (checkpoints_) {
-      observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, {}});
-    }
-  }
-
-  // The last step that was reported, step 0 before any
-  StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
-
-  const std::optional<game_boundary::Views>& latest() const { return latest_; }
-
- private:
-  Observations& observations_;
-  const bool checkpoints_;
-  std::optional<game_boundary::Views> latest_;
-};
-
-// ----------------------------------------------------------------------------
-// Simulation of the loopback realization
-// ----------------------------------------------------------------------------
 
 // The step of the device's fact a message carries to the host, if it carries one
 std::optional<StepId> deviceFactStepOf(const placement_link::LinkMessage& message) {
@@ -282,25 +201,21 @@ class Simulation : public LinkTransport {
   PlatformApplication application_;
 };
 
-// The picks for the next run of an enumeration: the given run's picks up to its last tie with an untried candidate,
-// which takes the next one; empty once every tie has tried all its candidates
-std::optional<std::vector<std::size_t>> picksOfNextRun(const std::vector<TieBreak>& tie_breaks) {
-  std::size_t position = tie_breaks.size();
-  while (position > 0 && tie_breaks[position - 1].picked + 1 >= tie_breaks[position - 1].among) {
-    --position;
-  }
-  if (position == 0) {
-    return std::nullopt;
-  }
-  std::vector<std::size_t> picks;
-  for (std::size_t i = 0; i < position; ++i) {
-    picks.push_back(tie_breaks[i].picked);
-  }
-  ++picks.back();
-  return picks;
+}  // namespace
+
+RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
+  auto engine = std::make_shared<std::mt19937>(seed);
+  return [engine](int min, int max) { return std::uniform_int_distribution<int>{min, max}(*engine); };
 }
 
-}  // namespace
+std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
+  std::vector<Tap> taps;
+  std::copy_if(inputs.taps.begin(), inputs.taps.end(), std::back_inserter(taps), [&inputs](const Tap& tap) {
+    return tap.at <= inputs.until;
+  });
+  std::stable_sort(taps.begin(), taps.end(), [](const Tap& lhs, const Tap& rhs) { return lhs.at < rhs.at; });
+  return taps;
+}
 
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
   const milliseconds zero{0};
@@ -314,55 +229,8 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
          timing.step_clock_ahead == zero && taps_after_start_arrives;
 }
 
-Observations playInDomainApplication(const Inputs& inputs) {
-  Observations observations;
-  for (const PlayerId& player : players()) {
-    observations.devices[player];
-  }
-  ObservationsRecorder players_side{observations, true};
-  app::DomainApplication reference{players_side, makeSeededRandom(inputs.random_seed)};
-  reference.start(app::Start{inputs.round});
-
-  // Time passes up to each step's time in turn, so every step has its checkpoint
-  milliseconds now{0};
-  auto elapse_until_fn = [&reference, &now](milliseconds until) {
-    while (now < until) {
-      // The next multiple of the step interval; also past the time limit, where no step falls due any more
-      const milliseconds next_step =
-          pacing_policy::timeOfStep(StepId{static_cast<int>(now / pacing_policy::STEP_INTERVAL) + 1});
-      const milliseconds next = std::min(until, next_step);
-      reference.elapse(app::TimeElapsed{next - now});
-      now = next;
-    }
-  };
-  for (const Tap& tap : tapsWithinRun(inputs)) {
-    elapse_until_fn(tap.at);
-    reference.submit(app::Submit{tap.player, tap.target});
-  }
-  elapse_until_fn(inputs.until);
-  return observations;
-}
-
-Observations playOverSimulatedLoopback(const Inputs& inputs, const Timing& timing) {
-  TieBreaker tie_breaker = TieBreaker::seeded(timing.variation_seed);
+Observations simulateRun(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker) {
   return Simulation{inputs, timing, tie_breaker}.run();
-}
-
-bool playInEveryOrderOverSimulatedLoopback(const Inputs& inputs,
-                                           const Timing& timing,
-                                           std::size_t max_runs,
-                                           const std::function<void(const Observations&)>& on_run_fn) {
-  std::vector<std::size_t> picks;
-  for (std::size_t run = 0; run < max_runs; ++run) {
-    TieBreaker tie_breaker = TieBreaker::following(picks);
-    on_run_fn(Simulation{inputs, timing, tie_breaker}.run());
-    std::optional<std::vector<std::size_t>> next = picksOfNextRun(tie_breaker.tieBreaks());
-    if (!next) {
-      return true;
-    }
-    picks = std::move(*next);
-  }
-  return false;
 }
 
 }  // namespace loopback

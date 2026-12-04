@@ -1,17 +1,16 @@
 #pragma once
 
 #include <chrono>
-#include <cstddef>
 #include <functional>
 #include <optional>
 #include <vector>
 
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
+#include "domain/common/random_source.hpp"
 #include "domain/orbital/identities.hpp"
-#include "domain/orbital/order.hpp"
 #include "domain/orbital/pacing_policy.hpp"
-#include "domain/orbital/round_authority.hpp"
+#include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
 #include "orbital_loopback/placement_link.hpp"
 
@@ -20,10 +19,9 @@ namespace orbital {
 namespace loopback {
 
 /**
- * Simulated driver of the loopback realization: plays a run's inputs (the round, the seed of the owners' randomness,
- * the players' taps at given times and how long the run lasts) in simulated time through the Platform Application,
- * with the timing varied as configured, and plays the same inputs in the Domain Application, so the observations of
- * both runs can be compared
+ * Loopback platform simulation: the platform of the loopback realization, simulated in one process. It plays a run's
+ * inputs (the round, the seed of the owners' randomness, the players' taps at given times and how long the run lasts)
+ * in simulated time through the Platform Application, with the timing varied as configured
  *
  * Platform code. It plays the host's step loop, the phones' opportunity timers and the players' taps, carries the
  * Platform Application's link messages, and supplies the host game clock and the randomness; every decision of the
@@ -72,6 +70,17 @@ struct Inputs {
 };
 
 /**
+ * @brief The taps a run plays, in time order: those up to the time it lasts; taps at the same time keep the order of
+ *        the inputs
+ */
+std::vector<Tap> tapsWithinRun(const Inputs& inputs);
+
+/**
+ * @brief Random source drawn from a seeded engine, so the realization and the Domain Application draw the same numbers
+ */
+RandomIntGeneratorFn makeSeededRandom(unsigned seed);
+
+/**
  * @brief Delay of a message in place of the drawn one, or empty to keep the drawn one
  *
  * A run works on its own copy: state the hook holds by value starts afresh in every run, state it shares across copies
@@ -105,36 +114,12 @@ struct Timing {
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
 
 /**
- * @brief Play the inputs in the Domain Application, with the same randomness
- *
- * Time passes up to each tap and each step's time in turn; a tap at a step's time comes after the step.
- */
-Observations playInDomainApplication(const Inputs& inputs);
-
-/**
- * @brief Play the inputs through the loopback realization in simulated time, with the timing varied as given
+ * @brief Play the inputs through the Platform Application in simulated time, with the timing varied as given and the
+ *        ties among events due at the same time broken by the tie-breaker
  *
  * After the run's last step, timer and tap, the links deliver what is still in flight.
  */
-Observations playOverSimulatedLoopback(const Inputs& inputs, const Timing& timing);
-
-/**
- * @brief Play the inputs over the loopback realization once for every way of breaking the ties among events due at
- *        the same time, at most max_runs times
- *
- * Each run follows the tie-breaks of the one before up to its last tie that has an untried candidate, takes that
- * candidate, and the first candidate for every tie after it, until no tie has an untried candidate. Meant for inputs
- * over a short time, with zero lateness and delays, where the timing varies only by the tie-breaks; the seeded
- * tie-breaks of the timing are not used.
- *
- * @param on_run_fn Called with each run's observations as soon as the run ends; none of them is kept, as there may be
- *                  up to max_runs runs
- * @return Whether every order was played within max_runs
- */
-bool playInEveryOrderOverSimulatedLoopback(const Inputs& inputs,
-                                           const Timing& timing,
-                                           std::size_t max_runs,
-                                           const std::function<void(const Observations&)>& on_run_fn);
+Observations simulateRun(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker);
 
 }  // namespace loopback
 }  // namespace orbital
