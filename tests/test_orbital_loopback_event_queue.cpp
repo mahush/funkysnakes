@@ -86,7 +86,8 @@ TEST(OrbitalLoopbackEventQueue, RunsOneSourcesEventsInItsOrder) {
 /// @brief Case c: the events of one time come in every interleaving of the sources that keeps each source's order,
 ///        and in no other
 TEST(OrbitalLoopbackEventQueue, AllowsEveryInterleavingThatKeepsEachSourcesOrder) {
-  // Given: a step of the step loop and two deliveries of one link, all at 5400 ms
+  // When: a step of the step loop and two deliveries of one link, all at 5400 ms, run once for each way of breaking
+  //       the ties
   auto make_queue_fn = [](std::vector<std::string>& happened) {
     EventQueue queue;
     queue.add(STEP_LOOP, milliseconds{5400}, [&happened] { happened.push_back("step"); });
@@ -94,8 +95,6 @@ TEST(OrbitalLoopbackEventQueue, AllowsEveryInterleavingThatKeepsEachSourcesOrder
     queue.add(A_TO_HOST, milliseconds{5400}, [&happened] { happened.push_back("#2"); });
     return queue;
   };
-
-  // When: the events run once for each way of breaking the ties
   std::set<std::vector<std::string>> orders;
   for (const std::vector<std::size_t>& picks : {std::vector<std::size_t>{0}, {1, 0}, {1, 1}}) {
     std::vector<std::string> happened;
@@ -178,10 +177,8 @@ TEST(OrbitalLoopbackEventQueue, FilesEventNoEarlierThanNow) {
 /// @section TieBreaker::breakTie
 
 TEST(OrbitalLoopbackTieBreaker, FollowsGivenPicksThenTakesTheFirstCandidate) {
-  // Given: a tie-breaker following the pick 2
+  // When: a tie-breaker following the pick 2 breaks a tie among three, then one among two
   TieBreaker tie_breaker = TieBreaker::following({2});
-
-  // When: it breaks a tie among three, then one among two
   const std::size_t first = tie_breaker.breakTie(3);
   const std::size_t second = tie_breaker.breakTie(2);
 
@@ -203,11 +200,9 @@ TEST(OrbitalLoopbackTieBreaker, KeepsNoTieForASingleCandidate) {
 
 /// @brief A failing seed replays exactly
 TEST(OrbitalLoopbackTieBreaker, PicksTheSameForTheSameSeed) {
-  // Given: two tie-breakers with the same seed
+  // When: two tie-breakers with the same seed break the same ties
   TieBreaker first = TieBreaker::seeded(7);
   TieBreaker second = TieBreaker::seeded(7);
-
-  // When: both break the same ties
   for (std::size_t among = 2; among < 12; ++among) {
     first.breakTie(among);
     second.breakTie(among);
