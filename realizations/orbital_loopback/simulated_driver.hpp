@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
-#include <variant>
 #include <vector>
 
 #include "domain/common/game_primitives.hpp"
@@ -73,23 +72,12 @@ struct Inputs {
 };
 
 /**
- * @brief A message on a placement link
- */
-struct LinkMessage {
-  enum class Direction { TO_HOST, TO_PHONE };
-
-  PlayerId phone;  // The phone at the link's other end
-  Direction direction;
-  std::variant<OrderSubmitted, OrderTransmitted, placement_link::GameStarted, round_authority::RoundConcluded> message;
-};
-
-/**
  * @brief Delay of a message in place of the drawn one, or empty to keep the drawn one
  *
  * A run works on its own copy: state the hook holds by value starts afresh in every run, state it shares across copies
  * (e.g. through a shared_ptr) carries over to the next run.
  */
-using LinkDelayFn = std::function<std::optional<std::chrono::milliseconds>(const LinkMessage&)>;
+using LinkDelayFn = std::function<std::optional<std::chrono::milliseconds>(const placement_link::LinkMessage&)>;
 
 /**
  * @brief How the timing of a run varies
