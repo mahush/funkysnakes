@@ -24,12 +24,13 @@ const EventSource STEP_LOOP{EventSource::Kind::STEP_LOOP, {}};
 const EventSource TIMER_A{EventSource::Kind::TIMER, PLAYER_A};
 const EventSource A_TO_HOST{EventSource::Kind::LINK_TO_HOST, PLAYER_A};
 
-// Run every event, breaking ties as the tie-breaker picks
-void runAll(EventQueue queue, TieBreaker& tie_breaker) {
+// Run every event, breaking ties as the tie-breaker picks; returns the tie-breaker with the ties it broke
+TieBreaker runAll(EventQueue queue, TieBreaker tie_breaker) {
   while (!queue.empty()) {
     const std::vector<EventSource> candidates = queue.candidates();
     queue.runFirstEventOf(candidates[tie_breaker.breakTie(candidates.size())]);
   }
+  return tie_breaker;
 }
 
 }  // namespace
@@ -75,8 +76,7 @@ TEST(OrbitalLoopbackEventQueue, RunsOneSourcesEventsInItsOrder) {
   queue.add(A_TO_HOST, milliseconds{5400}, [&happened] { happened.push_back("#2"); });
 
   // When: every event runs
-  TieBreaker tie_breaker = TieBreaker::following({});
-  runAll(queue, tie_breaker);
+  const TieBreaker tie_breaker = runAll(queue, TieBreaker::following({}));
 
   // Then: #1 before #2, with no tie to break
   EXPECT_EQ(happened, (std::vector<std::string>{"#1", "#2"}));
@@ -99,8 +99,7 @@ TEST(OrbitalLoopbackEventQueue, AllowsEveryInterleavingThatKeepsEachSourcesOrder
   std::set<std::vector<std::string>> orders;
   for (const std::vector<std::size_t>& picks : {std::vector<std::size_t>{0}, {1, 0}, {1, 1}}) {
     std::vector<std::string> happened;
-    TieBreaker tie_breaker = TieBreaker::following(picks);
-    runAll(make_queue_fn(happened), tie_breaker);
+    runAll(make_queue_fn(happened), TieBreaker::following(picks));
     orders.insert(happened);
   }
 
@@ -118,8 +117,7 @@ TEST(OrbitalLoopbackEventQueue, RunsEventsInTimeOrder) {
   queue.add(A_TO_HOST, milliseconds{5400}, [&happened] { happened.push_back("5400"); });
 
   // When: every event runs
-  TieBreaker tie_breaker = TieBreaker::following({});
-  runAll(queue, tie_breaker);
+  runAll(queue, TieBreaker::following({}));
 
   // Then: earliest first
   EXPECT_EQ(happened, (std::vector<std::string>{"5400", "5500", "5600"}));
