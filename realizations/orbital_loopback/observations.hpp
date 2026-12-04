@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,53 @@ struct Observations {
   Record host;                               // What the host recorded beside its reports; empty for the reference
   // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
   std::vector<std::string> link_log;
+};
+
+/**
+ * @brief The players' side of a run: writes what the game reports into observations
+ */
+class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
+ public:
+  // checkpoints: whether every views report becomes the checkpoint of the last step that ran
+  ObservationsRecorder(Observations& observations, bool checkpoints)
+      : observations_{observations}, checkpoints_{checkpoints} {}
+
+  void startRejected(const game_boundary::StartRejected& /*rejected*/) override {}
+
+  void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
+
+  void orderSubmitted(const OrderSubmitted& submitted) override {
+    observations_.devices[submitted.player].submitted.push_back(submitted);
+  }
+
+  void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
+
+  void orderTransmitted(const OrderTransmitted& transmitted) override {
+    observations_.devices[transmitted.player].transmitted.push_back(transmitted);
+  }
+
+  void ordersEndedWithRound(const ArenaEvents& events) override { observations_.ended_with_round.push_back(events); }
+
+  void concluded(const round_authority::RoundConcluded& concluded) override {
+    observations_.conclusions.push_back(concluded);
+  }
+
+  void viewsUpdated(const game_boundary::Views& views) override {
+    latest_ = views;
+    if (checkpoints_) {
+      observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, {}});
+    }
+  }
+
+  // The last step that was reported, step 0 before any
+  StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
+
+  const std::optional<game_boundary::Views>& latest() const { return latest_; }
+
+ private:
+  Observations& observations_;
+  const bool checkpoints_;
+  std::optional<game_boundary::Views> latest_;
 };
 
 // Text form, one fact per line

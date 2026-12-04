@@ -1,5 +1,5 @@
-// Tests for the simulated driver of the loopback realization and the comparison with the Domain Application: the same
-// inputs run under varied timing, within the timing contract and outside it.
+// Tests for the conformance runs of the loopback realization over its platform simulation and the comparison with the
+// Domain Application: the same inputs run under varied timing, within the timing contract and outside it.
 
 #include <gtest/gtest.h>
 
@@ -12,7 +12,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/comparison.hpp"
-#include "orbital_loopback/simulated_driver.hpp"
+#include "orbital_loopback/conformance_runs.hpp"
 
 namespace snake {
 namespace orbital {
