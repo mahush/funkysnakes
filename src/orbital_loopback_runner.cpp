@@ -1,5 +1,5 @@
-// Orbital Orders loopback runner: plays one whole game of predefined taps through the loopback realization in
-// simulated time, plays the same taps in the Domain Application, and prints the realization's timeline, its link
+// Orbital Orders loopback runner: plays one whole game of predefined taps in the Platform Application over the loopback
+// platform simulation, plays the same taps in the Domain Application, and prints the realization's timeline, its link
 // log and the comparison. A run is reproduced exactly by its seed and timing on the same standard library, whose
 // std::uniform_int_distribution draws the variation and the randomness.
 //
@@ -126,8 +126,9 @@ int main(int argc, char* argv[]) {
 
   const Inputs inputs = makeGame(*seed);
   const bool within_contract = keepsTimingContract(inputs, *timing);
-  const Observations realization = playOverSimulatedLoopback(inputs, *timing);
-  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+  const Observations reference = playInDomainApplication(inputs);
+  const Observations realization = playInPlatformApplication(inputs, *timing);
+  const Comparison comparison = compare(reference, realization);
 
   std::cout << "seed " << *seed << ", timing " << timing_name << ", " << (within_contract ? "within" : "outside")
             << " the timing contract\n";

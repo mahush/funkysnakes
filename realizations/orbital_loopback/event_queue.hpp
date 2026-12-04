@@ -16,7 +16,7 @@ namespace orbital {
 namespace loopback {
 
 /**
- * Event queue of the simulated loopback realization, and the tie-breaker that orders events due at the same time
+ * Event queue of the loopback platform simulation, and the tie-breaker that orders events due at the same time
  *
  * Platform code without meaning. Every event comes from a source and happens at a time, a millisecond of simulated
  * time. The rule:

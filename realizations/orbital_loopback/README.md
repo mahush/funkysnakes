@@ -47,5 +47,5 @@ one event queue in simulated time.
 
 The runner, `orbital_loopback_runner [seed] [on-time|jitter|late|ahead]`, prints one simulated game, its link log and
 the comparison ([`src/orbital_loopback_runner.cpp`](../../src/orbital_loopback_runner.cpp)). The tests are in
-[`tests/test_orbital_simulated_loopback.cpp`](../../tests/test_orbital_simulated_loopback.cpp) and
+[`tests/test_orbital_conformance_runs.cpp`](../../tests/test_orbital_conformance_runs.cpp) and
 [`tests/test_orbital_loopback_event_queue.cpp`](../../tests/test_orbital_loopback_event_queue.cpp).
