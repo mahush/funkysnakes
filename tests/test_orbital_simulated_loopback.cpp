@@ -345,10 +345,9 @@ TEST(OrbitalSimulatedLoopback, PlaysNoTapAfterTheRunEnds) {
   // When: a run that lasts ten steps, with a tap at step 30, plays in the Domain Application and over the loopback
   const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{12, 8}, atStep(30)}}, atStep(10)};
   const Observations reference = playInDomainApplication(inputs);
-  const Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const Comparison comparison = compare(reference, playOverSimulatedLoopback(inputs, Timing{}));
 
   // Then: both stop at step 10 and agree
-  const Comparison comparison = compare(reference, realization);
   EXPECT_EQ(reference.steps.back().step, StepId{10});
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
 }
@@ -359,9 +358,9 @@ TEST(OrbitalSimulatedLoopback, PlaysTapsInTimeOrder) {
   const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{20, 3}, atStep(6)}, {PLAYER_A, Point{12, 8}, atStep(3)}}, atStep(10)};
   const Observations reference = playInDomainApplication(inputs);
   const Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const Comparison comparison = compare(reference, realization);
 
   // Then: both runs submit the earlier tap first, and the observations agree
-  const Comparison comparison = compare(reference, realization);
   const OrderSubmitted& first_in_reference = reference.devices.at(PLAYER_A).submitted.front();
   const OrderSubmitted& first_in_realization = realization.devices.at(PLAYER_A).submitted.front();
   EXPECT_EQ(first_in_reference.target, (Point{12, 8}));
