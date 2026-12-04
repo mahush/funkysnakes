@@ -65,8 +65,9 @@ struct Tap {
  */
 struct Inputs {
   RoundId round;
-  unsigned random_seed;                                           // Of the randomness the owners draw from
-  std::vector<Tap> taps;                                          // Played in time order, whatever their order here
+  unsigned random_seed;  // Of the randomness the owners draw from
+  // Taps of PLAYER_A and PLAYER_B only, who have a device each; played in time order, whatever their order here
+  std::vector<Tap> taps;
   std::chrono::milliseconds until{pacing_policy::GAME_DURATION};  // How long after the start the run lasts; a tap
                                                                   // after that is not played
 };
