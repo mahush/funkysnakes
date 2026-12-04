@@ -25,15 +25,14 @@ namespace loopback {
 Observations playInDomainApplication(const Inputs& inputs);
 
 /**
- * @brief Play the inputs through the loopback realization in simulated time, with the timing varied as given
- *
- * After the run's last step, timer and tap, the links deliver what is still in flight.
+ * @brief Play the inputs in the Platform Application over the loopback platform simulation, with the timing varied as
+ *        given and the ties drawn from its variation seed (simulateRun)
  */
-Observations playOverSimulatedLoopback(const Inputs& inputs, const Timing& timing);
+Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing);
 
 /**
- * @brief Play the inputs over the loopback realization once for every way of breaking the ties among events due at
- *        the same time, at most max_runs times
+ * @brief Play the inputs in the Platform Application over the loopback platform simulation once for every way of
+ *        breaking the ties among events due at the same time, at most max_runs times
  *
  * Each run follows the tie-breaks of the one before up to its last tie that has an untried candidate, takes that
  * candidate, and the first candidate for every tie after it, until no tie has an untried candidate. Meant for inputs
@@ -44,7 +43,7 @@ Observations playOverSimulatedLoopback(const Inputs& inputs, const Timing& timin
  *                  up to max_runs runs
  * @return Whether every order was played within max_runs
  */
-bool playInEveryOrderOverSimulatedLoopback(const Inputs& inputs,
+bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
                                            const Timing& timing,
                                            std::size_t max_runs,
                                            const std::function<void(const Observations&)>& on_run_fn);

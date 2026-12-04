@@ -72,12 +72,12 @@ Observations playInDomainApplication(const Inputs& inputs) {
   return observations;
 }
 
-Observations playOverSimulatedLoopback(const Inputs& inputs, const Timing& timing) {
+Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing) {
   TieBreaker tie_breaker = TieBreaker::seeded(timing.variation_seed);
   return simulateRun(inputs, timing, tie_breaker);
 }
 
-bool playInEveryOrderOverSimulatedLoopback(const Inputs& inputs,
+bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
                                            const Timing& timing,
                                            std::size_t max_runs,
                                            const std::function<void(const Observations&)>& on_run_fn) {

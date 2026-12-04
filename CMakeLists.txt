@@ -214,7 +214,7 @@ if(SNAKE_BUILD_TESTS)
     realizations/orbital_loopback/phone_composition.cpp
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
-    tests/test_orbital_simulated_loopback.cpp
+    tests/test_orbital_conformance_runs.cpp
     tests/test_orbital_loopback_event_queue.cpp
     realizations/orbital_loopback/host_composition.cpp
     realizations/orbital_loopback/observations.cpp

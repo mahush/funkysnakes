@@ -1,4 +1,4 @@
-// Tests for the event queue and the tie-breaker of the simulated loopback realization: events happen in time order,
+// Tests for the event queue and the tie-breaker of the loopback platform simulation: events happen in time order,
 // events of one time from different sources in any order, and those of one source in its order.
 
 #include <gtest/gtest.h>
