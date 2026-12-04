@@ -115,16 +115,17 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
 
   void stepReported(const game_boundary::StepReport& step) override {
     for (const ActivationOutcome& outcome : step.activations) {
-      std::cout << "  " << timeOf(step) << " ms  " << describe(names_, outcome) << "\n";
+      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_, outcome) << "\n";
     }
     for (const ArenaEvent& event : step.events) {
-      std::cout << "  " << timeOf(step) << " ms  " << describe(names_, event) << "\n";
-    }
-    for (const OrderTransmitted& transmitted : step.transmissions) {
-      std::cout << "  " << timeOf(step) << " ms  A transmits " << names_.at({transmitted.player, transmitted.order})
-                << "\n";
+      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_, event) << "\n";
     }
     stepped_ = true;
+  }
+
+  void orderTransmitted(const OrderTransmitted& transmitted) override {
+    std::cout << "  " << timeOf(transmitted.transmitted_at) << " ms  A transmits "
+              << names_.at({transmitted.player, transmitted.order}) << "\n";
   }
 
   void ordersEndedWithRound(const ArenaEvents& events) override {
@@ -146,8 +147,8 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
   }
 
  private:
-  // Time at which a reported step ran, in milliseconds since round start, from the step interval in the views
-  long long timeOf(const game_boundary::StepReport& step) const { return (step_interval_ * step.step.value).count(); }
+  // Time at which a step ran, in milliseconds since round start, from the step interval in the views
+  long long timeOf(StepId step) const { return (step_interval_ * step.value).count(); }
 
   std::string order_name_;
   Point target_{0, 0};

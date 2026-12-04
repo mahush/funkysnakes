@@ -109,6 +109,7 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
       granted_[handover.player] = handover.bonus;
     }
   }
+  void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
   void ordersEndedWithRound(const orbital::ArenaEvents& /* events */) override {}
   void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
   void viewsUpdated(const Views& views) override { views_ = views; }

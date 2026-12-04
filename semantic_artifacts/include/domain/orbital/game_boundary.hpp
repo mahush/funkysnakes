@@ -173,7 +173,7 @@ class PlayersEndInbound {
  *
  * Implemented by the players' side. For each interaction or execution input, the game calls these
  * in order of occurrence: the start or submission outcome, the submission record, every step that ran
- * (oldest first, each with the orders transmitted at its end), the orders that ended with the round, the
+ * (oldest first, each followed by the orders transmitted at its end), the orders that ended with the round, the
  * conclusion, and finally the views.
  */
 class PlayersEndOutbound {
@@ -207,6 +207,13 @@ class PlayersEndOutbound {
    * @param step What happened in it
    */
   virtual void stepReported(const StepReport& step) = 0;
+
+  /**
+   * @brief The Order Selection Authority's transmission record of an order transmitted at an opportunity
+   *
+   * @param transmitted The transmission record
+   */
+  virtual void orderTransmitted(const OrderTransmitted& transmitted) = 0;
 
   /**
    * @brief Executing orders ended because the game concluded; called only when there were any

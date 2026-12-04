@@ -548,6 +548,23 @@ TEST_F(OrbitalGameDomainApplication, TransmitsSelectedOrderAtOpportunity) {
   EXPECT_EQ(players_.steps.back().transmissions.front().submitted_at, StepId{0});
 }
 
+/// @brief The players learn of a transmission after the step whose opportunity made it (Transmission Schedule Policy)
+TEST_F(OrbitalGameDomainApplication, ReportsTransmissionAfterItsStep) {
+  // Given: G is submitted at 0 ms, and only what follows is observed
+  start(makeLanes({}));
+  OrderNumber g = submit(PLAYER_A, Point{10, 6});
+  players_.clear();
+
+  // When: the step at 200 ms, an opportunity, runs
+  elapse(200);
+
+  // Then: the step is reported, then G's transmission record, then the views
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"stepReported", "orderTransmitted", "viewsUpdated"}));
+  ASSERT_EQ(players_.transmitted.size(), 1U);
+  EXPECT_EQ(players_.transmitted.front().order, g);
+  EXPECT_EQ(players_.transmitted.front().transmitted_at, StepId{1});
+}
+
 /// @brief An order transmitted at a step is tried at the next step, before that step's movement
 TEST_F(OrbitalGameDomainApplication, ActivatesTransmittedOrderAtNextStep) {
   // Given: G was transmitted at 200 ms
