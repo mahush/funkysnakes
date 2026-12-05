@@ -269,17 +269,11 @@ void deliver(const Observations& observations,
   if (observations.start_rejected) {
     players.startRejected(*observations.start_rejected);
   }
-  for (const game_boundary::StepReport& step : observations.steps) {
-    players.stepReported(step);
-  }
   if (!observations.end_of_round_events.empty()) {
     players.ordersEndedWithRound(observations.end_of_round_events);
   }
   if (observations.concluded) {
     players.concluded(*observations.concluded);
-  }
-  if (observations.views) {
-    players.viewsUpdated(*observations.views);
   }
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);

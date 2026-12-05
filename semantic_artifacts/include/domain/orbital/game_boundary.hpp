@@ -174,9 +174,9 @@ class PlayersEndInbound {
  * @brief The players' end, outbound: what the players learn from the game
  *
  * Implemented by the players' side. For each interaction or execution input, the game calls these
- * in order of occurrence: the start or submission outcome, the submission record, every step that ran
- * (oldest first, each followed by the orders transmitted at its end), the orders that ended with the round, the
- * conclusion, and finally the views.
+ * in order of occurrence: the start or submission outcome, the submission record, the orders transmitted
+ * at the end of every step that ran (oldest first), the orders that ended with the round, and the
+ * conclusion. Steps and views are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
@@ -204,13 +204,6 @@ class PlayersEndOutbound {
   virtual void orderSubmitted(const OrderSubmitted& submitted) = 0;
 
   /**
-   * @brief One arena step ran
-   *
-   * @param step What happened in it
-   */
-  virtual void stepReported(const StepReport& step) = 0;
-
-  /**
    * @brief The Order Selection Authority's transmission record of an order transmitted at an opportunity
    *
    * @param transmitted The transmission record
@@ -230,13 +223,6 @@ class PlayersEndOutbound {
    * @param concluded Its result
    */
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
-
-  /**
-   * @brief Views after an interaction or execution input, once the game started
-   *
-   * @param views The current views
-   */
-  virtual void viewsUpdated(const Views& views) = 0;
 };
 
 // ============================================================================

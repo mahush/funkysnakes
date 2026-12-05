@@ -90,16 +90,14 @@ using SubmissionsByStep = std::map<int, std::vector<std::pair<PlayerId, Point>>>
  * @brief What the reference and the host reported over a whole game
  */
 struct WholeGame {
-  std::vector<ComparableViews> reference_views;  // After every step and its submissions
+  std::vector<ComparableViews> reference_views;  // Shown on the shared screen after every step and its submissions
   std::vector<ComparableViews> host_views;
   std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
   std::vector<round_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
   std::vector<round_authority::RoundConcluded> reference_conclusions;
   std::vector<round_authority::RoundConcluded> host_conclusions;
-  RecordingSharedScreen reference_shared_screen;               // What the reference showed on the shared screen
-  RecordingSharedScreen host_shared_screen;                    // What the host showed on the shared screen
-  std::vector<ComparableViews> reference_shared_screen_views;  // After every step and its submissions
-  std::vector<ComparableViews> host_shared_screen_views;
+  RecordingSharedScreen reference_shared_screen;  // What the reference showed on the shared screen
+  RecordingSharedScreen host_shared_screen;       // What the host showed on the shared screen
 };
 
 /**
@@ -134,16 +132,14 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
       reference.submit(app::Submit{player, target});
       phones.at(player)->submit(target, host_time);
     }
-    game.reference_views.push_back(makeComparableViews(*reference_players.views));
-    game.host_views.push_back(makeComparableViews(*host_players.views));
-    game.reference_shared_screen_views.push_back(makeComparableViews(*game.reference_shared_screen.views));
-    game.host_shared_screen_views.push_back(makeComparableViews(*game.host_shared_screen.views));
+    game.reference_views.push_back(makeComparableViews(*game.reference_shared_screen.views));
+    game.host_views.push_back(makeComparableViews(*game.host_shared_screen.views));
   }
 
-  for (const game_boundary::StepReport& step : reference_players.steps) {
+  for (const game_boundary::StepReport& step : game.reference_shared_screen.steps) {
     game.reference_handovers.insert(game.reference_handovers.end(), step.handovers.begin(), step.handovers.end());
   }
-  for (const game_boundary::StepReport& step : host_players.steps) {
+  for (const game_boundary::StepReport& step : game.host_shared_screen.steps) {
     game.host_handovers.insert(game.host_handovers.end(), step.handovers.begin(), step.handovers.end());
   }
   for (const TransmissionReceipt& receipt : host.record().receipts) {
@@ -162,7 +158,7 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
 ///
 /// Whole games of the host and two devices beside the Domain Application
 
-/// @brief With the devices wired directly, the host's views equal the reference's after every step
+/// @brief With the devices wired directly, the views the host shows equal the reference's after every step
 TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
   // When: the reference and the host run the whole game, the same players submitting in the same steps
   WholeGame game = playWholeGame({
@@ -183,8 +179,8 @@ TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
 }
 
 /// @brief With the devices wired directly, records reach the host before the next step, so its shared screen shows
-///        what the reference's shows
-TEST(OrbitalLoopback, ShowsOnSharedScreenWhatDomainApplicationShows) {
+///        the records and steps the reference's shows
+TEST(OrbitalLoopback, ShowsRecordsAndStepsOfDomainApplicationOnSharedScreen) {
   // When: the reference and the host run the whole game, the same players submitting in the same steps
   WholeGame game = playWholeGame({
       {5, {{PLAYER_A, Point{12, 8}}}},
@@ -193,8 +189,7 @@ TEST(OrbitalLoopback, ShowsOnSharedScreenWhatDomainApplicationShows) {
       {590, {{PLAYER_B, Point{10, 10}}}},
   });
 
-  // Then: both shared screens showed the same submission and transmission records, steps, conclusion and views after
-  //       every step
+  // Then: both shared screens showed the same submission and transmission records, steps and conclusion
   const RecordingSharedScreen& reference = game.reference_shared_screen;
   const RecordingSharedScreen& host = game.host_shared_screen;
   ASSERT_EQ(reference.submitted.size(), 5U);
@@ -209,7 +204,6 @@ TEST(OrbitalLoopback, ShowsOnSharedScreenWhatDomainApplicationShows) {
   ASSERT_EQ(host.conclusions.size(), 1U);
   ASSERT_EQ(reference.conclusions.size(), 1U);
   EXPECT_EQ(host.conclusions.front().result, reference.conclusions.front().result);
-  EXPECT_EQ(game.host_shared_screen_views, game.reference_shared_screen_views);
 }
 
 /// @brief Handover scoring and prospects depend on the host's wiring of selections, waiting transmissions and steps

@@ -65,15 +65,15 @@ struct RecordingPhone : placement_link::HostToPhone {
   }
 
   std::string name;
-  std::vector<std::string>& calls;  // Shared with the players' side
+  std::vector<std::string>& calls;  // Shared with the shared screen
   std::vector<GameStarted> starts;
   std::vector<round_authority::RoundConcluded> conclusions;
 };
 
-// A players' side that forwards a submission record to the host as soon as it learns of the first step
-struct ForwardingOnFirstStep : RecordingPlayers {
+// A shared screen that forwards a submission record to the host as soon as it shows the first step
+struct ForwardingOnFirstStep : RecordingSharedScreen {
   void stepReported(const game_boundary::StepReport& step) override {
-    RecordingPlayers::stepReported(step);
+    RecordingSharedScreen::stepReported(step);
     if (!has_forwarded) {
       has_forwarded = true;
       host->forward(makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 1));
@@ -90,8 +90,8 @@ struct ForwardingOnFirstStep : RecordingPlayers {
 class HostCompositionTest : public ::testing::Test {
  protected:
   HostCompositionTest()
-      : phone_a_{"phoneA", players_.calls},
-        phone_b_{"phoneB", players_.calls},
+      : phone_a_{"phoneA", shared_screen_.calls},
+        phone_b_{"phoneB", shared_screen_.calls},
         host_{players_, shared_screen_, {phone_a_, phone_b_}, makeFixedRandom()},
         steps_reached_{0} {}
 
@@ -132,8 +132,9 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfStartAfterItsViews) {
   // When: the host starts the game at T0
   startGame();
 
-  // Then: the views are reported, then each device learns the round and T0
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"viewsUpdated", "phoneA.gameStarted", "phoneB.gameStarted"}));
+  // Then: the shared screen shows the views, then each device learns the round and T0
+  EXPECT_EQ(shared_screen_.calls,
+            (std::vector<std::string>{"viewsUpdated", "phoneA.gameStarted", "phoneB.gameStarted"}));
   EXPECT_EQ(phone_a_.starts.size(), 1U);
   EXPECT_EQ(phone_a_.starts.front().round, ROUND);
   EXPECT_EQ(phone_a_.starts.front().t0, T0);
@@ -144,14 +145,16 @@ TEST_F(HostCompositionTest, RejectsSecondStartWithoutTellingDevices) {
   // Given: the game started
   startGame();
   players_.clear();
+  shared_screen_.clear();
 
   // When: the host is started again
   host_.start(Start{RoundId{2}}, T0 + milliseconds{500});
 
-  // Then: the start is rejected with the views of the running game, and no device is told again
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
+  // Then: the start is rejected, the shared screen shows the views of the running game, and no device is told again
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(players_.start_rejections.front().reason, game_boundary::StartRejectionReason::ALREADY_STARTED);
-  EXPECT_EQ(players_.views->arena.step, StepId{0});
+  EXPECT_EQ(shared_screen_.views->arena.step, StepId{0});
   EXPECT_EQ(phone_a_.starts.size(), 1U);
 }
 
@@ -163,21 +166,24 @@ TEST_F(HostCompositionTest, ReportsNothingBeforeGameStarted) {
 
   // Then: nothing is reported
   EXPECT_TRUE(players_.calls.empty());
+  EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
 TEST_F(HostCompositionTest, RunsEveryDueStepInOrder) {
   // Given: the game started
   startGame();
   players_.clear();
+  shared_screen_.clear();
 
   // When: the host time reaches the time of step 3 at once
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{3}));
 
-  // Then: steps 1 to 3 are reported in order, followed by the views once
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"stepReported", "stepReported", "stepReported", "viewsUpdated"}));
-  ASSERT_EQ(players_.steps.size(), 3U);
-  EXPECT_EQ(players_.steps.front().step, StepId{1});
-  EXPECT_EQ(players_.steps.back().step, StepId{3});
+  // Then: steps 1 to 3 are shown in order, followed by the views once
+  EXPECT_EQ(shared_screen_.calls,
+            (std::vector<std::string>{"stepReported", "stepReported", "stepReported", "viewsUpdated"}));
+  ASSERT_EQ(shared_screen_.steps.size(), 3U);
+  EXPECT_EQ(shared_screen_.steps.front().step, StepId{1});
+  EXPECT_EQ(shared_screen_.steps.back().step, StepId{3});
 }
 
 /// @brief The steps are timed from the start time T0, not from zero
@@ -185,13 +191,14 @@ TEST_F(HostCompositionTest, RunsNoStepBeforeItsTime) {
   // Given: the game started
   startGame();
   players_.clear();
+  shared_screen_.clear();
 
   // When: the host time is just before the time of step 1
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}) - milliseconds{1});
 
-  // Then: only the views are reported, still before step 1
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"viewsUpdated"}));
-  EXPECT_EQ(players_.views->arena.step, StepId{0});
+  // Then: only the views are shown, still before step 1
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.views->arena.step, StepId{0});
 }
 
 TEST_F(HostCompositionTest, RunsNoStepAgainForEarlierTime) {
@@ -199,13 +206,14 @@ TEST_F(HostCompositionTest, RunsNoStepAgainForEarlierTime) {
   startGame();
   runSteps(2);
   players_.clear();
+  shared_screen_.clear();
 
   // When: the host time given is that of step 1 again
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}));
 
-  // Then: only the unchanged views are reported
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"viewsUpdated"}));
-  EXPECT_EQ(players_.views->arena.step, StepId{2});
+  // Then: only the unchanged views are shown
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.views->arena.step, StepId{2});
 }
 
 TEST_F(HostCompositionTest, HandsTransmissionToArenaInItsScheduledStep) {
@@ -218,12 +226,12 @@ TEST_F(HostCompositionTest, HandsTransmissionToArenaInItsScheduledStep) {
   runNextStep();
 
   // Then: the order is activated in step 2, no longer waits, and nothing is recorded as late
-  const game_boundary::StepReport& step = players_.steps.back();
+  const game_boundary::StepReport& step = shared_screen_.steps.back();
   EXPECT_EQ(step.step, StepId{2});
   ASSERT_EQ(step.activations.size(), 1U);
   EXPECT_TRUE(std::holds_alternative<OrderActivated>(step.activations.front()));
-  EXPECT_TRUE(players_.views->transmitted.empty());
-  EXPECT_EQ(players_.views->arena.active.count(PLAYER_A), 1U);
+  EXPECT_TRUE(shared_screen_.views->transmitted.empty());
+  EXPECT_EQ(shared_screen_.views->arena.active.count(PLAYER_A), 1U);
   EXPECT_TRUE(host_.record().late.empty());
 }
 
@@ -251,7 +259,7 @@ TEST_F(HostCompositionTest, RecordsLateTransmission) {
   runNextStep();
 
   // Then: the order is activated in step 3 and recorded as late for it
-  EXPECT_EQ(players_.steps.back().activations.size(), 1U);
+  EXPECT_EQ(shared_screen_.steps.back().activations.size(), 1U);
   EXPECT_EQ(host_.record().late, (std::vector<LateTransmission>{{transmitted, StepId{3}}}));
 }
 
@@ -267,8 +275,8 @@ TEST_F(HostCompositionTest, RecordsSupersededTransmission) {
   runNextStep();
 
   // Then: order 2 is activated, and order 1 is recorded as superseded by it in step 3
-  ASSERT_EQ(players_.steps.back().activations.size(), 1U);
-  EXPECT_EQ(std::get<OrderActivated>(players_.steps.back().activations.front()).order, OrderNumber{2});
+  ASSERT_EQ(shared_screen_.steps.back().activations.size(), 1U);
+  EXPECT_EQ(std::get<OrderActivated>(shared_screen_.steps.back().activations.front()).order, OrderNumber{2});
   EXPECT_EQ(host_.record().superseded, (std::vector<SupersededTransmission>{{older, OrderNumber{2}, StepId{3}}}));
 }
 
@@ -285,21 +293,22 @@ TEST_F(HostCompositionTest, RecordsTransmissionsDiscardedAtConclusion) {
   EXPECT_EQ(host_.record().discarded, (std::vector<DiscardedTransmission>{{early}}));
 }
 
-/// @brief The views the players see last are the concluded ones, before any device learns of the conclusion
+/// @brief The views the shared screen shows last are the concluded ones, before any device learns of the conclusion
 TEST_F(HostCompositionTest, TellsEveryDeviceOfConclusionAfterItsReport) {
   // Given: the game started
   startGame();
   players_.clear();
+  shared_screen_.clear();
 
   // When: the game runs to its conclusion
   runToConclusion();
 
-  // Then: the concluding step, the conclusion and the views are reported, then each device learns of it
-  ASSERT_GE(players_.calls.size(), 5U);
+  // Then: the shared screen shows the concluding step, the conclusion and the views, then each device learns of it
+  ASSERT_GE(shared_screen_.calls.size(), 5U);
   EXPECT_EQ(
-      std::vector<std::string>(players_.calls.end() - 5, players_.calls.end()),
+      std::vector<std::string>(shared_screen_.calls.end() - 5, shared_screen_.calls.end()),
       (std::vector<std::string>{"stepReported", "concluded", "viewsUpdated", "phoneA.concluded", "phoneB.concluded"}));
-  EXPECT_EQ(players_.steps.back().step, pacing_policy::LAST_STEP);
+  EXPECT_EQ(shared_screen_.steps.back().step, pacing_policy::LAST_STEP);
   EXPECT_EQ(phone_a_.conclusions.size(), 1U);
   EXPECT_EQ(phone_b_.conclusions.size(), 1U);
 }
@@ -310,14 +319,17 @@ TEST_F(HostCompositionTest, ReportsOrdersEndedWithRound) {
   runSteps(pacing_policy::LAST_STEP.value - 3);
   host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{1, 25}, pacing_policy::LAST_STEP.value - 3));
   players_.clear();
+  shared_screen_.clear();
 
   // When: the game runs to its conclusion
   runToConclusion();
 
-  // Then: the executing order ends with the round, reported before the conclusion
+  // Then: the executing order ends with the round, reported to the players before the conclusion and shown so on the
+  //       shared screen
   EXPECT_EQ(players_.ended_with_round.size(), 1U);
-  ASSERT_GE(players_.calls.size(), 6U);
-  EXPECT_EQ(std::vector<std::string>(players_.calls.end() - 6, players_.calls.end() - 2),
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"ordersEndedWithRound", "concluded"}));
+  ASSERT_GE(shared_screen_.calls.size(), 6U);
+  EXPECT_EQ(std::vector<std::string>(shared_screen_.calls.end() - 6, shared_screen_.calls.end() - 2),
             (std::vector<std::string>{"stepReported", "ordersEndedWithRound", "concluded", "viewsUpdated"}));
 }
 
@@ -326,33 +338,35 @@ TEST_F(HostCompositionTest, RunsNoStepAfterConclusion) {
   startGame();
   runToConclusion();
   players_.clear();
+  shared_screen_.clear();
 
   // When: the host time reaches the time another step would have
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(pacing_policy::LAST_STEP) + pacing_policy::STEP_INTERVAL);
 
-  // Then: only the unchanged views are reported, and no device is told anything
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"viewsUpdated"}));
-  EXPECT_EQ(players_.views->arena.step, pacing_policy::LAST_STEP);
+  // Then: only the unchanged views are shown, and no device is told anything
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.views->arena.step, pacing_policy::LAST_STEP);
 }
 
 /// @brief A report never mixes two inputs, so the last views are always the current ones
 TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
-  // Given: a started host whose players' side forwards a submission on learning of the first step
-  ForwardingOnFirstStep players;
+  // Given: a started host whose shared screen forwards a submission on showing the first step
+  RecordingPlayers players;
   std::vector<std::string> calls;
   RecordingPhone phone{"phone", calls};
-  RecordingSharedScreen shared_screen;
+  ForwardingOnFirstStep shared_screen;
   HostComposition host{players, shared_screen, {phone}, makeFixedRandom()};
-  players.host = &host;
+  shared_screen.host = &host;
   host.start(Start{ROUND}, T0);
-  players.clear();
+  shared_screen.clear();
 
   // When: step 1 runs
   host.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}));
 
   // Then: the step's report is complete before the forwarded submission is shown, in views of its own
-  EXPECT_EQ(players.calls, (std::vector<std::string>{"stepReported", "viewsUpdated", "viewsUpdated"}));
-  EXPECT_EQ(players.views->selections.selections.count(PLAYER_A), 1U);
+  EXPECT_EQ(shared_screen.calls,
+            (std::vector<std::string>{"stepReported", "viewsUpdated", "orderSubmitted", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen.views->selections.selections.count(PLAYER_A), 1U);
 }
 
 /// @section HostComposition::forward(OrderSubmitted)
@@ -365,10 +379,10 @@ TEST_F(HostCompositionTest, ShowsForwardedSelection) {
   host_.forward(makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 3));
 
   // Then: the views show it as A's selection, with its route
-  const order_selection_authority::Selection& selection = players_.views->selections.selections.at(PLAYER_A);
+  const order_selection_authority::Selection& selection = shared_screen_.views->selections.selections.at(PLAYER_A);
   EXPECT_EQ(selection.order, (Order{ROUND, OrderNumber{1}, PLAYER_A, Point{12, 8}}));
   EXPECT_EQ(selection.submitted_at, StepId{3});
-  EXPECT_EQ(players_.views->selected_routes.count(PLAYER_A), 1U);
+  EXPECT_EQ(shared_screen_.views->selected_routes.count(PLAYER_A), 1U);
 }
 
 TEST_F(HostCompositionTest, ShowsReceivedSubmissionRecordOnSharedScreen) {
@@ -409,7 +423,7 @@ TEST_F(HostCompositionTest, ShowsSelectionsAsOrderSelectionAuthorityHoldsThem) {
   forward_submit_fn(PLAYER_A, Point{2, 25}, 22);
 
   // Then: the host shows the selections the Order Selection Authority's view shows
-  EXPECT_EQ(players_.views->selections.selections, order_selection_authority::view(selections).selections);
+  EXPECT_EQ(shared_screen_.views->selections.selections, order_selection_authority::view(selections).selections);
 }
 
 /// @brief The host clears its projection in the step the reference cancels the selections
@@ -425,7 +439,7 @@ TEST_F(HostCompositionTest, ClearsSelectionsAtConclusionAsCancelDoes) {
   runToConclusion();
 
   // Then: the host shows the selections the Order Selection Authority's view shows after cancel
-  EXPECT_EQ(players_.views->selections.selections,
+  EXPECT_EQ(shared_screen_.views->selections.selections,
             order_selection_authority::view(order_selection_authority::cancel(std::move(selections))).selections);
 }
 
@@ -438,6 +452,7 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfSubmissionBeforeStart
   EXPECT_EQ(host_.record().submission_receipts,
             (std::vector<SubmissionReceipt>{{submitted, Refusal::ROUND_NOT_STARTED}}));
   EXPECT_TRUE(players_.calls.empty());
+  EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
 /// @brief A device that has not heard of the conclusion yet may still accept a submission; the host shows none
@@ -452,7 +467,7 @@ TEST_F(HostCompositionTest, ShowsNoSubmissionArrivingAfterConclusion) {
 
   // Then: no selection is shown, not even on the shared screen, and its receipt is recorded with the refusal
   //       ROUND_CONCLUDED
-  EXPECT_TRUE(players_.views->selections.selections.empty());
+  EXPECT_TRUE(shared_screen_.views->selections.selections.empty());
   EXPECT_TRUE(shared_screen_.submitted.empty());
   EXPECT_EQ(host_.record().submission_receipts,
             (std::vector<SubmissionReceipt>{{submitted, Refusal::ROUND_CONCLUDED}}));
@@ -470,9 +485,9 @@ TEST_F(HostCompositionTest, EndsShowingSelectionOnItsTransmission) {
   host_.forward(transmitted);
 
   // Then: it is no longer shown as selected but as transmitted, with its route
-  EXPECT_TRUE(players_.views->selections.selections.empty());
-  EXPECT_EQ(players_.views->transmitted, (std::vector<OrderTransmitted>{transmitted}));
-  EXPECT_EQ(players_.views->transmitted_routes.count(PLAYER_A), 1U);
+  EXPECT_TRUE(shared_screen_.views->selections.selections.empty());
+  EXPECT_EQ(shared_screen_.views->transmitted, (std::vector<OrderTransmitted>{transmitted}));
+  EXPECT_EQ(shared_screen_.views->transmitted_routes.count(PLAYER_A), 1U);
 }
 
 /// @brief A transmission reaches the host after its step, so the shared screen shows it only on its arrival
@@ -516,7 +531,7 @@ TEST_F(HostCompositionTest, RecordsRoundConcludedReceiptAfterConclusion) {
 
   // Then: its receipt is recorded with the refusal ROUND_CONCLUDED, and nothing waits
   EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Refusal::ROUND_CONCLUDED, {}}}));
-  EXPECT_TRUE(players_.views->transmitted.empty());
+  EXPECT_TRUE(shared_screen_.views->transmitted.empty());
 }
 
 /// @brief A transmission can reach a host that has not started, e.g. after a restart; it takes no effect
@@ -528,6 +543,7 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfTransmissionBeforeSta
   // Then: its receipt is recorded with the refusal ROUND_NOT_STARTED, and nothing is reported
   EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Refusal::ROUND_NOT_STARTED, {}}}));
   EXPECT_TRUE(players_.calls.empty());
+  EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
 }  // namespace loopback

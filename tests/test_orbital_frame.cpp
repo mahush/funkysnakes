@@ -55,7 +55,7 @@ class OrbitalFrame : public ::testing::Test {
 
   void elapse(int ms) { game_.elapse(app::TimeElapsed{milliseconds{ms}}); }
 
-  const Views& views() const { return *players_.views; }
+  const Views& views() const { return *shared_screen_.views; }
 
   RecordingPlayers players_;
   RecordingSharedScreen shared_screen_;

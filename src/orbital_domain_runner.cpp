@@ -86,16 +86,18 @@ std::string describe(const OrderNames& names, const ArenaEvent& event) {
       event);
 }
 
-// The players' side of the runner: prints what A learns, step by step. The score after a run of steps
-// is printed once the views that follow them arrive.
+// Name, target and time of the next submission, and the names of the orders selected so far, for the trace
+struct TraceNames {
+  std::string order_name;
+  Point target{0, 0};
+  int at_ms{0};
+  OrderNames orders;
+};
+
+// The players' side of the runner: prints the refusals A learns of
 class PrintingPlayers : public game_boundary::PlayersEndOutbound {
  public:
-  // Name, target and time of the next submission, for the trace
-  void name(std::string order_name, Point target, int at_ms) {
-    order_name_ = std::move(order_name);
-    target_ = target;
-    at_ms_ = at_ms;
-  }
+  explicit PrintingPlayers(const TraceNames& names) : names_{names} {}
 
   void startRejected(const game_boundary::StartRejected& /* rejected */) override {
     std::cout << "  start rejected: a game already started\n";
@@ -103,34 +105,50 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
     if (std::holds_alternative<game_boundary::SubmissionRejected>(outcome)) {
-      std::cout << "  A's order " << order_name_ << " to " << point(target_) << " is rejected: the game is over\n";
+      std::cout << "  A's order " << names_.order_name << " to " << point(names_.target)
+                << " is rejected: the game is over\n";
     }
   }
 
+  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
+  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
+  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
+
+ private:
+  const TraceNames& names_;
+};
+
+// The shared screen of the runner: prints what it shows, step by step. The score after a run of steps is printed
+// once the views that follow them arrive.
+class PrintingSharedScreen : public game_boundary::SharedScreenEndOutbound {
+ public:
+  explicit PrintingSharedScreen(TraceNames& names) : names_{names} {}
+
   void orderSubmitted(const OrderSubmitted& submitted) override {
-    std::cout << "  " << at_ms_ << " ms  A selects " << order_name_ << " to " << point(target_) << " in step "
-              << submitted.submitted_at.value << "\n";
-    names_[{submitted.player, submitted.order}] = order_name_;
+    std::cout << "  " << names_.at_ms << " ms  A selects " << names_.order_name << " to " << point(names_.target)
+              << " in step " << submitted.submitted_at.value << "\n";
+    names_.orders[{submitted.player, submitted.order}] = names_.order_name;
   }
 
   void stepReported(const game_boundary::StepReport& step) override {
     for (const ActivationOutcome& outcome : step.activations) {
-      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_, outcome) << "\n";
+      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_.orders, outcome) << "\n";
     }
     for (const ArenaEvent& event : step.events) {
-      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_, event) << "\n";
+      std::cout << "  " << timeOf(step.step) << " ms  " << describe(names_.orders, event) << "\n";
     }
     stepped_ = true;
   }
 
   void orderTransmitted(const OrderTransmitted& transmitted) override {
     std::cout << "  " << timeOf(transmitted.transmitted_at) << " ms  A transmits "
-              << names_.at({transmitted.player, transmitted.order}) << "\n";
+              << names_.orders.at({transmitted.player, transmitted.order}) << "\n";
   }
 
   void ordersEndedWithRound(const ArenaEvents& events) override {
     for (const ArenaEvent& event : events) {
-      std::cout << "  end of game  " << describe(names_, event) << "\n";
+      std::cout << "  end of game  " << describe(names_.orders, event) << "\n";
     }
   }
 
@@ -150,23 +168,9 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
   // Time at which a step ran, in milliseconds since round start, from the step interval in the views
   long long timeOf(StepId step) const { return (step_interval_ * step.value).count(); }
 
-  std::string order_name_;
-  Point target_{0, 0};
-  int at_ms_{0};
-  OrderNames names_;
+  TraceNames& names_;
   bool stepped_{false};
-  std::chrono::milliseconds step_interval_{0};  // Step interval from the views, reported once the game started
-};
-
-// The shared screen of the runner: the trace follows what A learns, so it shows nothing
-class SilentSharedScreen : public game_boundary::SharedScreenEndOutbound {
- public:
-  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
-  void stepReported(const game_boundary::StepReport& /* step */) override {}
-  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
-  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
-  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
-  void viewsUpdated(const game_boundary::Views& /* views */) override {}
+  std::chrono::milliseconds step_interval_{0};  // Step interval from the views, shown once the game started
 };
 
 struct PlannedSubmission {
@@ -179,14 +183,17 @@ struct PlannedSubmission {
 // counts and whether completions hand over
 void runHistory(const std::string& title, const std::vector<PlannedSubmission>& submissions, int until_ms) {
   std::cout << "\n" << title << "\n";
-  PrintingPlayers players;
-  SilentSharedScreen shared_screen;
+  TraceNames names;
+  PrintingPlayers players{names};
+  PrintingSharedScreen shared_screen{names};
   app::DomainApplication game{players, shared_screen, makeCornerRandom()};
   app::TestAccess::startWithSetup(game, makeBoard());
   int now_ms = 0;
   for (const PlannedSubmission& submission : submissions) {
     game.elapse(app::TimeElapsed{milliseconds{submission.at_ms - now_ms}});
-    players.name(submission.name, submission.target, submission.at_ms);
+    names.order_name = submission.name;
+    names.target = submission.target;
+    names.at_ms = submission.at_ms;
     game.submit(app::Submit{PLAYER_A, submission.target});
     now_ms = submission.at_ms;
   }

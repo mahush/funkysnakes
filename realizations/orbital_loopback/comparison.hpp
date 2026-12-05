@@ -30,8 +30,9 @@ namespace loopback {
  *   no handover counted on its arrival.
  * - Receipts: per player, the host received every submission and transmission record the device made, each once and
  *   in the device's order, those from step C on included (transport guarantee).
- * - Steps: the same steps, each reported once and in order; per step and player, the activations, events and
- *   handovers concerning that player, in order. Orders ended with the round, per player, and the conclusions equal.
+ * - Steps: the same steps, each shown once and in order; per step and player, the activations, events and handovers
+ *   concerning that player, in order. Orders ended with the round, per player, and the conclusions equal, at each
+ *   end.
  * - Deviations: every late or superseded transmission is a divergence, and every discarded one before step C.
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
  *   snakes, food, executing orders and their expected completions, step), the round view and the waiting
@@ -40,11 +41,11 @@ namespace loopback {
  *   facts from step C on do not count.
  *
  * Amended with the author (2026-12-05), when the shared screen became a counterpart with an end of its own, before any
- * run compared it: what the shared screen shows is compared as what the players learn.
- * - Its submission and transmission records: per player, in order, equal; the realization's from step C on are set
- *   aside. The host shows a record once received, so a submission record it refused as concluded is never shown, and
- *   the reference's counterpart is set aside.
- * - Its steps, orders ended with the round, conclusions and views at each checkpoint: as for the players' end above.
+ * run compared it: steps and views are shown on the shared screen only, so they are compared there; the players' end
+ * keeps the devices' facts, the orders ended with the round and the conclusion. The shared screen's submission and
+ * transmission records: per player, in order, equal; the realization's from step C on are set aside. The host shows a
+ * record once received, so a submission record it refused as concluded is never shown, and the reference's
+ * counterpart is set aside.
  */
 
 /**

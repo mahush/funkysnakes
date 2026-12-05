@@ -57,15 +57,13 @@ struct SharedScreenObservations {
 };
 
 /**
- * @brief What a run reported: at the players' end, the devices' facts and everything else the players learned, and at
- *        the shared screen's end
+ * @brief What a run reported: at the players' end, the devices' facts and the end of the round, and at the shared
+ *        screen's end
  */
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
-  std::vector<game_boundary::StepReport> steps;
-  std::vector<ArenaEvents> ended_with_round;
+  std::vector<ArenaEvents> ended_with_round;  // As the players learned them
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run
   SharedScreenObservations shared_screen;
   Record host;  // What the host recorded beside its reports; empty for the reference
   // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
@@ -82,9 +80,7 @@ Observations makeObservations(const std::vector<PlayerId>& players);
  */
 class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
  public:
-  // checkpoints: whether every views report becomes the checkpoint of the last step that ran
-  ObservationsRecorder(Observations& observations, bool checkpoints)
-      : observations_{observations}, checkpoints_{checkpoints} {}
+  explicit ObservationsRecorder(Observations& observations) : observations_{observations} {}
 
   void startRejected(const game_boundary::StartRejected& /*rejected*/) override {}
 
@@ -93,8 +89,6 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void orderSubmitted(const OrderSubmitted& submitted) override {
     observations_.devices[submitted.player].submitted.push_back(submitted);
   }
-
-  void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
 
   void orderTransmitted(const OrderTransmitted& transmitted) override {
     observations_.devices[transmitted.player].transmitted.push_back(transmitted);
@@ -106,22 +100,8 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
     observations_.conclusions.push_back(concluded);
   }
 
-  void viewsUpdated(const game_boundary::Views& views) override {
-    latest_ = views;
-    if (checkpoints_) {
-      observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, {}});
-    }
-  }
-
-  // The last step that was reported, step 0 before any
-  StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
-
-  const std::optional<game_boundary::Views>& latest() const { return latest_; }
-
  private:
   Observations& observations_;
-  const bool checkpoints_;
-  std::optional<game_boundary::Views> latest_;
 };
 
 /**
@@ -182,7 +162,7 @@ std::string describe(const platform::phone_fact_reception_authority::SupersededT
 std::string describe(const platform::phone_fact_reception_authority::DiscardedTransmission& discarded);
 
 /**
- * @brief The observations as a readable timeline: the devices' records, the steps in which anything happened, the
+ * @brief The observations as a readable timeline: the devices' records, the steps shown in which anything happened, the
  *        conclusion and the host's record
  */
 std::vector<std::string> describeTimeline(const Observations& observations);
