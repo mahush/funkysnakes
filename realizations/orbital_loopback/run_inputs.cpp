@@ -4,6 +4,7 @@
 #include <iterator>
 #include <memory>
 #include <random>
+#include <stdexcept>
 
 namespace snake {
 namespace orbital {
@@ -20,6 +21,12 @@ RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
 }
 
 std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
+  const std::vector<PlayerId>& players = playersOfRun();
+  if (std::any_of(inputs.taps.begin(), inputs.taps.end(), [&players](const Tap& tap) {
+        return std::find(players.begin(), players.end(), tap.player) == players.end();
+      })) {
+    throw std::invalid_argument{"a tap is of a player without a device"};
+  }
   std::vector<Tap> taps;
   std::copy_if(inputs.taps.begin(), inputs.taps.end(), std::back_inserter(taps), [&inputs](const Tap& tap) {
     return tap.at <= inputs.until;

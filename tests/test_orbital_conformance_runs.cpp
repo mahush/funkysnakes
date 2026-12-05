@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -214,6 +215,14 @@ round_authority::HandoverProspect makeOtherProspect(round_authority::HandoverPro
 }
 
 }  // namespace
+
+/// @section tapsWithinRun
+
+/// @brief Only the players of the run have a device, in the realization as in the reference, so both runs refuse alike
+TEST(OrbitalConformanceRuns, RefusesTapOfPlayerWithoutDevice) {
+  // When/Then: the taps of inputs with a tap of a third player are refused
+  EXPECT_THROW(tapsWithinRun(Inputs{ROUND, 1, {{"Player C", Point{1, 1}, milliseconds{100}}}}), std::invalid_argument);
+}
 
 /// @section keepsTimingContract
 
