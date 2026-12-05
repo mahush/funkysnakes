@@ -96,6 +96,22 @@ std::size_t TieBreaker::breakTie(std::size_t among) {
 
 const std::vector<TieBreak>& TieBreaker::tieBreaks() const { return tie_breaks_; }
 
+std::optional<TieBreaker> TieBreaker::nextOrder() const {
+  std::size_t position = tie_breaks_.size();
+  while (position > 0 && tie_breaks_[position - 1].picked + 1 >= tie_breaks_[position - 1].among) {
+    --position;
+  }
+  if (position == 0) {
+    return std::nullopt;
+  }
+  std::vector<std::size_t> picks;
+  for (std::size_t i = 0; i < position; ++i) {
+    picks.push_back(tie_breaks_[i].picked);
+  }
+  ++picks.back();
+  return following(std::move(picks));
+}
+
 }  // namespace loopback
 }  // namespace orbital
 }  // namespace snake
