@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 
+#include "orbital_loopback/domain_execution_simulation.hpp"
 #include "orbital_loopback/loopback_platform_simulation.hpp"
 #include "orbital_loopback/observations.hpp"
 #include "orbital_loopback/run_inputs.hpp"
@@ -12,22 +13,21 @@ namespace orbital {
 namespace loopback {
 
 /**
- * Conformance runs of the loopback realization: play a run's inputs over the loopback platform simulation and in the
- * Domain Application, so the observations of both runs can be compared
+ * Conformance runs of the loopback realization: play a run's inputs in the Platform Application over the loopback
+ * platform simulation and in the Domain Application over the domain execution simulation, so the observations of both
+ * runs can be compared
  *
  * Platform code: test tooling that plays inputs and decides nothing of the product.
  */
 
 /**
- * @brief Play the inputs in the Domain Application, with the same randomness
- *
- * Time passes up to each tap and each step's time in turn; a tap at a step's time comes after the step.
+ * @brief Play the inputs in the Domain Application over the domain execution simulation (simulateDomainExecution)
  */
 Observations playInDomainApplication(const Inputs& inputs);
 
 /**
  * @brief Play the inputs in the Platform Application over the loopback platform simulation, with the timing varied as
- *        given and the ties drawn from its variation seed (simulateRun)
+ *        given and the ties drawn from its variation seed (simulateLoopbackPlatform)
  */
 Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing);
 

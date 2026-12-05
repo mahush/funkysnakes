@@ -82,7 +82,7 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
  *
  * After the run's last step, timer and tap, the links deliver what is still in flight.
  */
-Observations simulateRun(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker);
+Observations simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker);
 
 }  // namespace loopback
 }  // namespace orbital

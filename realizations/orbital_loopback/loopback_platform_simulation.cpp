@@ -215,7 +215,7 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
          timing.step_clock_ahead == zero && taps_after_start_arrives;
 }
 
-Observations simulateRun(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker) {
+Observations simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker) {
   return Simulation{inputs, timing, tie_breaker}.run();
 }
 
