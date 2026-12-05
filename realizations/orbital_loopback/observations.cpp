@@ -210,6 +210,9 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
     for (const OrderTransmitted& transmitted : device.transmitted) {
       lines.push_back(indented(describe(transmitted)));
     }
+    for (const round_authority::RoundConcluded& concluded : device.conclusions) {
+      lines.push_back(indented(describe(concluded)));
+    }
   }
   lines.push_back("steps");
   for (const game_boundary::StepReport& step : observations.shared_screen.steps) {
@@ -232,7 +235,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
       lines.push_back("  with the round: " + describe(event));
     }
   }
-  for (const round_authority::RoundConcluded& concluded : observations.conclusions) {
+  for (const round_authority::RoundConcluded& concluded : observations.shared_screen.conclusions) {
     lines.push_back("  " + describe(concluded));
   }
   const std::map<StepId, Checkpoint>& checkpoints = observations.shared_screen.checkpoints;

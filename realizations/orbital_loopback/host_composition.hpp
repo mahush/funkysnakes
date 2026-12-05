@@ -69,7 +69,7 @@ struct Record {
  * randomness and delivers the messages; each step runs once the host time reaches it, as the Pacing Policy times the
  * steps from the start. It routes the owners' facts as the Domain Application does, but shares no code with it. Of the
  * Domain System Boundary it reports what the realization places on the host: at the players' end the start refusals
- * and the conclusion (submissions, their outcomes and transmissions are the devices'), and the whole shared screen's
+ * (submissions, their outcomes, transmissions and the conclusion are the devices'), and the whole shared screen's
  * end. A device's record reaches the host after it was made, a
  * transmission record after its step, and the shared screen shows it once received.
  *

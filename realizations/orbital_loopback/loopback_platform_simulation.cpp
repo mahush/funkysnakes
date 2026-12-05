@@ -56,6 +56,25 @@ std::optional<StepId> deviceFactStepOf(const placement_link::LinkMessage& messag
   return std::nullopt;
 }
 
+// One players' side per device, each recording what its device reports
+std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> makeDeviceRecorders(Observations& observations) {
+  std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> recorders;
+  for (const PlayerId& player : playersOfRun()) {
+    recorders.emplace(player, std::make_unique<ObservationsRecorder>(observations, player));
+  }
+  return recorders;
+}
+
+// The players' sides of the Platform Application: the host's and each device's
+PlayersSides playersSidesOf(ObservationsRecorder& host,
+                            const std::map<PlayerId, std::unique_ptr<ObservationsRecorder>>& devices) {
+  PlayersSides sides{host, {}};
+  for (const auto& [player, recorder] : devices) {
+    sides.phones.emplace(player, *recorder);
+  }
+  return sides;
+}
+
 // The simulated platform of one run: plays the inputs and carries the link messages of the Platform Application as
 // events. Each link, one per phone and direction, is an event source: it never goes back in time and keeps its order,
 // so it delivers its messages in the order they were sent, each once, after a delay of its own.
@@ -67,9 +86,14 @@ class Simulation : public LinkTransport {
         tie_breaker_{std::move(tie_breaker)},
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
-        players_side_{observations_},
+        host_players_side_{observations_, std::nullopt},
+        device_players_sides_{makeDeviceRecorders(observations_)},
         shared_screen_{observations_.shared_screen, false},
-        application_{playersOfRun(), players_side_, shared_screen_, *this, makeSeededRandom(inputs.random_seed)} {}
+        application_{playersOfRun(),
+                     playersSidesOf(host_players_side_, device_players_sides_),
+                     shared_screen_,
+                     *this,
+                     makeSeededRandom(inputs.random_seed)} {}
 
   std::pair<Observations, TieBreaker> run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
@@ -196,7 +220,8 @@ class Simulation : public LinkTransport {
   std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
 
   Observations observations_;
-  ObservationsRecorder players_side_;
+  ObservationsRecorder host_players_side_;                                           // What the host reports there
+  std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> device_players_sides_;  // What each device reports there
   SharedScreenRecorder shared_screen_;
   PlatformApplication application_;
 };

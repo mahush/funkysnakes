@@ -50,7 +50,7 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
 };
 
 PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
-                                         game_boundary::PlayersEndOutbound& players,
+                                         const PlayersSides& players,
                                          game_boundary::SharedScreenEndOutbound& shared_screen,
                                          LinkTransport& transport,
                                          RandomIntGeneratorFn random_int_fn) {
@@ -61,12 +61,17 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     if (!composed.insert(player).second) {
       throw std::invalid_argument{"a player has one phone"};
     }
+    auto side = players.phones.find(player);
+    if (side == players.phones.end()) {
+      throw std::invalid_argument{"a player's phone reports to the player's side"};
+    }
     uplinks_[player] = std::make_unique<Uplink>(player, transport);
-    phones_[player] = std::make_unique<PhoneComposition>(player, players, *uplinks_[player]);
+    phones_[player] = std::make_unique<PhoneComposition>(player, side->second.get(), *uplinks_[player]);
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
     downlinks.emplace_back(*downlinks_[player]);
   }
-  host_ = std::make_unique<HostComposition>(players, shared_screen, std::move(downlinks), std::move(random_int_fn));
+  host_ =
+      std::make_unique<HostComposition>(players.host, shared_screen, std::move(downlinks), std::move(random_int_fn));
 }
 
 PlatformApplication::~PlatformApplication() = default;

@@ -32,6 +32,7 @@ struct DeviceObservations {
   std::vector<game_boundary::SubmissionOutcome> outcomes;  // One per tap, in the order of the player's taps
   std::vector<OrderSubmitted> submitted;                   // Submission records, in order
   std::vector<OrderTransmitted> transmitted;               // Transmission records, in order
+  std::vector<round_authority::RoundConcluded> conclusions;
 };
 
 /**
@@ -57,12 +58,10 @@ struct SharedScreenObservations {
 };
 
 /**
- * @brief What a run reported: at the players' end, the devices' facts and the conclusion, and at the shared screen's
- *        end
+ * @brief What a run reported: at the players' end, by device, and at the shared screen's end
  */
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
-  std::vector<round_authority::RoundConcluded> conclusions;  // As the players learned them
   SharedScreenObservations shared_screen;
   Record host;  // What the host recorded beside its reports; empty for the reference
   // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
@@ -75,11 +74,15 @@ struct Observations {
 Observations makeObservations(const std::vector<PlayerId>& players);
 
 /**
- * @brief The players' side of a run: writes what the game reports into observations
+ * @brief The players' side of a run: writes what the game reports into observations, by device
+ *
+ * A conclusion concerns every player: reported for one device, it is that device's, otherwise every device's.
  */
 class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
  public:
-  explicit ObservationsRecorder(Observations& observations) : observations_{observations} {}
+  // device: the player whose device reports here; empty when one players' side reports for every player
+  ObservationsRecorder(Observations& observations, std::optional<PlayerId> device)
+      : observations_{observations}, device_{std::move(device)} {}
 
   void startRejected(const game_boundary::StartRejected& /*rejected*/) override {}
 
@@ -94,11 +97,18 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
-    observations_.conclusions.push_back(concluded);
+    if (device_) {
+      observations_.devices[*device_].conclusions.push_back(concluded);
+      return;
+    }
+    for (auto& [player, device] : observations_.devices) {
+      device.conclusions.push_back(concluded);
+    }
   }
 
  private:
   Observations& observations_;
+  const std::optional<PlayerId> device_;
 };
 
 /**

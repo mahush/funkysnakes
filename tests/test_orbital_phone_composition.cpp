@@ -294,6 +294,31 @@ TEST_F(PhoneCompositionTest, TransmitsNothingAfterConclusion) {
   EXPECT_EQ(host_.forwarded.size(), 1u);
 }
 
+/// @section PhoneComposition::concluded
+
+/// @brief The players learn the conclusion on their devices, which hear of it from the host
+TEST_F(PhoneCompositionTest, ReportsConclusionOnce) {
+  // Given: the game started
+  startGame();
+  const round_authority::RoundConcluded concluded{ROUND, round_authority::Result{PlayerId{PLAYER_A}}};
+
+  // When: the host reports the conclusion twice
+  phone_.concluded(concluded);
+  phone_.concluded(concluded);
+
+  // Then: the player's side learns it once
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"concluded"}));
+  EXPECT_EQ(players_.conclusions.front().result.winner, PLAYER_A);
+}
+
+TEST_F(PhoneCompositionTest, ReportsNoConclusionOfGameNotStarted) {
+  // When: the host reports a conclusion before the device learned of a start
+  phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
+
+  // Then: the player's side learns nothing
+  EXPECT_TRUE(players_.calls.empty());
+}
+
 /// @section PhoneComposition::gameStarted
 
 TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {

@@ -92,10 +92,10 @@ using SubmissionsByStep = std::map<int, std::vector<std::pair<PlayerId, Point>>>
 struct WholeGame {
   std::vector<ComparableViews> reference_views;  // Shown on the shared screen after every step and its submissions
   std::vector<ComparableViews> host_views;
-  std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
-  std::vector<round_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
-  std::vector<round_authority::RoundConcluded> reference_conclusions;
-  std::vector<round_authority::RoundConcluded> host_conclusions;
+  std::vector<round_authority::HandoverGranted> reference_handovers;   // As reported with the steps, in order
+  std::vector<round_authority::HandoverGranted> host_handovers;        // With the steps, then those counted on arrival
+  std::vector<round_authority::RoundConcluded> reference_conclusions;  // What the players learned
+  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> device_conclusions;  // What each device learned
   RecordingSharedScreen reference_shared_screen;  // What the reference showed on the shared screen
   RecordingSharedScreen host_shared_screen;       // What the host showed on the shared screen
 };
@@ -111,10 +111,12 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   app::DomainApplication reference{reference_players, game.reference_shared_screen, makeFixedRandom()};
 
   RecordingPlayers host_players;
+  RecordingPlayers player_a;
+  RecordingPlayers player_b;
   DirectLink link_a;
   DirectLink link_b;
-  PhoneComposition phone_a{PLAYER_A, host_players, link_a};
-  PhoneComposition phone_b{PLAYER_B, host_players, link_b};
+  PhoneComposition phone_a{PLAYER_A, player_a, link_a};
+  PhoneComposition phone_b{PLAYER_B, player_b, link_b};
   HostComposition host{host_players, game.host_shared_screen, {phone_a, phone_b}, makeFixedRandom()};
   link_a.host = &host;
   link_b.host = &host;
@@ -146,7 +148,7 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
     game.host_handovers.insert(game.host_handovers.end(), receipt.handovers.begin(), receipt.handovers.end());
   }
   game.reference_conclusions = reference_players.conclusions;
-  game.host_conclusions = host_players.conclusions;
+  game.device_conclusions = {{PLAYER_A, player_a.conclusions}, {PLAYER_B, player_b.conclusions}};
   return game;
 }
 
@@ -171,11 +173,13 @@ TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
       {599, {{PLAYER_A, Point{5, 5}}}},
   });
 
-  // Then: the views agree after every step, and both concluded alike
+  // Then: the views agree after every step, and each device learned the reference's conclusion once
   EXPECT_EQ(game.host_views, game.reference_views);
-  ASSERT_EQ(game.host_conclusions.size(), 1U);
   ASSERT_EQ(game.reference_conclusions.size(), 1U);
-  EXPECT_EQ(game.host_conclusions.front().result, game.reference_conclusions.front().result);
+  for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
+    ASSERT_EQ(game.device_conclusions.at(player).size(), 1U) << player;
+    EXPECT_EQ(game.device_conclusions.at(player).front().result, game.reference_conclusions.front().result) << player;
+  }
 }
 
 /// @brief With the devices wired directly, records reach the host before the next step, so its shared screen shows
