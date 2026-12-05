@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <utility>
 
 #include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
@@ -81,8 +82,12 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
  *        ties among events due at the same time broken by the tie-breaker
  *
  * After the run's last step, timer and tap, the links deliver what is still in flight.
+ *
+ * @return The run's observations, and the tie-breaker after the run, holding every tie it broke
  */
-Observations simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker);
+std::pair<Observations, TieBreaker> simulateLoopbackPlatform(const Inputs& inputs,
+                                                             const Timing& timing,
+                                                             TieBreaker tie_breaker);
 
 }  // namespace loopback
 }  // namespace orbital

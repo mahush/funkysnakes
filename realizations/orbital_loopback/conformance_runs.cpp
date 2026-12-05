@@ -15,8 +15,7 @@ namespace loopback {
 Observations playInDomainApplication(const Inputs& inputs) { return simulateDomainExecution(inputs); }
 
 Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing) {
-  TieBreaker tie_breaker = TieBreaker::seeded(timing.variation_seed);
-  return simulateLoopbackPlatform(inputs, timing, tie_breaker);
+  return simulateLoopbackPlatform(inputs, timing, TieBreaker::seeded(timing.variation_seed)).first;
 }
 
 bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
@@ -30,8 +29,9 @@ bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
   }
   TieBreaker tie_breaker = TieBreaker::following({});
   for (std::size_t run = 0; run < max_runs; ++run) {
-    on_run_fn(simulateLoopbackPlatform(inputs, timing, tie_breaker));
-    std::optional<TieBreaker> next = tie_breaker.nextOrder();
+    auto [observations, played] = simulateLoopbackPlatform(inputs, timing, std::move(tie_breaker));
+    on_run_fn(observations);
+    std::optional<TieBreaker> next = played.nextOrder();
     if (!next) {
       return true;
     }
