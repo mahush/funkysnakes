@@ -27,8 +27,7 @@ constexpr RoundId ROUND{1};
 constexpr milliseconds T0{1000};  // Host game clock when the game starts
 
 // The platform's side of the links: keeps what the application sends, in order, and delivers nothing by itself
-class RecordingTransport : public LinkTransport {
- public:
+struct RecordingTransport : LinkTransport {
   void send(const LinkMessage& message) override { sent.push_back(message); }
 
   std::vector<LinkMessage> sent;
