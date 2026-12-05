@@ -97,6 +97,9 @@ std::size_t TieBreaker::breakTie(std::size_t among) {
 const std::vector<TieBreak>& TieBreaker::tieBreaks() const { return tie_breaks_; }
 
 std::optional<TieBreaker> TieBreaker::nextOrder() const {
+  if (seeded_) {
+    throw std::logic_error{"a seeded tie-breaker does not enumerate the orders"};
+  }
   std::size_t position = tie_breaks_.size();
   while (position > 0 && tie_breaks_[position - 1].picked + 1 >= tie_breaks_[position - 1].among) {
     --position;

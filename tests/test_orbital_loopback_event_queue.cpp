@@ -244,6 +244,16 @@ TEST(OrbitalLoopbackTieBreaker, MovesOnAtAnEarlierTieOnceTheLastTriedAllItsCandi
   EXPECT_EQ((std::vector<std::size_t>{next->breakTie(3), next->breakTie(2)}), (std::vector<std::size_t>{1, 0}));
 }
 
+/// @brief Continuing from drawn picks would start the enumeration at an arbitrary point and miss orders
+TEST(OrbitalLoopbackTieBreaker, RefusesNextOrderOfSeededTieBreaker) {
+  // Given: a seeded tie-breaker broke a tie
+  TieBreaker tie_breaker = TieBreaker::seeded(7);
+  tie_breaker.breakTie(3);
+
+  // When/Then: taking the next order is refused
+  EXPECT_THROW(tie_breaker.nextOrder(), std::logic_error);
+}
+
 TEST(OrbitalLoopbackTieBreaker, EndsOnceEveryTieTriedAllItsCandidates) {
   // Given: a tie among three and then one among two were broken with their last candidates
   TieBreaker tie_breaker = TieBreaker::following({2, 1});
