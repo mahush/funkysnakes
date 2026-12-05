@@ -43,6 +43,7 @@ one event queue in simulated time.
 | The host and a device: their owners and how they route facts | [`host_composition.hpp`](host_composition.hpp), [`phone_composition.hpp`](phone_composition.hpp) |
 | The host and the phones composed, and the transport their links run over | [`platform_application.hpp`](platform_application.hpp) |
 | What travels between host and device | [`placement_link.hpp`](placement_link.hpp) |
+| What a run plays, the same in both applications | [`run_inputs.hpp`](run_inputs.hpp) |
 | The events of a run and the order of simultaneous ones | [`event_queue.hpp`](event_queue.hpp) |
 | How the platform is simulated, and the timing contract (platform semantics) | [`loopback_platform_simulation.hpp`](loopback_platform_simulation.hpp) |
 | How a run is played in the Platform Application and in the Domain Application | [`conformance_runs.hpp`](conformance_runs.hpp) |

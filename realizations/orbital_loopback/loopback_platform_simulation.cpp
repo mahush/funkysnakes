@@ -1,14 +1,14 @@
 #include "orbital_loopback/loopback_platform_simulation.hpp"
 
 #include <algorithm>
-#include <iterator>
-#include <memory>
 #include <random>
 #include <set>
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
+#include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/platform_application.hpp"
 
@@ -202,20 +202,6 @@ class Simulation : public LinkTransport {
 };
 
 }  // namespace
-
-RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
-  auto engine = std::make_shared<std::mt19937>(seed);
-  return [engine](int min, int max) { return std::uniform_int_distribution<int>{min, max}(*engine); };
-}
-
-std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
-  std::vector<Tap> taps;
-  std::copy_if(inputs.taps.begin(), inputs.taps.end(), std::back_inserter(taps), [&inputs](const Tap& tap) {
-    return tap.at <= inputs.until;
-  });
-  std::stable_sort(taps.begin(), taps.end(), [](const Tap& lhs, const Tap& rhs) { return lhs.at < rhs.at; });
-  return taps;
-}
 
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
   const milliseconds zero{0};
