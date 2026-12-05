@@ -221,12 +221,12 @@ TEST(OrbitalLoopbackTieBreaker, TriesTheNextCandidateOfTheLastTie) {
   tie_breaker.breakTie(3);
   tie_breaker.breakTie(2);
 
-  // When: the next order is taken
-  std::optional<TieBreaker> next = tie_breaker.nextOrder();
+  // When: the next order breaks the same ties
+  TieBreaker next = tie_breaker.nextOrder().value();
+  const std::vector<std::size_t> picks{next.breakTie(3), next.breakTie(2)};
 
-  // Then: it keeps the first pick and takes the second candidate of the last tie
-  ASSERT_TRUE(next.has_value());
-  EXPECT_EQ((std::vector<std::size_t>{next->breakTie(3), next->breakTie(2)}), (std::vector<std::size_t>{0, 1}));
+  // Then: it kept the first pick and took the second candidate of the last tie
+  EXPECT_EQ(picks, (std::vector<std::size_t>{0, 1}));
 }
 
 /// @brief A later tie starts over at its first candidate once an earlier tie moves on
@@ -236,12 +236,12 @@ TEST(OrbitalLoopbackTieBreaker, MovesOnAtAnEarlierTieOnceTheLastTriedAllItsCandi
   tie_breaker.breakTie(3);
   tie_breaker.breakTie(2);
 
-  // When: the next order is taken
-  std::optional<TieBreaker> next = tie_breaker.nextOrder();
+  // When: the next order breaks the same ties
+  TieBreaker next = tie_breaker.nextOrder().value();
+  const std::vector<std::size_t> picks{next.breakTie(3), next.breakTie(2)};
 
-  // Then: it takes the second candidate of the first tie and the first candidate of the tie after it
-  ASSERT_TRUE(next.has_value());
-  EXPECT_EQ((std::vector<std::size_t>{next->breakTie(3), next->breakTie(2)}), (std::vector<std::size_t>{1, 0}));
+  // Then: it took the second candidate of the first tie and the first candidate of the tie after it
+  EXPECT_EQ(picks, (std::vector<std::size_t>{1, 0}));
 }
 
 /// @brief Continuing from drawn picks would start the enumeration at an arbitrary point and miss orders
