@@ -37,12 +37,14 @@ Observations playInPlatformApplication(const Inputs& inputs, const Timing& timin
  *
  * Each run follows the tie-breaks of the one before up to its last tie that has an untried candidate, takes that
  * candidate, and the first candidate for every tie after it, until no tie has an untried candidate. Meant for inputs
- * over a short time, with zero lateness and delays, where the timing varies only by the tie-breaks; the seeded
- * tie-breaks of the timing are not used.
+ * over a short time. The timing must not vary: lateness and delays are drawn in the order of the events, so under
+ * another order of ties later events would get other timing and meet other ties than the picks were made for. The
+ * seeded tie-breaks of the timing are not used.
  *
  * @param on_run_fn Called with each run's observations as soon as the run ends; none of them is kept, as there may be
  *                  up to max_runs runs
  * @return Whether every order was played within max_runs
+ * @throws std::invalid_argument if the timing has lateness, a range of link delays or a delay hook
  */
 bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
                                            const Timing& timing,
