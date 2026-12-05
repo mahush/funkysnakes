@@ -61,16 +61,16 @@ std::optional<StepId> deviceFactStepOf(const placement_link::LinkMessage& messag
 // so it delivers its messages in the order they were sent, each once, after a delay of its own.
 class Simulation : public LinkTransport {
  public:
-  Simulation(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker)
+  Simulation(const Inputs& inputs, const Timing& timing, TieBreaker tie_breaker)
       : inputs_{inputs},
         timing_{timing},
-        tie_breaker_{tie_breaker},
+        tie_breaker_{std::move(tie_breaker)},
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
         players_side_{observations_, false},
         application_{playersOfRun(), players_side_, *this, makeSeededRandom(inputs.random_seed)} {}
 
-  Observations run() {
+  std::pair<Observations, TieBreaker> run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
     events_.add(step_loop, START_TIME, [this] { application_.start(game_boundary::Start{inputs_.round}, START_TIME); });
     for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
@@ -107,7 +107,7 @@ class Simulation : public LinkTransport {
       observations_.checkpoints.insert_or_assign(last, Checkpoint{*players_side_.latest(), unsettledAfter(last)});
     }
     observations_.host = application_.record();
-    return std::move(observations_);
+    return {std::move(observations_), std::move(tie_breaker_)};
   }
 
   milliseconds now() const { return events_.now(); }
@@ -187,7 +187,7 @@ class Simulation : public LinkTransport {
 
   const Inputs& inputs_;
   const Timing timing_;  // A copy, so state a delay hook holds by value starts afresh in every run
-  TieBreaker& tie_breaker_;
+  TieBreaker tie_breaker_;
   std::mt19937 variation_;  // Lateness and delays
   EventQueue events_;
   std::multiset<int> in_flight_;  // Steps of the devices' facts in flight
@@ -212,8 +212,10 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
          timing.step_clock_ahead == zero && taps_after_start_arrives;
 }
 
-Observations simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker& tie_breaker) {
-  return Simulation{inputs, timing, tie_breaker}.run();
+std::pair<Observations, TieBreaker> simulateLoopbackPlatform(const Inputs& inputs,
+                                                             const Timing& timing,
+                                                             TieBreaker tie_breaker) {
+  return Simulation{inputs, timing, std::move(tie_breaker)}.run();
 }
 
 }  // namespace loopback
