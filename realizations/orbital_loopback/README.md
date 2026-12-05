@@ -2,39 +2,40 @@
 
 Orbital Orders played by a host and one device per player in one process, connected by in-process links. The
 Platform Application composes the host and the phones for this topology, free of clocks and transport; the loopback
-platform simulation supplies it time and carries its link messages under varied timing. Conformance runs play the same
-inputs in it and in the Domain Application, and a comparison reports where their observations differ.
+platform simulation supplies it time and carries its link messages under varied timing. Its counterpart, the domain
+execution simulation, lets time pass for the Domain Application. Conformance runs play the same inputs over both, and a
+comparison reports where their observations differ.
 
 This page is an overview only. The rules and their reasons are stated in the header comments it points to.
 
 ```
                   inputs: round, random seed, taps at given times, duration
                                         |
-              +-------------------------+-----------------------------+
-              | playInPlatformApplication                             | playInDomainApplication
-              v                                                       v
-  +- loopback platform simulation -----------------------------+    Domain Application
-  | host time, step loop, phone timers, taps,                  |    (one process, no links,
-  | link delays, tie-breaks: one event queue                   |     one logical clock)
-  |                                                            |      |
-  | +- Platform Application ---------------------------------+ |      |
-  | | phone A <--- link ---> host <--- link ---> phone B     | |      |
-  | | no clock, no transport                                 | |      |
-  | +--------------------------------------------------------+ |      |
-  |                                                            |      |
-  +------------------------------------------------------------+      |
-              | reports at the players' end                           | reports at the players' end
-              v                                                       v
-         observations                                            observations
-              |                                                       |
-              +---------------------> comparison <--------------------+
-                                          |
-                                          v
-                            divergences, facts set aside
+              +-------------------------+-------------------------------------------+
+              | playInPlatformApplication                                           | playInDomainApplication
+              v                                                                     v
+  +- loopback platform simulation -----------------------------+    +- domain execution simulation ---+
+  | host time, step loop, phone timers, taps,                  |    | time passes to each tap and     |
+  | link delays, tie-breaks: one event queue                   |    | each step; taps in time order   |
+  |                                                            |    |                                 |
+  | +- Platform Application ---------------------------------+ |    | +- Domain Application --------+ |
+  | | phone A <--- link ---> host <--- link ---> phone B     | |    | | one process, no links,      | |
+  | | no clock, no transport                                 | |    | | one logical clock           | |
+  | +--------------------------------------------------------+ |    | +-----------------------------+ |
+  |                                                            |    |                                 |
+  +------------------------------------------------------------+    +---------------------------------+
+              | reports at the players' end                                         | reports at the players' end
+              v                                                                     v
+         observations                                                          observations
+              |                                                                     |
+              +-------------------------------> comparison <------------------------+
+                                                    |
+                                                    v
+                                      divergences, facts set aside
 ```
 
-Every event of the simulated run, from the host's step loop, a phone's timer, a player's taps or a link, goes through
-one event queue in simulated time.
+Every event of a run over the loopback platform simulation, from the host's step loop, a phone's timer, a player's taps
+or a link, goes through one event queue in simulated time.
 
 ## Where the details are
 
@@ -46,6 +47,7 @@ one event queue in simulated time.
 | What a run plays, the same in both applications | [`run_inputs.hpp`](run_inputs.hpp) |
 | The events of a run and the order of simultaneous ones | [`event_queue.hpp`](event_queue.hpp) |
 | How the platform is simulated, and the timing contract (platform semantics) | [`loopback_platform_simulation.hpp`](loopback_platform_simulation.hpp) |
+| How the Domain Application is run, the counterpart of the platform simulation | [`domain_execution_simulation.hpp`](domain_execution_simulation.hpp) |
 | How a run is played in the Platform Application and in the Domain Application | [`conformance_runs.hpp`](conformance_runs.hpp) |
 | What a run reports | [`observations.hpp`](observations.hpp) |
 | What is compared, when, and what is set aside: the declared correspondence (platform semantics) | [`comparison.hpp`](comparison.hpp) |
