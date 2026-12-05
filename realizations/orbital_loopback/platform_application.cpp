@@ -51,6 +51,7 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
 
 PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
                                          game_boundary::PlayersEndOutbound& players,
+                                         game_boundary::SharedScreenEndOutbound& shared_screen,
                                          LinkTransport& transport,
                                          RandomIntGeneratorFn random_int_fn) {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
@@ -65,7 +66,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
     downlinks.emplace_back(*downlinks_[player]);
   }
-  host_ = std::make_unique<HostComposition>(players, std::move(downlinks), std::move(random_int_fn));
+  host_ = std::make_unique<HostComposition>(players, shared_screen, std::move(downlinks), std::move(random_int_fn));
 }
 
 PlatformApplication::~PlatformApplication() = default;

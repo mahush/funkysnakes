@@ -20,6 +20,17 @@ namespace {
 
 using std::chrono::milliseconds;
 
+// The shared screen of a run: its observations are not compared yet, so it records nothing
+class SilentSharedScreen : public game_boundary::SharedScreenEndOutbound {
+ public:
+  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
+  void stepReported(const game_boundary::StepReport& /* step */) override {}
+  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
+  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
+  void viewsUpdated(const game_boundary::Views& /* views */) override {}
+};
+
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }
 
 // A link message as one line of the link log
@@ -68,7 +79,7 @@ class Simulation : public LinkTransport {
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
         players_side_{observations_, false},
-        application_{playersOfRun(), players_side_, *this, makeSeededRandom(inputs.random_seed)} {}
+        application_{playersOfRun(), players_side_, shared_screen_, *this, makeSeededRandom(inputs.random_seed)} {}
 
   std::pair<Observations, TieBreaker> run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
@@ -195,6 +206,7 @@ class Simulation : public LinkTransport {
 
   Observations observations_;
   ObservationsRecorder players_side_;
+  SilentSharedScreen shared_screen_;
   PlatformApplication application_;
 };
 

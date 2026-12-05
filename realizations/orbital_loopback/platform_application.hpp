@@ -39,7 +39,7 @@ class LinkTransport {
  * placement reads, the platform carries every link message and delivers it back, and the randomness is given at
  * construction. It makes no decision of its own: it hands each call to the composition of its placement, each outgoing
  * link message to the transport, and each delivered message to the composition it is addressed to. Of the Domain System
- * Boundary, the host and the phones report their parts to one players' side.
+ * Boundary, the host and the phones report their parts to one players' side, and the host the shared screen's end.
  */
 class PlatformApplication {
  public:
@@ -47,12 +47,15 @@ class PlatformApplication {
    * @param phones The players, one phone each; no player twice
    * @param players The players' side of what the host and the phones report; must outlive the application, its
    *                callbacks must not throw
+   * @param shared_screen The shared screen the host reports to; must outlive the application, its callbacks must not
+   *                      throw
    * @param transport Carries the link messages; must outlive the application
    * @param random_int_fn Random number source the host's owners draw from
    * @throws std::invalid_argument if a player is given twice or the random number source is empty
    */
   PlatformApplication(const std::vector<PlayerId>& phones,
                       game_boundary::PlayersEndOutbound& players,
+                      game_boundary::SharedScreenEndOutbound& shared_screen,
                       LinkTransport& transport,
                       RandomIntGeneratorFn random_int_fn);
   ~PlatformApplication();

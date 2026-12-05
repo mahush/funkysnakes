@@ -92,7 +92,7 @@ class HostCompositionTest : public ::testing::Test {
   HostCompositionTest()
       : phone_a_{"phoneA", players_.calls},
         phone_b_{"phoneB", players_.calls},
-        host_{players_, {phone_a_, phone_b_}, makeFixedRandom()},
+        host_{players_, shared_screen_, {phone_a_, phone_b_}, makeFixedRandom()},
         steps_reached_{0} {}
 
   void startGame() { host_.start(Start{ROUND}, T0); }
@@ -117,6 +117,7 @@ class HostCompositionTest : public ::testing::Test {
   }
 
   RecordingPlayers players_;
+  RecordingSharedScreen shared_screen_;
   RecordingPhone phone_a_;
   RecordingPhone phone_b_;
   HostComposition host_;
@@ -340,7 +341,8 @@ TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
   ForwardingOnFirstStep players;
   std::vector<std::string> calls;
   RecordingPhone phone{"phone", calls};
-  HostComposition host{players, {phone}, makeFixedRandom()};
+  RecordingSharedScreen shared_screen;
+  HostComposition host{players, shared_screen, {phone}, makeFixedRandom()};
   players.host = &host;
   host.start(Start{ROUND}, T0);
   players.clear();
@@ -367,6 +369,20 @@ TEST_F(HostCompositionTest, ShowsForwardedSelection) {
   EXPECT_EQ(selection.order, (Order{ROUND, OrderNumber{1}, PLAYER_A, Point{12, 8}}));
   EXPECT_EQ(selection.submitted_at, StepId{3});
   EXPECT_EQ(players_.views->selected_routes.count(PLAYER_A), 1U);
+}
+
+TEST_F(HostCompositionTest, ShowsReceivedSubmissionRecordOnSharedScreen) {
+  // Given: the game started, and only what follows is observed
+  startGame();
+  shared_screen_.clear();
+
+  // When: A's device forwards its submission record
+  const OrderSubmitted submitted = makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 3);
+  host_.forward(submitted);
+
+  // Then: the shared screen shows the record, then the views
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"orderSubmitted", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.submitted, (std::vector<OrderSubmitted>{submitted}));
 }
 
 /// @brief The selection view is a projection: it shows what the devices' Order Selection Authorities hold
@@ -434,8 +450,10 @@ TEST_F(HostCompositionTest, ShowsNoSubmissionArrivingAfterConclusion) {
   const OrderSubmitted submitted = makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, pacing_policy::LAST_STEP.value);
   host_.forward(submitted);
 
-  // Then: no selection is shown, and its receipt is recorded with the refusal ROUND_CONCLUDED
+  // Then: no selection is shown, not even on the shared screen, and its receipt is recorded with the refusal
+  //       ROUND_CONCLUDED
   EXPECT_TRUE(players_.views->selections.selections.empty());
+  EXPECT_TRUE(shared_screen_.submitted.empty());
   EXPECT_EQ(host_.record().submission_receipts,
             (std::vector<SubmissionReceipt>{{submitted, Refusal::ROUND_CONCLUDED}}));
 }
@@ -455,6 +473,22 @@ TEST_F(HostCompositionTest, EndsShowingSelectionOnItsTransmission) {
   EXPECT_TRUE(players_.views->selections.selections.empty());
   EXPECT_EQ(players_.views->transmitted, (std::vector<OrderTransmitted>{transmitted}));
   EXPECT_EQ(players_.views->transmitted_routes.count(PLAYER_A), 1U);
+}
+
+/// @brief A transmission reaches the host after its step, so the shared screen shows it only on its arrival
+TEST_F(HostCompositionTest, ShowsReceivedTransmissionRecordOnSharedScreen) {
+  // Given: step 1 ran, and only what follows is observed
+  startGame();
+  runNextStep();
+  shared_screen_.clear();
+
+  // When: A's transmission of step 1 arrives
+  const OrderTransmitted transmitted = makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1);
+  host_.forward(transmitted);
+
+  // Then: the shared screen shows the record, then the views
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"orderTransmitted", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.transmitted, (std::vector<OrderTransmitted>{transmitted}));
 }
 
 TEST_F(HostCompositionTest, RecordsReceiptOfTransmission) {

@@ -25,6 +25,8 @@ using State = HostComposition::State;
 // Everything one input caused, in order of occurrence
 struct Observations {
   std::optional<game_boundary::StartRejected> start_rejected;
+  std::optional<OrderSubmitted> submitted;      // A forwarded submission record, once received
+  std::optional<OrderTransmitted> transmitted;  // A forwarded transmission record, once received
   std::vector<game_boundary::StepReport> steps;
   ArenaEvents end_of_round_events;  // Orders ended because the round concluded
   std::optional<round_authority::RoundConcluded> concluded;
@@ -234,7 +236,11 @@ std::tuple<State, Observations> selected(State state, const OrderSubmitted& subm
         submitted.submitted_at,
         submitted.replaced};
   }
-  Observations observations = withViews({}, state);
+  Observations observations;
+  if (!refusal) {
+    observations.submitted = submitted;
+  }
+  observations = withViews(std::move(observations), state);
   return {std::move(state), std::move(observations)};
 }
 
@@ -248,12 +254,17 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
     std::tie(state.game, handovers) = round_authority::observeTransmission(std::move(*state.game), transmitted);
   }
   state.record.receipts.push_back(TransmissionReceipt{transmitted, refusal, std::move(handovers)});
-  Observations observations = withViews({}, state);
+  Observations observations;
+  if (!refusal) {
+    observations.transmitted = transmitted;
+  }
+  observations = withViews(std::move(observations), state);
   return {std::move(state), std::move(observations)};
 }
 
 void deliver(const Observations& observations,
              game_boundary::PlayersEndOutbound& players,
+             game_boundary::SharedScreenEndOutbound& shared_screen,
              const std::vector<std::reference_wrapper<placement_link::HostToPhone>>& phones) {
   if (observations.start_rejected) {
     players.startRejected(*observations.start_rejected);
@@ -270,6 +281,24 @@ void deliver(const Observations& observations,
   if (observations.views) {
     players.viewsUpdated(*observations.views);
   }
+  if (observations.submitted) {
+    shared_screen.orderSubmitted(*observations.submitted);
+  }
+  if (observations.transmitted) {
+    shared_screen.orderTransmitted(*observations.transmitted);
+  }
+  for (const game_boundary::StepReport& step : observations.steps) {
+    shared_screen.stepReported(step);
+  }
+  if (!observations.end_of_round_events.empty()) {
+    shared_screen.ordersEndedWithRound(observations.end_of_round_events);
+  }
+  if (observations.concluded) {
+    shared_screen.concluded(*observations.concluded);
+  }
+  if (observations.views) {
+    shared_screen.viewsUpdated(*observations.views);
+  }
   for (placement_link::HostToPhone& phone : phones) {
     if (observations.started) {
       phone.gameStarted(*observations.started);
@@ -283,9 +312,13 @@ void deliver(const Observations& observations,
 }  // namespace
 
 HostComposition::HostComposition(game_boundary::PlayersEndOutbound& players,
+                                 game_boundary::SharedScreenEndOutbound& shared_screen,
                                  std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
                                  RandomIntGeneratorFn random_int_fn)
-    : players_{players}, phones_{std::move(phones)}, random_int_fn_{std::move(random_int_fn)} {
+    : players_{players},
+      shared_screen_{shared_screen},
+      phones_{std::move(phones)},
+      random_int_fn_{std::move(random_int_fn)} {
   if (!random_int_fn_) {
     throw std::invalid_argument{"a random number source is required"};
   }
@@ -328,7 +361,7 @@ void HostComposition::take(Input input) {
         },
         next);
     state_ = std::move(state);
-    deliver(observations, players_, phones_);
+    deliver(observations, players_, shared_screen_, phones_);
   }
   reporting_ = false;
 }
