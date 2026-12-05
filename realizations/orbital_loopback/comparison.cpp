@@ -155,7 +155,8 @@ LinesByPlayer itemsByPlayer(const game_boundary::StepReport& step) {
 }
 
 // The reported steps' numbers, in the order they were reported
-Lines stepNumbers(const Observations& observations) {
+template <typename TObservations>
+Lines stepNumbers(const TObservations& observations) {
   Lines numbers;
   for (const game_boundary::StepReport& step : observations.steps) {
     numbers.push_back(std::to_string(step.step.value));
@@ -163,7 +164,8 @@ Lines stepNumbers(const Observations& observations) {
   return numbers;
 }
 
-std::map<StepId, const game_boundary::StepReport*> stepsById(const Observations& observations) {
+template <typename TObservations>
+std::map<StepId, const game_boundary::StepReport*> stepsById(const TObservations& observations) {
   std::map<StepId, const game_boundary::StepReport*> steps;
   for (const game_boundary::StepReport& step : observations.steps) {
     steps[step.step] = &step;
@@ -171,7 +173,9 @@ std::map<StepId, const game_boundary::StepReport*> stepsById(const Observations&
   return steps;
 }
 
-Lines compareSteps(const Observations& reference, const Observations& realization) {
+// The steps, the orders ended with the round and the conclusions of one end
+template <typename TObservations>
+Lines compareSteps(const TObservations& reference, const TObservations& realization) {
   const auto reference_steps = stepsById(reference);
   const auto realization_steps = stepsById(realization);
   std::set<StepId> steps;
@@ -528,8 +532,10 @@ bool settled(StepId step, const Checkpoint& checkpoint, const ConcludingStep& co
   return checkpoint.unsettled.empty();
 }
 
-Lines compareCheckpoints(const Observations& reference,
-                         const Observations& realization,
+// The views at the checkpoints of one end
+template <typename TObservations>
+Lines compareCheckpoints(const TObservations& reference,
+                         const TObservations& realization,
                          const ConcludingStep& concluding) {
   std::set<StepId> steps;
   for (const auto& [step, checkpoint] : reference.checkpoints) {
@@ -564,6 +570,102 @@ Lines compareCheckpoints(const Observations& reference,
   return divergences;
 }
 
+// ----------------------------------------------------------------------------
+// The shared screen's end
+// ----------------------------------------------------------------------------
+
+// Every line with a prefix naming where it was observed
+Lines prefixed(const std::string& prefix, Lines lines) {
+  for (std::string& line : lines) {
+    line = prefix + line;
+  }
+  return lines;
+}
+
+template <typename TRecord>
+std::vector<TRecord> recordsOf(const std::map<PlayerId, std::vector<TRecord>>& records, const PlayerId& player) {
+  auto found = records.find(player);
+  return found != records.end() ? found->second : std::vector<TRecord>{};
+}
+
+bool refusedAsConcluded(const Record& host, const OrderSubmitted& submitted) {
+  return std::any_of(
+      host.submission_receipts.begin(), host.submission_receipts.end(), [&submitted](const SubmissionReceipt& receipt) {
+        return receipt.submitted == submitted && receipt.refusal == reception::Refusal::ROUND_CONCLUDED;
+      });
+}
+
+// A player's records on both shared screens: the realization's from the concluding step on, and the reference's the
+// host refused as concluded and so never showed, are set aside
+Comparison compareSharedScreenRecords(const PlayerId& player,
+                                      const SharedScreenObservations& reference,
+                                      const SharedScreenObservations& realization,
+                                      const Record& host,
+                                      const ConcludingStep& concluding) {
+  Comparison comparison;
+  Lines reference_submitted;
+  for (const OrderSubmitted& record : recordsOf(reference.submitted, player)) {
+    if (refusedAsConcluded(host, record)) {
+      comparison.set_aside.push_back("shared screen, never shown: " + describe(record));
+    } else {
+      reference_submitted.push_back(describe(record));
+    }
+  }
+  Lines submitted;
+  for (const OrderSubmitted& record : recordsOf(realization.submitted, player)) {
+    if (concluding.includes(record.submitted_at)) {
+      comparison.set_aside.push_back("shared screen: " + describe(record));
+    } else {
+      submitted.push_back(describe(record));
+    }
+  }
+  comparison.divergences =
+      appended(std::move(comparison.divergences),
+               compareLines("shared screen, submission records, " + player, reference_submitted, submitted));
+
+  Lines transmitted;
+  for (const OrderTransmitted& record : recordsOf(realization.transmitted, player)) {
+    if (concluding.includes(record.transmitted_at)) {
+      comparison.set_aside.push_back("shared screen: " + describe(record));
+    } else {
+      transmitted.push_back(describe(record));
+    }
+  }
+  comparison.divergences = appended(std::move(comparison.divergences),
+                                    compareLines("shared screen, transmission records, " + player,
+                                                 describedAll(recordsOf(reference.transmitted, player)),
+                                                 transmitted));
+  return comparison;
+}
+
+Comparison compareSharedScreen(const Observations& reference,
+                               const Observations& realization,
+                               const ConcludingStep& concluding) {
+  std::set<PlayerId> players;
+  for (const SharedScreenObservations* observations : {&reference.shared_screen, &realization.shared_screen}) {
+    for (const auto& [player, records] : observations->submitted) {
+      players.insert(player);
+    }
+    for (const auto& [player, records] : observations->transmitted) {
+      players.insert(player);
+    }
+  }
+  Comparison comparison;
+  for (const PlayerId& player : players) {
+    comparison =
+        combined(std::move(comparison),
+                 compareSharedScreenRecords(
+                     player, reference.shared_screen, realization.shared_screen, realization.host, concluding));
+  }
+  comparison.divergences =
+      appended(std::move(comparison.divergences),
+               prefixed("shared screen, ", compareSteps(reference.shared_screen, realization.shared_screen)));
+  comparison.divergences = appended(
+      std::move(comparison.divergences),
+      prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, concluding)));
+  return comparison;
+}
+
 }  // namespace
 
 Comparison compare(const Observations& reference, const Observations& realization) {
@@ -574,6 +676,7 @@ Comparison compare(const Observations& reference, const Observations& realizatio
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
   comparison.divergences =
       appended(std::move(comparison.divergences), compareCheckpoints(reference, realization, concluding));
+  comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding));
   return comparison;
 }
 

@@ -38,6 +38,13 @@ namespace loopback {
  *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover prospects)
  *   are compared only once the devices' facts are settled: none in flight and none arrived from a later step; at C,
  *   facts from step C on do not count.
+ *
+ * Amended with the author (2026-12-05), when the shared screen became a counterpart with an end of its own, before any
+ * run compared it: what the shared screen shows is compared as what the players learn.
+ * - Its submission and transmission records: per player, in order, equal; the realization's from step C on are set
+ *   aside. The host shows a record once received, so a submission record it refused as concluded is never shown, and
+ *   the reference's counterpart is set aside.
+ * - Its steps, orders ended with the round, conclusions and views at each checkpoint: as for the players' end above.
  */
 
 /**
@@ -45,7 +52,9 @@ namespace loopback {
  */
 struct Comparison {
   std::vector<std::string> divergences;
-  std::vector<std::string> set_aside;  // A device's facts from the concluding step on, with what the host made of them
+  // A device's facts from the concluding step on, with what the host made of them, and their counterparts on the shared
+  // screens
+  std::vector<std::string> set_aside;
 
   bool agrees() const { return divergences.empty(); }
 };
