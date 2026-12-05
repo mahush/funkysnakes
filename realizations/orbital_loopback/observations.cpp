@@ -227,7 +227,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
       lines.push_back(indented(describe(handover)));
     }
   }
-  for (const ArenaEvents& events : observations.ended_with_round) {
+  for (const ArenaEvents& events : observations.shared_screen.ended_with_round) {
     for (const ArenaEvent& event : events) {
       lines.push_back("  with the round: " + describe(event));
     }

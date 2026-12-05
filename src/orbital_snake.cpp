@@ -105,7 +105,6 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
-  void ordersEndedWithRound(const orbital::ArenaEvents& /* events */) override {}
   void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
 };
 

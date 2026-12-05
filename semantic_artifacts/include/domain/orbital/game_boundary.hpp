@@ -175,8 +175,8 @@ class PlayersEndInbound {
  *
  * Implemented by the players' side. For each interaction or execution input, the game calls these
  * in order of occurrence: the start or submission outcome, the submission record, the orders transmitted
- * at the end of every step that ran (oldest first), the orders that ended with the round, and the
- * conclusion. Steps and views are the shared screen's.
+ * at the end of every step that ran (oldest first), and the conclusion. Steps, the orders that ended with
+ * the round and the views are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
@@ -209,13 +209,6 @@ class PlayersEndOutbound {
    * @param transmitted The transmission record
    */
   virtual void orderTransmitted(const OrderTransmitted& transmitted) = 0;
-
-  /**
-   * @brief Executing orders ended because the game concluded; called only when there were any
-   *
-   * @param events Their endings
-   */
-  virtual void ordersEndedWithRound(const ArenaEvents& events) = 0;
 
   /**
    * @brief The game concluded

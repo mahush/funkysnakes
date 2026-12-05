@@ -33,11 +33,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     transmitted.push_back(record);
   }
 
-  void ordersEndedWithRound(const ArenaEvents& events) override {
-    calls.push_back("ordersEndedWithRound");
-    ended_with_round.push_back(events);
-  }
-
   void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back("concluded");
     conclusions.push_back(concluded);
@@ -52,7 +47,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     submissions.clear();
     submitted.clear();
     transmitted.clear();
-    ended_with_round.clear();
     conclusions.clear();
   }
 
@@ -61,7 +55,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   std::vector<game_boundary::SubmissionOutcome> submissions;
   std::vector<OrderSubmitted> submitted;
   std::vector<OrderTransmitted> transmitted;
-  std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
 };
 
