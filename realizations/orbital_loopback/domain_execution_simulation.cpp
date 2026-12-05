@@ -16,19 +16,10 @@ namespace {
 namespace app = orbital_game_domain_application;
 using std::chrono::milliseconds;
 
-// The players whose device records the observations hold, as in the realization's
-const std::vector<PlayerId>& players() {
-  static const std::vector<PlayerId> PLAYERS{PLAYER_A, PLAYER_B};
-  return PLAYERS;
-}
-
 }  // namespace
 
 Observations simulateDomainExecution(const Inputs& inputs) {
-  Observations observations;
-  for (const PlayerId& player : players()) {
-    observations.devices[player];
-  }
+  Observations observations = makeObservations(playersOfRun());
   ObservationsRecorder players_side{observations, true};
   app::DomainApplication reference{players_side, makeSeededRandom(inputs.random_seed)};
   reference.start(app::Start{inputs.round});

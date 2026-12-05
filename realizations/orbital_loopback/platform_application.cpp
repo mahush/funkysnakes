@@ -11,16 +11,6 @@ namespace loopback {
 
 using placement_link::LinkMessage;
 
-namespace {
-
-// The players, one phone each
-const std::vector<PlayerId>& playersOfGame() {
-  static const std::vector<PlayerId> PLAYERS{PLAYER_A, PLAYER_B};
-  return PLAYERS;
-}
-
-}  // namespace
-
 // A phone's end of its link to the host: hands the phone's records to the transport
 class PlatformApplication::Uplink : public placement_link::PhoneToHost {
  public:
@@ -57,11 +47,12 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
   LinkTransport& transport_;
 };
 
-PlatformApplication::PlatformApplication(game_boundary::PlayersEndOutbound& players,
+PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
+                                         game_boundary::PlayersEndOutbound& players,
                                          LinkTransport& transport,
                                          RandomIntGeneratorFn random_int_fn) {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
-  for (const PlayerId& player : playersOfGame()) {
+  for (const PlayerId& player : phones) {
     uplinks_[player] = std::make_unique<Uplink>(player, transport);
     phones_[player] = std::make_unique<PhoneComposition>(player, players, *uplinks_[player]);
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
@@ -71,8 +62,6 @@ PlatformApplication::PlatformApplication(game_boundary::PlayersEndOutbound& play
 }
 
 PlatformApplication::~PlatformApplication() = default;
-
-const std::vector<PlayerId>& PlatformApplication::players() const { return playersOfGame(); }
 
 void PlatformApplication::start(const game_boundary::Start& start, std::chrono::milliseconds host_time) {
   host_->start(start, host_time);

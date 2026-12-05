@@ -35,7 +35,8 @@ class RecordingTransport : public LinkTransport {
 
 class PlatformApplicationTest : public ::testing::Test {
  protected:
-  PlatformApplicationTest() : application_{players_, transport_, [](int /* min */, int max) { return max; }} {}
+  PlatformApplicationTest()
+      : application_{{PLAYER_A, PLAYER_B}, players_, transport_, [](int /* min */, int max) { return max; }} {}
 
   // The host starts the game, and every phone learns of it
   void startGame() {

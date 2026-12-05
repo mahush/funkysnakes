@@ -44,13 +44,15 @@ class LinkTransport {
 class PlatformApplication {
  public:
   /**
+   * @param phones The players, one phone each
    * @param players The players' side of what the host and the phones report; must outlive the application, its
    *                callbacks must not throw
    * @param transport Carries the link messages; must outlive the application
    * @param random_int_fn Random number source the host's owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
-  PlatformApplication(game_boundary::PlayersEndOutbound& players,
+  PlatformApplication(const std::vector<PlayerId>& phones,
+                      game_boundary::PlayersEndOutbound& players,
                       LinkTransport& transport,
                       RandomIntGeneratorFn random_int_fn);
   ~PlatformApplication();
@@ -60,11 +62,6 @@ class PlatformApplication {
   PlatformApplication& operator=(const PlatformApplication&) = delete;
   PlatformApplication(PlatformApplication&&) = delete;
   PlatformApplication& operator=(PlatformApplication&&) = delete;
-
-  /**
-   * @brief The players, one phone each
-   */
-  const std::vector<PlayerId>& players() const;
 
   /**
    * @brief The host begins the game (HostComposition::start)
@@ -79,7 +76,7 @@ class PlatformApplication {
   /**
    * @brief A player's phone transmits at its due opportunities (PhoneComposition::transmitAtDueOpportunities)
    *
-   * @param player One of players()
+   * @param player One of the phones
    * @param host_time The phone's reading of the host game clock
    */
   void transmitAtDueOpportunities(const PlayerId& player, std::chrono::milliseconds host_time);
@@ -87,7 +84,7 @@ class PlatformApplication {
   /**
    * @brief A player submits a target on their phone (PhoneComposition::submit)
    *
-   * @param player One of players()
+   * @param player One of the phones
    * @param target Board position
    * @param host_time The phone's reading of the host game clock when the player submitted
    */

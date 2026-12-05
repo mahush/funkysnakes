@@ -135,6 +135,14 @@ std::string indented(const std::string& line) { return "    " + line; }
 
 }  // namespace
 
+Observations makeObservations(const std::vector<PlayerId>& players) {
+  Observations observations;
+  for (const PlayerId& player : players) {
+    observations.devices[player];
+  }
+  return observations;
+}
+
 std::string describe(const OrderSubmitted& submitted) {
   return "submitted " + orderText(submitted.player, submitted.order) + " to " + pointText(submitted.target) +
          " in step " + stepText(submitted.submitted_at) + " replacing " + optionalOrderText(submitted.replaced) +

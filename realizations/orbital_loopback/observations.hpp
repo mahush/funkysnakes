@@ -59,6 +59,11 @@ struct Observations {
 };
 
 /**
+ * @brief Observations before anything was reported: an empty device record for each of the players
+ */
+Observations makeObservations(const std::vector<PlayerId>& players);
+
+/**
  * @brief The players' side of a run: writes what the game reports into observations
  */
 class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
