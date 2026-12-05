@@ -104,7 +104,6 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
     players.orderSubmitted(*observations.submitted);
   }
   for (const StepObservations& step : observations.steps) {
-    players.stepReported(step.report);
     for (const OrderTransmitted& transmitted : step.transmitted) {
       players.orderTransmitted(transmitted);
     }
@@ -114,9 +113,6 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
   }
   if (observations.concluded) {
     players.concluded(*observations.concluded);
-  }
-  if (observations.views) {
-    players.viewsUpdated(*observations.views);
   }
 }
 

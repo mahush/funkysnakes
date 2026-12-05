@@ -20,11 +20,11 @@ namespace reception = platform::phone_fact_reception_authority;
 using Lines = std::vector<std::string>;
 using LinesByPlayer = std::map<PlayerId, Lines>;
 
-// The realization's concluding step, its highest reported one, if it concluded: from there on a device's facts are set
-// aside; a step reported again or out of order does not move it
+// The realization's concluding step, the highest one its shared screen showed, if it concluded: from there on a
+// device's facts are set aside; a step shown again or out of order does not move it
 class ConcludingStep {
  public:
-  explicit ConcludingStep(const Observations& realization) {
+  explicit ConcludingStep(const SharedScreenObservations& realization) {
     if (!realization.conclusions.empty() && !realization.steps.empty()) {
       step_ = std::max_element(realization.steps.begin(),
                                realization.steps.end(),
@@ -154,9 +154,8 @@ LinesByPlayer itemsByPlayer(const game_boundary::StepReport& step) {
   return lines;
 }
 
-// The reported steps' numbers, in the order they were reported
-template <typename TObservations>
-Lines stepNumbers(const TObservations& observations) {
+// The shown steps' numbers, in the order they were shown
+Lines stepNumbers(const SharedScreenObservations& observations) {
   Lines numbers;
   for (const game_boundary::StepReport& step : observations.steps) {
     numbers.push_back(std::to_string(step.step.value));
@@ -164,8 +163,7 @@ Lines stepNumbers(const TObservations& observations) {
   return numbers;
 }
 
-template <typename TObservations>
-std::map<StepId, const game_boundary::StepReport*> stepsById(const TObservations& observations) {
+std::map<StepId, const game_boundary::StepReport*> stepsById(const SharedScreenObservations& observations) {
   std::map<StepId, const game_boundary::StepReport*> steps;
   for (const game_boundary::StepReport& step : observations.steps) {
     steps[step.step] = &step;
@@ -173,9 +171,7 @@ std::map<StepId, const game_boundary::StepReport*> stepsById(const TObservations
   return steps;
 }
 
-// The steps, the orders ended with the round and the conclusions of one end
-template <typename TObservations>
-Lines compareSteps(const TObservations& reference, const TObservations& realization) {
+Lines compareSteps(const SharedScreenObservations& reference, const SharedScreenObservations& realization) {
   const auto reference_steps = stepsById(reference);
   const auto realization_steps = stepsById(realization);
   std::set<StepId> steps;
@@ -200,7 +196,12 @@ Lines compareSteps(const TObservations& reference, const TObservations& realizat
         std::move(divergences),
         compareLinesByPlayer(label, itemsByPlayer(*in_reference->second), itemsByPlayer(*in_realization->second)));
   }
+  return divergences;
+}
 
+// The orders ended with the round and the conclusions at one end
+template <typename TObservations>
+Lines compareEndings(const TObservations& reference, const TObservations& realization) {
   ArenaEvents reference_ended;
   for (const ArenaEvents& events : reference.ended_with_round) {
     reference_ended.insert(reference_ended.end(), events.begin(), events.end());
@@ -209,9 +210,8 @@ Lines compareSteps(const TObservations& reference, const TObservations& realizat
   for (const ArenaEvents& events : realization.ended_with_round) {
     realization_ended.insert(realization_ended.end(), events.begin(), events.end());
   }
-  divergences = appended(
-      std::move(divergences),
-      compareLinesByPlayer("ended with the round", eventsByPlayer(reference_ended), eventsByPlayer(realization_ended)));
+  Lines divergences =
+      compareLinesByPlayer("ended with the round", eventsByPlayer(reference_ended), eventsByPlayer(realization_ended));
   return appended(
       std::move(divergences),
       compareLines("conclusion", describedAll(reference.conclusions), describedAll(realization.conclusions)));
@@ -532,10 +532,8 @@ bool settled(StepId step, const Checkpoint& checkpoint, const ConcludingStep& co
   return checkpoint.unsettled.empty();
 }
 
-// The views at the checkpoints of one end
-template <typename TObservations>
-Lines compareCheckpoints(const TObservations& reference,
-                         const TObservations& realization,
+Lines compareCheckpoints(const SharedScreenObservations& reference,
+                         const SharedScreenObservations& realization,
                          const ConcludingStep& concluding) {
   std::set<StepId> steps;
   for (const auto& [step, checkpoint] : reference.checkpoints) {
@@ -660,6 +658,9 @@ Comparison compareSharedScreen(const Observations& reference,
   comparison.divergences =
       appended(std::move(comparison.divergences),
                prefixed("shared screen, ", compareSteps(reference.shared_screen, realization.shared_screen)));
+  comparison.divergences =
+      appended(std::move(comparison.divergences),
+               prefixed("shared screen, ", compareEndings(reference.shared_screen, realization.shared_screen)));
   comparison.divergences = appended(
       std::move(comparison.divergences),
       prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, concluding)));
@@ -669,13 +670,11 @@ Comparison compareSharedScreen(const Observations& reference,
 }  // namespace
 
 Comparison compare(const Observations& reference, const Observations& realization) {
-  const ConcludingStep concluding{realization};
+  const ConcludingStep concluding{realization.shared_screen};
   Comparison comparison = compareDevices(reference, realization, concluding);
-  comparison.divergences = appended(std::move(comparison.divergences), compareSteps(reference, realization));
+  comparison.divergences = appended(std::move(comparison.divergences), compareEndings(reference, realization));
   comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
-  comparison.divergences =
-      appended(std::move(comparison.divergences), compareCheckpoints(reference, realization, concluding));
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding));
   return comparison;
 }

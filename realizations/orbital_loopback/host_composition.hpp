@@ -69,8 +69,8 @@ struct Record {
  * randomness and delivers the messages; each step runs once the host time reaches it, as the Pacing Policy times the
  * steps from the start. It routes the owners' facts as the Domain Application does, but shares no code with it. Of the
  * Domain System Boundary it reports what the realization places on the host: at the players' end the start refusals,
- * steps, orders ended with the round, the conclusion and the views (submissions, their outcomes and transmissions are
- * the devices'), and the whole shared screen's end. A device's record reaches the host after it was made, a
+ * orders ended with the round and the conclusion (submissions, their outcomes and transmissions are the devices'), and
+ * the whole shared screen's end. A device's record reaches the host after it was made, a
  * transmission record after its step, and the shared screen shows it once received.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
@@ -85,11 +85,11 @@ struct Record {
  *   selection view → discard what still waits (Phone Fact Reception Authority); late, superseded and discarded
  *   transmissions are recorded. After the conclusion's report, every device learns of it.
  *
- * Every call reports what it caused at each end in order of occurrence, followed by the views once the game started,
- * first at the players' end. A call made while the host is reporting, from within a callback of the players' side, the
- * shared screen or a device, is the next input: it takes effect once the current report is complete. The callbacks must
- * not throw, and under the admitted input no owner throws: an exception is a bug, and the host is not to be used after
- * it.
+ * Every call reports what it caused at each end in order of occurrence, first at the players' end; the shared screen
+ * then shows the views once the game started. A call made while the host is reporting, from within a callback of the
+ * players' side, the shared screen or a device, is the next input: it takes effect once the current report is complete.
+ * The callbacks must not throw, and under the admitted input no owner throws: an exception is a bug, and the host is
+ * not to be used after it.
  *
  * Admitted input: the devices' records as the Phone Fact Reception Authority admits them, and once the game started
  * only of the round the host started; a host plays one round.

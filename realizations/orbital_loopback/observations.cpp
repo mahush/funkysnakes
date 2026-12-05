@@ -212,7 +212,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
     }
   }
   lines.push_back("steps");
-  for (const game_boundary::StepReport& step : observations.steps) {
+  for (const game_boundary::StepReport& step : observations.shared_screen.steps) {
     if (step.activations.empty() && step.events.empty() && step.handovers.empty()) {
       continue;
     }
@@ -235,8 +235,9 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
   for (const round_authority::RoundConcluded& concluded : observations.conclusions) {
     lines.push_back("  " + describe(concluded));
   }
-  if (!observations.checkpoints.empty()) {
-    for (const auto& [player, score] : observations.checkpoints.rbegin()->second.views.game.players) {
+  const std::map<StepId, Checkpoint>& checkpoints = observations.shared_screen.checkpoints;
+  if (!checkpoints.empty()) {
+    for (const auto& [player, score] : checkpoints.rbegin()->second.views.game.players) {
       lines.push_back("  banked by " + player + ": " + std::to_string(score.banked));
     }
   }

@@ -131,8 +131,8 @@ TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
   deliverSent();
 
   // Then: the host's views show A's selection
-  ASSERT_TRUE(players_.views.has_value());
-  EXPECT_EQ(players_.views->selections.selections.count(PLAYER_A), 1U);
+  ASSERT_TRUE(shared_screen_.views.has_value());
+  EXPECT_EQ(shared_screen_.views->selections.selections.count(PLAYER_A), 1U);
 }
 
 /// @brief The host receives a transmission only over the phone's link
@@ -204,10 +204,10 @@ TEST_F(PlatformApplicationTest, ReportsStepsDueByHostTime) {
   // When: the host time reaches the time of step 2
   application_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{2}));
 
-  // Then: the host reports steps 1 and 2
-  ASSERT_EQ(players_.steps.size(), 2U);
-  EXPECT_EQ(players_.steps[0].step, StepId{1});
-  EXPECT_EQ(players_.steps[1].step, StepId{2});
+  // Then: the host shows steps 1 and 2
+  ASSERT_EQ(shared_screen_.steps.size(), 2U);
+  EXPECT_EQ(shared_screen_.steps[0].step, StepId{1});
+  EXPECT_EQ(shared_screen_.steps[1].step, StepId{2});
 }
 
 /// @brief The phones learn of the conclusion only over their links

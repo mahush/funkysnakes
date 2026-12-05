@@ -28,11 +28,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     submitted.push_back(record);
   }
 
-  void stepReported(const game_boundary::StepReport& step) override {
-    calls.push_back("stepReported");
-    steps.push_back(step);
-  }
-
   void orderTransmitted(const OrderTransmitted& record) override {
     calls.push_back("orderTransmitted");
     transmitted.push_back(record);
@@ -48,11 +43,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     conclusions.push_back(concluded);
   }
 
-  void viewsUpdated(const game_boundary::Views& updated) override {
-    calls.push_back("viewsUpdated");
-    views = updated;
-  }
-
   /**
    * @brief Forget everything recorded so far, so that only what follows is observed
    */
@@ -61,22 +51,18 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     start_rejections.clear();
     submissions.clear();
     submitted.clear();
-    steps.clear();
     transmitted.clear();
     ended_with_round.clear();
     conclusions.clear();
-    views.reset();
   }
 
   std::vector<std::string> calls;  // Names of the outbound calls, in the order they were made
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<game_boundary::SubmissionOutcome> submissions;
   std::vector<OrderSubmitted> submitted;
-  std::vector<game_boundary::StepReport> steps;
   std::vector<OrderTransmitted> transmitted;
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::optional<game_boundary::Views> views;  // The latest views
 };
 
 /**

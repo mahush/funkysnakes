@@ -168,8 +168,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
    * Admitted as the Admission Policy decides: only before a game has started. A refused start
-   * leaves the game unchanged and is reported as StartRejected, with the views of the game that
-   * already started.
+   * leaves the game unchanged: it is reported to the players as StartRejected, and the shared screen
+   * shows the views of the game that already started.
    */
   void start(const Start& start) override;
 
