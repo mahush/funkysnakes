@@ -94,6 +94,37 @@ std::string refusedTimingName(const ::testing::TestParamInfo<Timing>& info) {
   return names.at(info.index);
 }
 
+// Timing that varies by one of its parts only, each drawn or decided in the order of the events
+Timing makeLateTimers() {
+  Timing timing;
+  timing.max_timer_lateness = milliseconds{2};
+  return timing;
+}
+
+Timing makeLateStepLoop() {
+  Timing timing;
+  timing.max_step_lateness = milliseconds{2};
+  return timing;
+}
+
+Timing makeRangeOfLinkDelays() {
+  Timing timing;
+  timing.max_link_delay = milliseconds{3};
+  return timing;
+}
+
+Timing makeLinkDelayHook() {
+  Timing timing;
+  timing.link_delay_fn = [](const placement_link::LinkMessage&) -> std::optional<milliseconds> { return std::nullopt; };
+  return timing;
+}
+
+// The name of a varying timing, in the order the every-order refusal test lists them
+std::string varyingTimingName(const ::testing::TestParamInfo<Timing>& info) {
+  const std::vector<std::string> names{"LateTimers", "LateStepLoop", "RangeOfLinkDelays", "LinkDelayHook"};
+  return names.at(info.index);
+}
+
 bool startsWith(const std::string& text, const std::string& prefix) { return text.rfind(prefix, 0) == 0; }
 
 std::size_t countStartingWith(const std::vector<std::string>& lines, const std::string& prefix) {
@@ -514,6 +545,22 @@ TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationInEveryOrderOfSimultaneo
   EXPECT_GT(runs, 1U);
   EXPECT_TRUE(divergences.empty()) << joinedLines(divergences);
 }
+
+class OrbitalConformanceRunsVaryingTiming : public ::testing::TestWithParam<Timing> {};
+
+/// @brief Under another order of ties, timing that varies would give later events other timing, so the next run would
+///        meet other ties than its picks were made for, and "every order" would not hold
+TEST_P(OrbitalConformanceRunsVaryingTiming, RefusesToPlayEveryOrder) {
+  // When/Then: playing every order under the timing is refused
+  EXPECT_THROW(playInPlatformApplicationInEveryOrder(makeWholeGame(1), GetParam(), 1, [](const Observations&) {}),
+               std::invalid_argument);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Timings,
+    OrbitalConformanceRunsVaryingTiming,
+    ::testing::Values(makeLateTimers(), makeLateStepLoop(), makeRangeOfLinkDelays(), makeLinkDelayHook()),
+    varyingTimingName);
 
 /// @section compare
 ///

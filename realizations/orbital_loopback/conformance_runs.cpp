@@ -1,6 +1,8 @@
 #include "orbital_loopback/conformance_runs.hpp"
 
+#include <chrono>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -21,6 +23,11 @@ bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
                                            const Timing& timing,
                                            std::size_t max_runs,
                                            const std::function<void(const Observations&)>& on_run_fn) {
+  if (timing.max_timer_lateness > std::chrono::milliseconds{0} ||
+      timing.max_step_lateness > std::chrono::milliseconds{0} || timing.max_link_delay > timing.min_link_delay ||
+      timing.link_delay_fn) {
+    throw std::invalid_argument{"every order is played only under timing that does not vary"};
+  }
   TieBreaker tie_breaker = TieBreaker::following({});
   for (std::size_t run = 0; run < max_runs; ++run) {
     on_run_fn(simulateLoopbackPlatform(inputs, timing, tie_breaker));
