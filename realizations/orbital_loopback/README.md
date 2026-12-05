@@ -24,7 +24,7 @@ This page is an overview only. The rules and their reasons are stated in the hea
   | +--------------------------------------------------------+ |    | +-----------------------------+ |
   |                                                            |    |                                 |
   +------------------------------------------------------------+    +---------------------------------+
-              | reports at the players' end                                         | reports at the players' end
+              | reports at both ends                                                | reports at both ends
               v                                                                     v
          observations                                                          observations
               |                                                                     |

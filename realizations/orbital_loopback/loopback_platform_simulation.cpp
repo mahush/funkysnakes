@@ -20,17 +20,6 @@ namespace {
 
 using std::chrono::milliseconds;
 
-// The shared screen of a run: its observations are not compared yet, so it records nothing
-class SilentSharedScreen : public game_boundary::SharedScreenEndOutbound {
- public:
-  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
-  void stepReported(const game_boundary::StepReport& /* step */) override {}
-  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
-  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
-  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
-  void viewsUpdated(const game_boundary::Views& /* views */) override {}
-};
-
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }
 
 // A link message as one line of the link log
@@ -79,6 +68,7 @@ class Simulation : public LinkTransport {
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
         players_side_{observations_, false},
+        shared_screen_{observations_.shared_screen, false},
         application_{playersOfRun(), players_side_, shared_screen_, *this, makeSeededRandom(inputs.random_seed)} {}
 
   std::pair<Observations, TieBreaker> run() {
@@ -116,6 +106,11 @@ class Simulation : public LinkTransport {
     if (players_side_.latest()) {
       const StepId last = players_side_.lastStep();
       observations_.checkpoints.insert_or_assign(last, Checkpoint{*players_side_.latest(), unsettledAfter(last)});
+    }
+    if (shared_screen_.latest()) {
+      const StepId last = shared_screen_.lastStep();
+      observations_.shared_screen.checkpoints.insert_or_assign(
+          last, Checkpoint{*shared_screen_.latest(), unsettledAfter(last)});
     }
     observations_.host = application_.record();
     return {std::move(observations_), std::move(tie_breaker_)};
@@ -173,10 +168,17 @@ class Simulation : public LinkTransport {
   void runHostSteps() {
     const StepId before = players_side_.lastStep();
     const std::optional<game_boundary::Views> views_before = players_side_.latest();
+    const StepId shown_before = shared_screen_.lastStep();
+    const std::optional<game_boundary::Views> shown_views_before = shared_screen_.latest();
     std::vector<StepId> unsettled = unsettledAfter(before);
+    std::vector<StepId> unsettled_shown = unsettledAfter(shown_before);
     application_.runDueSteps(now() + timing_.step_clock_ahead);
     if (players_side_.lastStep() != before && views_before) {
       observations_.checkpoints.insert_or_assign(before, Checkpoint{*views_before, std::move(unsettled)});
+    }
+    if (shared_screen_.lastStep() != shown_before && shown_views_before) {
+      observations_.shared_screen.checkpoints.insert_or_assign(
+          shown_before, Checkpoint{*shown_views_before, std::move(unsettled_shown)});
     }
   }
 
@@ -206,7 +208,7 @@ class Simulation : public LinkTransport {
 
   Observations observations_;
   ObservationsRecorder players_side_;
-  SilentSharedScreen shared_screen_;
+  SharedScreenRecorder shared_screen_;
   PlatformApplication application_;
 };
 

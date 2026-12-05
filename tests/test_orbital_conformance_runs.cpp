@@ -404,12 +404,14 @@ TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclus
   timing.max_link_delay = milliseconds{110};
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the timing is within the contract; the observations agree; the host's refusal of the record is set aside
+  // Then: the timing is within the contract; the observations agree; the host's refusal of the record is set aside, and
+  //       so is the record on the reference's shared screen, which the host never shows
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
   EXPECT_EQ(comparison.set_aside,
-            (std::vector<std::string>{"host: submitted Player A #1 to (12,8) in step 599 replacing - round 1: refused, "
-                                      "round concluded"}));
+            (std::vector<std::string>{
+                "host: submitted Player A #1 to (12,8) in step 599 replacing - round 1: refused, round concluded",
+                "shared screen, never shown: submitted Player A #1 to (12,8) in step 599 replacing - round 1"}));
 }
 
 /// @subsection transport guarantee
@@ -603,6 +605,38 @@ TEST(OrbitalConformanceRuns, KeepsConcludingStepWhenEarlierStepIsReportedAgain) 
   // Then: only the order of the steps diverges, and nothing is set aside
   EXPECT_EQ(comparison.divergences, (std::vector<std::string>{"step order: only the realization has `1`"}));
   EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
+}
+
+/// @brief The shared screen is a counterpart of its own: what it shows is compared, not only what the players learn
+TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsDivergence) {
+  // Given: an agreeing run of the handover chain whose host never showed A's first transmission record
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  std::vector<OrderTransmitted>& shown = realization.shared_screen.transmitted.at(PLAYER_A);
+  shown.erase(shown.begin());
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: only the shared screen's transmission records of A diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"shared screen, transmission records, "} + PLAYER_A),
+            1U)
+      << joinedLines(comparison.divergences);
+  EXPECT_EQ(comparison.divergences.size(), 1U) << joinedLines(comparison.divergences);
+}
+
+TEST(OrbitalSimulatedLoopback, ReportsStepMissingOnSharedScreenAsDivergence) {
+  // Given: an agreeing run of the handover chain whose host never showed its first step
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.shared_screen.steps.erase(realization.shared_screen.steps.begin());
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the shared screen's step 1 diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, step 1: ran only in the reference"), 1U)
+      << joinedLines(comparison.divergences);
 }
 
 /// @brief Within a player the order of waiting transmissions counts, across players it does not

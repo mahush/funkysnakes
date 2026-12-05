@@ -45,7 +45,20 @@ struct Checkpoint {
 };
 
 /**
- * @brief What a run reported
+ * @brief What a run showed at the shared screen's end
+ */
+struct SharedScreenObservations {
+  std::map<PlayerId, std::vector<OrderSubmitted>> submitted;      // Submission records per player, in order
+  std::map<PlayerId, std::vector<OrderTransmitted>> transmitted;  // Transmission records per player, in order
+  std::vector<game_boundary::StepReport> steps;
+  std::vector<ArenaEvents> ended_with_round;
+  std::vector<round_authority::RoundConcluded> conclusions;
+  std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run
+};
+
+/**
+ * @brief What a run reported: at the players' end, the devices' facts and everything else the players learned, and at
+ *        the shared screen's end
  */
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
@@ -53,7 +66,8 @@ struct Observations {
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
   std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run
-  Record host;                               // What the host recorded beside its reports; empty for the reference
+  SharedScreenObservations shared_screen;
+  Record host;  // What the host recorded beside its reports; empty for the reference
   // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
   std::vector<std::string> link_log;
 };
@@ -106,6 +120,49 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
 
  private:
   Observations& observations_;
+  const bool checkpoints_;
+  std::optional<game_boundary::Views> latest_;
+};
+
+/**
+ * @brief The shared screen of a run: writes what the game shows into observations
+ */
+class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
+ public:
+  // checkpoints: whether every views report becomes the checkpoint of the last step that ran
+  SharedScreenRecorder(SharedScreenObservations& observations, bool checkpoints)
+      : observations_{observations}, checkpoints_{checkpoints} {}
+
+  void orderSubmitted(const OrderSubmitted& submitted) override {
+    observations_.submitted[submitted.player].push_back(submitted);
+  }
+
+  void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
+
+  void orderTransmitted(const OrderTransmitted& transmitted) override {
+    observations_.transmitted[transmitted.player].push_back(transmitted);
+  }
+
+  void ordersEndedWithRound(const ArenaEvents& events) override { observations_.ended_with_round.push_back(events); }
+
+  void concluded(const round_authority::RoundConcluded& concluded) override {
+    observations_.conclusions.push_back(concluded);
+  }
+
+  void viewsUpdated(const game_boundary::Views& views) override {
+    latest_ = views;
+    if (checkpoints_) {
+      observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, {}});
+    }
+  }
+
+  // The last step that was shown, step 0 before any
+  StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
+
+  const std::optional<game_boundary::Views>& latest() const { return latest_; }
+
+ private:
+  SharedScreenObservations& observations_;
   const bool checkpoints_;
   std::optional<game_boundary::Views> latest_;
 };
