@@ -3,16 +3,11 @@
 #include <chrono>
 #include <functional>
 #include <optional>
-#include <vector>
 
-#include "domain/common/game_primitives.hpp"
-#include "domain/common/players.hpp"
-#include "domain/common/random_source.hpp"
-#include "domain/orbital/identities.hpp"
-#include "domain/orbital/pacing_policy.hpp"
 #include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
 #include "orbital_loopback/placement_link.hpp"
+#include "orbital_loopback/run_inputs.hpp"
 
 namespace snake {
 namespace orbital {
@@ -47,38 +42,6 @@ namespace loopback {
  * @brief Host game clock when the host starts the game
  */
 constexpr std::chrono::milliseconds START_TIME{1000};
-
-/**
- * @brief A player taps a target
- */
-struct Tap {
-  PlayerId player;
-  Point target;
-  std::chrono::milliseconds at;  // Since the start of the game
-};
-
-/**
- * @brief The predefined inputs of a run
- */
-struct Inputs {
-  RoundId round;
-  unsigned random_seed;  // Of the randomness the owners draw from
-  // Taps of PLAYER_A and PLAYER_B only, who have a device each; played in time order, whatever their order here
-  std::vector<Tap> taps;
-  std::chrono::milliseconds until{pacing_policy::GAME_DURATION};  // How long after the start the run lasts; a tap
-                                                                  // after that is not played
-};
-
-/**
- * @brief The taps a run plays, in time order: those up to the time it lasts; taps at the same time keep the order of
- *        the inputs
- */
-std::vector<Tap> tapsWithinRun(const Inputs& inputs);
-
-/**
- * @brief Random source drawn from a seeded engine, so the realization and the Domain Application draw the same numbers
- */
-RandomIntGeneratorFn makeSeededRandom(unsigned seed);
 
 /**
  * @brief Delay of a message in place of the drawn one, or empty to keep the drawn one

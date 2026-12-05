@@ -5,6 +5,7 @@
 
 #include "orbital_loopback/loopback_platform_simulation.hpp"
 #include "orbital_loopback/observations.hpp"
+#include "orbital_loopback/run_inputs.hpp"
 
 namespace snake {
 namespace orbital {
