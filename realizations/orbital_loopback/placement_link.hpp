@@ -1,7 +1,9 @@
 #pragma once
 
 #include <chrono>
+#include <variant>
 
+#include "domain/common/players.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/round_authority.hpp"
@@ -30,6 +32,17 @@ namespace placement_link {
 struct GameStarted {
   RoundId round;
   std::chrono::milliseconds t0;  // Host game clock when the game started
+};
+
+/**
+ * @brief A message on a placement link: one of the facts the link carries, in one direction
+ */
+struct LinkMessage {
+  enum class Direction { TO_HOST, TO_PHONE };
+
+  PlayerId phone;  // The phone at the link's other end
+  Direction direction;
+  std::variant<OrderSubmitted, OrderTransmitted, GameStarted, round_authority::RoundConcluded> message;
 };
 
 /**

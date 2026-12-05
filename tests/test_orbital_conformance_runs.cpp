@@ -1,5 +1,5 @@
-// Tests for the simulated driver of the loopback realization and the comparison with the Domain Application: the same
-// inputs run under varied timing, within the timing contract and outside it.
+// Tests for the conformance runs of the loopback realization over its platform simulation and the comparison with the
+// Domain Application: the same inputs run under varied timing, within the timing contract and outside it.
 
 #include <gtest/gtest.h>
 
@@ -12,7 +12,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/comparison.hpp"
-#include "orbital_loopback/simulated_driver.hpp"
+#include "orbital_loopback/conformance_runs.hpp"
 
 namespace snake {
 namespace orbital {
@@ -77,7 +77,7 @@ Timing makeStepLoopLateByAStep() {
 // Timing within the contract, but with a hook that may override the drawn delays, even if it overrides none
 Timing makeOverriddenLinkDelay() {
   Timing timing = makeJitter(1);
-  timing.link_delay_fn = [](const LinkMessage&) -> std::optional<milliseconds> { return std::nullopt; };
+  timing.link_delay_fn = [](const placement_link::LinkMessage&) -> std::optional<milliseconds> { return std::nullopt; };
   return timing;
 }
 
@@ -133,7 +133,8 @@ std::vector<OrderTransmitted> transmissionRecordsReceivedFrom(const Record& host
 
 // The first transmission of a player is delayed by the given time, every other message keeps its drawn delay
 LinkDelayFn makeFirstTransmissionDelay(const PlayerId& player, milliseconds delay) {
-  return [player, delay, delayed = false](const LinkMessage& message) mutable -> std::optional<milliseconds> {
+  return [player, delay, delayed = false](
+             const placement_link::LinkMessage& message) mutable -> std::optional<milliseconds> {
     if (delayed || message.phone != player || !std::holds_alternative<OrderTransmitted>(message.message)) {
       return std::nullopt;
     }
@@ -144,7 +145,7 @@ LinkDelayFn makeFirstTransmissionDelay(const PlayerId& player, milliseconds dela
 
 // The phones learn of the conclusion the given time late
 LinkDelayFn makeConclusionDelay(milliseconds delay) {
-  return [delay](const LinkMessage& message) -> std::optional<milliseconds> {
+  return [delay](const placement_link::LinkMessage& message) -> std::optional<milliseconds> {
     if (std::holds_alternative<round_authority::RoundConcluded>(message.message)) {
       return delay;
     }
@@ -185,7 +186,7 @@ round_authority::HandoverProspect makeOtherProspect(round_authority::HandoverPro
 
 /// @section keepsTimingContract
 
-TEST(OrbitalSimulatedLoopback, AdmitsTimingThatDeliversEveryTransmissionBeforeItsStep) {
+TEST(OrbitalConformanceRuns, AdmitsTimingThatDeliversEveryTransmissionBeforeItsStep) {
   // When: lateness and delay stay below a step interval
   const bool keeps = keepsTimingContract(makeWholeGame(1), makeJitter(1));
 
@@ -194,7 +195,7 @@ TEST(OrbitalSimulatedLoopback, AdmitsTimingThatDeliversEveryTransmissionBeforeIt
 }
 
 /// @brief A transmission fired 100 ms late and delayed 100 ms reaches the host when its step runs, in either order
-TEST(OrbitalSimulatedLoopback, RefusesTimingThatUsesUpTheWholeStep) {
+TEST(OrbitalConformanceRuns, RefusesTimingThatUsesUpTheWholeStep) {
   // When: timer lateness and link delay add up to a step interval
   Timing timing;
   timing.max_timer_lateness = milliseconds{100};
@@ -205,7 +206,7 @@ TEST(OrbitalSimulatedLoopback, RefusesTimingThatUsesUpTheWholeStep) {
   EXPECT_FALSE(keeps);
 }
 
-TEST(OrbitalSimulatedLoopback, RefusesTapBeforeStartCanReachThePhones) {
+TEST(OrbitalConformanceRuns, RefusesTapBeforeStartCanReachThePhones) {
   // When: a tap comes no later than the start can arrive
   Timing timing;
   timing.max_link_delay = milliseconds{50};
@@ -216,7 +217,7 @@ TEST(OrbitalSimulatedLoopback, RefusesTapBeforeStartCanReachThePhones) {
 }
 
 /// @brief A tap after the run ends is not played, so it cannot come before the start reaches the phones
-TEST(OrbitalSimulatedLoopback, IgnoresTapAfterTheRunEnds) {
+TEST(OrbitalConformanceRuns, IgnoresTapAfterTheRunEnds) {
   // When: a tap no later than the start can arrive falls after the time the run lasts
   Timing timing;
   timing.max_link_delay = milliseconds{50};
@@ -227,11 +228,11 @@ TEST(OrbitalSimulatedLoopback, IgnoresTapAfterTheRunEnds) {
   EXPECT_TRUE(keeps);
 }
 
-class OrbitalSimulatedLoopbackRefusedTiming : public ::testing::TestWithParam<Timing> {};
+class OrbitalConformanceRunsRefusedTiming : public ::testing::TestWithParam<Timing> {};
 
 /// @brief A step loop a whole step late skips a checkpoint, an overridden delay escapes the drawn bounds, and a step
 ///        loop reading a clock ahead is a faulty integration
-TEST_P(OrbitalSimulatedLoopbackRefusedTiming, RefusesTiming) {
+TEST_P(OrbitalConformanceRunsRefusedTiming, RefusesTiming) {
   // When: the timing is checked against the contract
   const bool keeps = keepsTimingContract(makeWholeGame(1), GetParam());
 
@@ -240,33 +241,33 @@ TEST_P(OrbitalSimulatedLoopbackRefusedTiming, RefusesTiming) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Timings,
-                         OrbitalSimulatedLoopbackRefusedTiming,
+                         OrbitalConformanceRunsRefusedTiming,
                          ::testing::Values(makeStepLoopLateByAStep(), makeOverriddenLinkDelay(), makeStepClockAhead()),
                          refusedTimingName);
 
-/// @section playOverSimulatedLoopback
+/// @section playInPlatformApplication
 ///
 /// @subsection within the timing contract
 
 /// @brief Without lateness or delay, the simulation reproduces what the directly wired loopback tests show
-TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationOnTime) {
+TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationOnTime) {
   // When: a whole game runs in the Domain Application and over the loopback without lateness or delay
   const Inputs inputs = makeWholeGame(7);
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, {}));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, {}));
 
   // Then: the observations agree and nothing is set aside
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
   EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
 }
 
-class OrbitalSimulatedLoopbackJitter : public ::testing::TestWithParam<unsigned> {};
+class OrbitalConformanceRunsJitter : public ::testing::TestWithParam<unsigned> {};
 
 /// @brief Seeded lateness, delays and shuffled simultaneous events within the contract change no fact
-TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverWholeGame) {
+TEST_P(OrbitalConformanceRunsJitter, AgreesWithDomainApplicationOverWholeGame) {
   // When: the game runs in the Domain Application and over the loopback with seeded jitter
   const Inputs inputs = makeWholeGame(GetParam());
   const Timing timing = makeJitter(GetParam());
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the timing is within the contract, and the observations agree
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
@@ -275,12 +276,12 @@ TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverWholeGame)
 }
 
 /// @brief Handovers depend on when selections, transmissions and steps meet on the host
-TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverHandoverChain) {
+TEST_P(OrbitalConformanceRunsJitter, AgreesWithDomainApplicationOverHandoverChain) {
   // When: the chain runs in the Domain Application and over the loopback with seeded jitter
   const Inputs inputs = makeHandoverChain(GetParam());
   const Timing timing = makeJitter(GetParam());
   const Observations reference = playInDomainApplication(inputs);
-  const Comparison comparison = compare(reference, playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(reference, playInPlatformApplication(inputs, timing));
 
   // Then: the timing is within the contract, the reference counts a chain of two handovers, and the observations
   //       agree
@@ -294,15 +295,15 @@ TEST_P(OrbitalSimulatedLoopbackJitter, AgreesWithDomainApplicationOverHandoverCh
                                    << joinedLines(comparison.divergences);
 }
 
-INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalSimulatedLoopbackJitter, ::testing::Range(1U, 21U));
+INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalConformanceRunsJitter, ::testing::Range(1U, 21U));
 
 /// @brief Same seeds, same run: a failing seed replays exactly
-TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameSeeds) {
+TEST(OrbitalConformanceRuns, ReplaysRunOfSameSeeds) {
   // Given: a run of a whole game with jitter
-  const Observations first = playOverSimulatedLoopback(makeWholeGame(5), makeJitter(5));
+  const Observations first = playInPlatformApplication(makeWholeGame(5), makeJitter(5));
 
   // When: the same inputs run again with the same timing
-  const Observations second = playOverSimulatedLoopback(makeWholeGame(5), makeJitter(5));
+  const Observations second = playInPlatformApplication(makeWholeGame(5), makeJitter(5));
 
   // Then: the timeline and the link log are the same
   EXPECT_EQ(describeTimeline(second), describeTimeline(first));
@@ -310,11 +311,11 @@ TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameSeeds) {
 }
 
 /// @brief A run lasts as long as its inputs say in both runs, whatever taps come later
-TEST(OrbitalSimulatedLoopback, PlaysNoTapAfterTheRunEnds) {
+TEST(OrbitalConformanceRuns, PlaysNoTapAfterTheRunEnds) {
   // When: a run that lasts ten steps, with a tap at step 30, plays in the Domain Application and over the loopback
   const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{12, 8}, atStep(30)}}, atStep(10)};
   const Observations reference = playInDomainApplication(inputs);
-  const Comparison comparison = compare(reference, playOverSimulatedLoopback(inputs, Timing{}));
+  const Comparison comparison = compare(reference, playInPlatformApplication(inputs, Timing{}));
 
   // Then: both stop at step 10 and agree
   EXPECT_EQ(reference.steps.back().step, StepId{10});
@@ -322,11 +323,11 @@ TEST(OrbitalSimulatedLoopback, PlaysNoTapAfterTheRunEnds) {
 }
 
 /// @brief Inputs list taps in any order; both runs play them in time order
-TEST(OrbitalSimulatedLoopback, PlaysTapsInTimeOrder) {
+TEST(OrbitalConformanceRuns, PlaysTapsInTimeOrder) {
   // When: A's later tap is listed first, and the inputs play in the Domain Application and over the loopback
   const Inputs inputs{ROUND, 3, {{PLAYER_A, Point{20, 3}, atStep(6)}, {PLAYER_A, Point{12, 8}, atStep(3)}}, atStep(10)};
   const Observations reference = playInDomainApplication(inputs);
-  const Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  const Observations realization = playInPlatformApplication(inputs, Timing{});
   const Comparison comparison = compare(reference, realization);
 
   // Then: both runs submit the earlier tap first, and the observations agree
@@ -339,14 +340,14 @@ TEST(OrbitalSimulatedLoopback, PlaysTapsInTimeOrder) {
 }
 
 /// @brief A delay hook that keeps state starts afresh in every run, so one timing gives the same run every time
-TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameTimingWithDelayHook) {
+TEST(OrbitalConformanceRuns, ReplaysRunOfSameTimingWithDelayHook) {
   // Given: a run whose timing delays A's first transmission by a second
   Timing timing;
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
-  const Observations first = playOverSimulatedLoopback(makeHandoverChain(3), timing);
+  const Observations first = playInPlatformApplication(makeHandoverChain(3), timing);
 
   // When: the same inputs run again with the same timing
-  const Observations second = playOverSimulatedLoopback(makeHandoverChain(3), timing);
+  const Observations second = playInPlatformApplication(makeHandoverChain(3), timing);
 
   // Then: the link log is the same
   EXPECT_EQ(second.link_log, first.link_log);
@@ -354,14 +355,14 @@ TEST(OrbitalSimulatedLoopback, ReplaysRunOfSameTimingWithDelayHook) {
 
 /// @brief A submission record has no step to arrive by: one from just before the conclusion may arrive after it, is
 ///        refused, and is set aside, as the conclusion clears the selection it would show in both runs
-TEST(OrbitalSimulatedLoopback, SetsAsideSubmissionRecordThatArrivesAfterTheConclusion) {
+TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; A taps 50 ms before the time limit, and
   //       every message takes 110 ms
   const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::GAME_DURATION - milliseconds{50}}}};
   Timing timing;
   timing.min_link_delay = milliseconds{110};
   timing.max_link_delay = milliseconds{110};
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the timing is within the contract; the observations agree; the host's refusal of the record is set aside
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
@@ -375,12 +376,12 @@ TEST(OrbitalSimulatedLoopback, SetsAsideSubmissionRecordThatArrivesAfterTheConcl
 
 /// @brief The links deliver each fact once and in order however the delays fall; a delay beyond the contract only
 ///        makes the facts late
-TEST(OrbitalSimulatedLoopback, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
+TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
   // When: a whole game runs with delays of up to two seconds
   Timing timing;
   timing.variation_seed = 11;
   timing.max_link_delay = milliseconds{2000};
-  const Observations realization = playOverSimulatedLoopback(makeWholeGame(11), timing);
+  const Observations realization = playInPlatformApplication(makeWholeGame(11), timing);
 
   // Then: per player, the host received exactly the device's facts, in the device's order
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
@@ -394,13 +395,13 @@ TEST(OrbitalSimulatedLoopback, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) 
 /// @subsection outside the timing contract
 
 /// @brief A late transmission runs a step late, which the host logs and the comparison reports
-TEST(OrbitalSimulatedLoopback, ReportsLateTransmissionAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsLateTransmissionAsDivergence) {
   // When: the game runs in the Domain Application and over the loopback, and A's first transmission takes a second
   //       to reach the host
   const Inputs inputs = makeWholeGame(7);
   Timing timing;
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the late transmission is reported as the host's deviation
   EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, late: transmitted Player A #1"), 1U)
@@ -408,7 +409,7 @@ TEST(OrbitalSimulatedLoopback, ReportsLateTransmissionAsDivergence) {
 }
 
 /// @brief A late order never runs when a newer one of its player is due in the same step
-TEST(OrbitalSimulatedLoopback, ReportsSupersededTransmissionAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsSupersededTransmissionAsDivergence) {
   // When: the inputs run in the Domain Application and over the loopback; A selects before the first opportunity
   //       and again before the second, and the first transmission reaches the host only just after the second
   //       opportunity
@@ -424,7 +425,7 @@ TEST(OrbitalSimulatedLoopback, ReportsSupersededTransmissionAsDivergence) {
   Timing timing;
   timing.link_delay_fn =
       makeFirstTransmissionDelay(PLAYER_A, atStep(second.value) - atStep(first.value) + milliseconds{50});
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the first transmission is reported as superseded by the second
   EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, superseded: transmitted Player A #1"), 1U)
@@ -432,14 +433,14 @@ TEST(OrbitalSimulatedLoopback, ReportsSupersededTransmissionAsDivergence) {
 }
 
 /// @brief A transmission due before the conclusion that arrives after it was lost; the host refuses it
-TEST(OrbitalSimulatedLoopback, ReportsTransmissionLostAtConclusionAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsTransmissionLostAtConclusionAsDivergence) {
   // When: the game runs in the Domain Application and over the loopback; A selects before the last opportunity, and
   //       its transmission takes until after the game to arrive
   const StepId last = transmission_schedule_policy::opportunitiesOfRound().back();
   const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, atStep(last.value - 1)}}};
   Timing timing;
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, pacing_policy::GAME_DURATION);
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the host's refusal of the transmission is reported
   EXPECT_EQ(countStartingWith(comparison.divergences, "host: transmitted Player A #1"), 1U)
@@ -447,7 +448,7 @@ TEST(OrbitalSimulatedLoopback, ReportsTransmissionLostAtConclusionAsDivergence) 
 }
 
 /// @brief A phone that learns of the conclusion late still accepts taps; they are set aside, not compared
-TEST(OrbitalSimulatedLoopback, SetsAsideTapsAfterTheConclusion) {
+TEST(OrbitalConformanceRuns, SetsAsideTapsAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; the phones learn of the conclusion a second
   //       late, and A taps in between
   Inputs inputs = makeWholeGame(7);
@@ -455,7 +456,7 @@ TEST(OrbitalSimulatedLoopback, SetsAsideTapsAfterTheConclusion) {
   inputs.until = pacing_policy::GAME_DURATION + milliseconds{500};
   Timing timing;
   timing.link_delay_fn = makeConclusionDelay(milliseconds{1000});
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the observations agree; the accepted tap and its record are set aside
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
@@ -468,23 +469,23 @@ TEST(OrbitalSimulatedLoopback, SetsAsideTapsAfterTheConclusion) {
 /// @subsection faulty integration
 
 /// @brief A host whose step loop runs a step ahead of the phones diverges in its steps, not only in what it logs
-TEST(OrbitalSimulatedLoopback, ReportsHostSteppingAheadOfPhonesAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsHostSteppingAheadOfPhonesAsDivergence) {
   // When: the game runs in the Domain Application and over the loopback, and the host's step loop reads a clock one
   //       step ahead of the one it gave the phones
   const Inputs inputs = makeWholeGame(7);
   Timing timing;
   timing.step_clock_ahead = pacing_policy::STEP_INTERVAL;
-  const Comparison comparison = compare(playInDomainApplication(inputs), playOverSimulatedLoopback(inputs, timing));
+  const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: steps or checkpoints differ beside the host's own deviations
   EXPECT_GT(countStartingWith(comparison.divergences, "step "), 0U) << joinedLines(comparison.divergences);
   EXPECT_GT(countStartingWith(comparison.divergences, "checkpoint "), 0U) << joinedLines(comparison.divergences);
 }
 
-/// @section playInEveryOrderOverSimulatedLoopback
+/// @section playInPlatformApplicationInEveryOrder
 
 /// @brief Taps at the times of opportunities and steps race the host's step and the phones' timers
-TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultaneousEvents) {
+TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationInEveryOrderOfSimultaneousEvents) {
   // Given: A selects before the first opportunity and transmits there, as the host steps; at the second opportunity
   //        B taps, as A's and B's timers fire and the host steps
   const StepId first = transmission_schedule_policy::FIRST_OPPORTUNITY;
@@ -502,7 +503,7 @@ TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultan
   // When: the inputs run over the loopback once for every order of simultaneous events
   std::size_t runs = 0;
   std::vector<std::string> divergences;
-  const bool complete = playInEveryOrderOverSimulatedLoopback(inputs, {}, 20000, [&](const Observations& realization) {
+  const bool complete = playInPlatformApplicationInEveryOrder(inputs, {}, 20000, [&](const Observations& realization) {
     ++runs;
     const Comparison comparison = compare(reference, realization);
     divergences.insert(divergences.end(), comparison.divergences.begin(), comparison.divergences.end());
@@ -519,10 +520,10 @@ TEST(OrbitalSimulatedLoopback, AgreesWithDomainApplicationInEveryOrderOfSimultan
 /// @subsection faulty reports
 
 /// @brief A step is reported once and in order; the realization's index by step would hide a repeated report
-TEST(OrbitalSimulatedLoopback, ReportsStepReportedTwiceAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsStepReportedTwiceAsDivergence) {
   // Given: an agreeing run of the handover chain whose host then reports its first step again
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   realization.steps.push_back(realization.steps.front());
 
   // When: it is compared with the Domain Application's run
@@ -534,10 +535,10 @@ TEST(OrbitalSimulatedLoopback, ReportsStepReportedTwiceAsDivergence) {
 }
 
 /// @brief The concluding step is the highest reported one, so a step reported again sets no device's fact aside
-TEST(OrbitalSimulatedLoopback, KeepsConcludingStepWhenEarlierStepIsReportedAgain) {
+TEST(OrbitalConformanceRuns, KeepsConcludingStepWhenEarlierStepIsReportedAgain) {
   // Given: an agreeing run of the handover chain whose host then reports its first step again
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   realization.steps.push_back(realization.steps.front());
 
   // When: it is compared with the Domain Application's run
@@ -549,12 +550,12 @@ TEST(OrbitalSimulatedLoopback, KeepsConcludingStepWhenEarlierStepIsReportedAgain
 }
 
 /// @brief Within a player the order of waiting transmissions counts, across players it does not
-TEST(OrbitalSimulatedLoopback, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDivergence) {
   // Given: an agreeing run of the handover chain whose checkpoint at A's first transmission shows A's transmission and
   //        a later one waiting, in the reference in that order and in the realization the other way round
   const Inputs inputs = makeHandoverChain(3);
   Observations reference = playInDomainApplication(inputs);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   const OrderTransmitted earlier = reference.devices.at(PLAYER_A).transmitted.front();
   OrderTransmitted later = earlier;
   later.order = OrderNumber{earlier.order.value + 1};
@@ -572,10 +573,10 @@ TEST(OrbitalSimulatedLoopback, ReportsWaitingTransmissionsOfPlayerInOtherOrderAs
 }
 
 /// @brief A selection is identified by its round, player and number, not only by the player it is filed under
-TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherRoundAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsSelectionOfAnotherRoundAsDivergence) {
   // Given: an agreeing run of the handover chain whose settled checkpoint shows A's selection in another round
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId step = firstSettledCheckpointWithSelectionOfA(realization);
   realization.checkpoints.at(step).views.selections.selections.at(PLAYER_A).order.round = RoundId{ROUND.value + 1};
 
@@ -588,10 +589,10 @@ TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherRoundAsDivergence) {
 }
 
 /// @brief A selection is identified by its round, player and number, not only by the player it is filed under
-TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherPlayerAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsSelectionOfAnotherPlayerAsDivergence) {
   // Given: an agreeing run of the handover chain whose settled checkpoint files a selection of B under A
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId step = firstSettledCheckpointWithSelectionOfA(realization);
   realization.checkpoints.at(step).views.selections.selections.at(PLAYER_A).order.player = PLAYER_B;
 
@@ -604,10 +605,10 @@ TEST(OrbitalSimulatedLoopback, ReportsSelectionOfAnotherPlayerAsDivergence) {
 }
 
 /// @brief Views that depend on selections are compared once the devices' facts are settled
-TEST(OrbitalSimulatedLoopback, ReportsOtherHandoverProspectAtSettledCheckpointAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAtSettledCheckpointAsDivergence) {
   // Given: an agreeing run of the handover chain whose settled checkpoint shows another handover prospect for A
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
   round_authority::HandoverProspect& prospect = realization.checkpoints.at(step).views.handover_prospects.at(PLAYER_A);
   prospect = makeOtherProspect(prospect);
@@ -621,11 +622,11 @@ TEST(OrbitalSimulatedLoopback, ReportsOtherHandoverProspectAtSettledCheckpointAs
 }
 
 /// @brief While a device's fact is in flight, views that depend on selections may differ and are not compared
-TEST(OrbitalSimulatedLoopback, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) {
+TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) {
   // Given: an agreeing run of the handover chain whose checkpoint shows another handover prospect for A while a fact
   //        of its step is unsettled
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
   Checkpoint& checkpoint = realization.checkpoints.at(step);
   checkpoint.views.handover_prospects.at(PLAYER_A) =
@@ -640,10 +641,10 @@ TEST(OrbitalSimulatedLoopback, IgnoresOtherHandoverProspectAtUnsettledCheckpoint
 }
 
 /// @brief The host receives every record a device made, once and in order (transport guarantee)
-TEST(OrbitalSimulatedLoopback, ReportsRecordTheHostNeverReceivedAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsRecordTheHostNeverReceivedAsDivergence) {
   // Given: an agreeing run of the handover chain whose host lost its first transmission receipt
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   realization.host.receipts.erase(realization.host.receipts.begin());
 
   // When: it is compared with the Domain Application's run
@@ -655,11 +656,11 @@ TEST(OrbitalSimulatedLoopback, ReportsRecordTheHostNeverReceivedAsDivergence) {
 }
 
 /// @brief The host receives records only from the devices that made them
-TEST(OrbitalSimulatedLoopback, ReportsReceiptFromPlayerWithoutDeviceAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsReceiptFromPlayerWithoutDeviceAsDivergence) {
   // Given: an agreeing run of the handover chain whose host also received A's first transmission record as if from a
   //        third player without a device
   const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playOverSimulatedLoopback(inputs, Timing{});
+  Observations realization = playInPlatformApplication(inputs, Timing{});
   TransmissionReceipt receipt = realization.host.receipts.front();
   receipt.transmitted.player = "Player C";
   realization.host.receipts.push_back(receipt);

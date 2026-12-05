@@ -1,10 +1,11 @@
-// Tests for the event queue and the tie-breaker of the simulated loopback realization: events happen in time order,
+// Tests for the event queue and the tie-breaker of the loopback platform simulation: events happen in time order,
 // events of one time from different sources in any order, and those of one source in its order.
 
 #include <gtest/gtest.h>
 
 #include <chrono>
 #include <cstddef>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -210,6 +211,50 @@ TEST(OrbitalLoopbackTieBreaker, PicksTheSameForTheSameSeed) {
 
   // Then: they picked the same
   EXPECT_EQ(second.tieBreaks(), first.tieBreaks());
+}
+
+/// @section TieBreaker::nextOrder
+
+TEST(OrbitalLoopbackTieBreaker, TriesTheNextCandidateOfTheLastTie) {
+  // Given: a tie among three and then one among two were broken with their first candidates
+  TieBreaker tie_breaker = TieBreaker::following({});
+  tie_breaker.breakTie(3);
+  tie_breaker.breakTie(2);
+
+  // When: the next order is taken
+  std::optional<TieBreaker> next = tie_breaker.nextOrder();
+
+  // Then: it keeps the first pick and takes the second candidate of the last tie
+  ASSERT_TRUE(next.has_value());
+  EXPECT_EQ((std::vector<std::size_t>{next->breakTie(3), next->breakTie(2)}), (std::vector<std::size_t>{0, 1}));
+}
+
+/// @brief A later tie starts over at its first candidate once an earlier tie moves on
+TEST(OrbitalLoopbackTieBreaker, MovesOnAtAnEarlierTieOnceTheLastTriedAllItsCandidates) {
+  // Given: a tie among three was broken with its first candidate, then one among two with its last
+  TieBreaker tie_breaker = TieBreaker::following({0, 1});
+  tie_breaker.breakTie(3);
+  tie_breaker.breakTie(2);
+
+  // When: the next order is taken
+  std::optional<TieBreaker> next = tie_breaker.nextOrder();
+
+  // Then: it takes the second candidate of the first tie and the first candidate of the tie after it
+  ASSERT_TRUE(next.has_value());
+  EXPECT_EQ((std::vector<std::size_t>{next->breakTie(3), next->breakTie(2)}), (std::vector<std::size_t>{1, 0}));
+}
+
+TEST(OrbitalLoopbackTieBreaker, EndsOnceEveryTieTriedAllItsCandidates) {
+  // Given: a tie among three and then one among two were broken with their last candidates
+  TieBreaker tie_breaker = TieBreaker::following({2, 1});
+  tie_breaker.breakTie(3);
+  tie_breaker.breakTie(2);
+
+  // When: the next order is taken
+  std::optional<TieBreaker> next = tie_breaker.nextOrder();
+
+  // Then: there is none
+  EXPECT_FALSE(next.has_value());
 }
 
 }  // namespace loopback

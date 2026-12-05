@@ -11,6 +11,10 @@ namespace reception = platform::phone_fact_reception_authority;
 
 namespace {
 
+PlayerId playerOf(const game_boundary::SubmissionOutcome& outcome) {
+  return std::visit([](const auto& item) { return item.player; }, outcome);
+}
+
 std::string pointText(Point point) { return "(" + std::to_string(point.x) + "," + std::to_string(point.y) + ")"; }
 
 std::string orderText(const PlayerId& player, OrderNumber order) { return player + " #" + std::to_string(order.value); }
@@ -131,6 +135,14 @@ std::string indented(const std::string& line) { return "    " + line; }
 
 }  // namespace
 
+Observations makeObservations(const std::vector<PlayerId>& players) {
+  Observations observations;
+  for (const PlayerId& player : players) {
+    observations.devices[player];
+  }
+  return observations;
+}
+
 std::string describe(const OrderSubmitted& submitted) {
   return "submitted " + orderText(submitted.player, submitted.order) + " to " + pointText(submitted.target) +
          " in step " + stepText(submitted.submitted_at) + " replacing " + optionalOrderText(submitted.replaced) +
@@ -248,6 +260,10 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
     }
   }
   return lines;
+}
+
+void ObservationsRecorder::submissionOutcome(const game_boundary::SubmissionOutcome& outcome) {
+  observations_.devices[playerOf(outcome)].outcomes.push_back(outcome);
 }
 
 }  // namespace loopback

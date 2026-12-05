@@ -117,7 +117,11 @@ add_executable(orbital_loopback_runner
   realizations/orbital_loopback/observations.cpp
   realizations/orbital_loopback/host_composition.cpp
   realizations/orbital_loopback/phone_composition.cpp
-  realizations/orbital_loopback/simulated_driver.cpp
+  realizations/orbital_loopback/platform_application.cpp
+  realizations/orbital_loopback/run_inputs.cpp
+  realizations/orbital_loopback/loopback_platform_simulation.cpp
+  realizations/orbital_loopback/domain_execution_simulation.cpp
+  realizations/orbital_loopback/conformance_runs.cpp
   realizations/orbital_loopback/event_queue.cpp
   semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
   semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
@@ -208,14 +212,19 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_phone_fact_reception_authority.cpp
     semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
     tests/test_orbital_phone_composition.cpp
+    tests/test_orbital_platform_application.cpp
     realizations/orbital_loopback/phone_composition.cpp
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
-    tests/test_orbital_simulated_loopback.cpp
+    tests/test_orbital_conformance_runs.cpp
     tests/test_orbital_loopback_event_queue.cpp
     realizations/orbital_loopback/host_composition.cpp
     realizations/orbital_loopback/observations.cpp
-    realizations/orbital_loopback/simulated_driver.cpp
+    realizations/orbital_loopback/platform_application.cpp
+    realizations/orbital_loopback/run_inputs.cpp
+    realizations/orbital_loopback/loopback_platform_simulation.cpp
+    realizations/orbital_loopback/domain_execution_simulation.cpp
+    realizations/orbital_loopback/conformance_runs.cpp
     realizations/orbital_loopback/event_queue.cpp
     realizations/orbital_loopback/comparison.cpp
     tests/test_orbital_admission_policy.cpp

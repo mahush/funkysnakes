@@ -5,6 +5,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <optional>
 #include <random>
 #include <tuple>
 #include <vector>
@@ -16,7 +17,7 @@ namespace orbital {
 namespace loopback {
 
 /**
- * Event queue of the simulated loopback realization, and the tie-breaker that orders events due at the same time
+ * Event queue of the loopback platform simulation, and the tie-breaker that orders events due at the same time
  *
  * Platform code without meaning. Every event comes from a source and happens at a time, a millisecond of simulated
  * time. The rule:
@@ -167,6 +168,16 @@ class TieBreaker {
    * @brief Every tie broken so far, in order
    */
   const std::vector<TieBreak>& tieBreaks() const;
+
+  /**
+   * @brief The tie-breaker for the next order of an enumeration that tries the candidates of each tie in turn
+   *
+   * It follows the ties broken so far up to the last one with an untried candidate, takes that candidate, and the first
+   * candidate for every tie after it.
+   *
+   * @return Empty once every tie broken so far has tried all its candidates
+   */
+  std::optional<TieBreaker> nextOrder() const;
 
  private:
   TieBreaker(bool seeded, unsigned variation_seed, std::vector<std::size_t> picks);
