@@ -176,6 +176,7 @@ class TieBreaker {
    * candidate for every tie after it.
    *
    * @return Empty once every tie broken so far has tried all its candidates
+   * @throws std::logic_error for a seeded tie-breaker, whose drawn picks are no point of an enumeration
    */
   std::optional<TieBreaker> nextOrder() const;
 
