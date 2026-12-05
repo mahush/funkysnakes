@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -58,6 +59,16 @@ class PlatformApplicationTest : public ::testing::Test {
 };
 
 }  // namespace
+
+/// @section PlatformApplication::PlatformApplication
+
+/// @brief A second phone of one player would leave the host holding the links of the first
+TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
+  // When/Then: an application with two phones of player A is refused
+  EXPECT_THROW(
+      (PlatformApplication{{PLAYER_A, PLAYER_A}, players_, transport_, [](int /* min */, int max) { return max; }}),
+      std::invalid_argument);
+}
 
 /// @section PlatformApplication::start
 
