@@ -44,12 +44,12 @@ class LinkTransport {
 class PlatformApplication {
  public:
   /**
-   * @param phones The players, one phone each
+   * @param phones The players, one phone each; no player twice
    * @param players The players' side of what the host and the phones report; must outlive the application, its
    *                callbacks must not throw
    * @param transport Carries the link messages; must outlive the application
    * @param random_int_fn Random number source the host's owners draw from
-   * @throws std::invalid_argument if the random number source is empty
+   * @throws std::invalid_argument if a player is given twice or the random number source is empty
    */
   PlatformApplication(const std::vector<PlayerId>& phones,
                       game_boundary::PlayersEndOutbound& players,

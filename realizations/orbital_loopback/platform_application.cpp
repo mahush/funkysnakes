@@ -1,6 +1,8 @@
 #include "orbital_loopback/platform_application.hpp"
 
 #include <functional>
+#include <set>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -52,7 +54,12 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
                                          LinkTransport& transport,
                                          RandomIntGeneratorFn random_int_fn) {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
+  std::set<PlayerId> composed;
   for (const PlayerId& player : phones) {
+    // Checked before composing: a second phone would replace the first, whose links the host would still hold
+    if (!composed.insert(player).second) {
+      throw std::invalid_argument{"a player has one phone"};
+    }
     uplinks_[player] = std::make_unique<Uplink>(player, transport);
     phones_[player] = std::make_unique<PhoneComposition>(player, players, *uplinks_[player]);
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
