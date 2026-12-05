@@ -185,7 +185,7 @@ class OrbitalGameDomainApplication : public ::testing::Test {
    * @brief How the order ended, if a step or the end of the round reported it
    */
   std::optional<EndReason> endingOf(const PlayerId& player, OrderNumber id) const {
-    std::vector<ArenaEvents> reports = players_.ended_with_round;
+    std::vector<ArenaEvents> reports = shared_screen_.ended_with_round;
     for (const game_boundary::StepReport& step : shared_screen_.steps) {
       reports.push_back(step.events);
     }
@@ -906,8 +906,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsAcceptedSubmissionInOrderOfOccurrenc
   EXPECT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted"}));
 }
 
-/// @brief The orders that end with the game are reported before its conclusion
-TEST_F(OrbitalGameDomainApplication, ReportsConclusionInOrderOfOccurrence) {
+/// @brief The players learn that the game is over; how the orders still executing ended is the shared screen's
+TEST_F(OrbitalGameDomainApplication, ReportsOnlyConclusionWhenGameEnds) {
   // Given: F executes since 118400 ms and is still executing when the game ends, and only what follows is observed
   start(makeLanes({}));
   elapse(118000);
@@ -919,8 +919,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsConclusionInOrderOfOccurrence) {
   // When: the game ends
   elapse(200);
 
-  // Then: F ending with the round and the conclusion are reported in that order
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"ordersEndedWithRound", "concluded"}));
+  // Then: only the conclusion is reported
+  EXPECT_EQ(players_.calls, (std::vector<std::string>{"concluded"}));
 }
 
 /// @brief A call from within a report is the next interaction, so the shared screen never ends on stale views
@@ -1100,7 +1100,7 @@ TEST_F(OrbitalGameDomainApplication, ShowsOnlyViewsOnRefusedStart) {
 }
 
 /// @brief The shared screen shows the game the players play, not a game of its own
-TEST_F(OrbitalGameDomainApplication, ShowsRecordsEndingsAndConclusionThePlayersLearn) {
+TEST_F(OrbitalGameDomainApplication, ShowsRecordsAndConclusionThePlayersLearn) {
   // Given: A's order to (7,2) collects the food at (6,2), and A's successor to (12,6) executes when the game ends
   start(makeLanes({Point{6, 2}}));
   submit(PLAYER_A, Point{7, 2});
@@ -1110,12 +1110,10 @@ TEST_F(OrbitalGameDomainApplication, ShowsRecordsEndingsAndConclusionThePlayersL
   // When: the game runs to its end
   elapse(2000);
 
-  // Then: the shared screen showed the same records, endings and conclusion the players learned
+  // Then: the shared screen showed the same records and conclusion the players learned
   ASSERT_EQ(players_.conclusions.size(), 1U);
-  ASSERT_EQ(players_.ended_with_round.size(), 1U);
   EXPECT_EQ(shared_screen_.submitted, players_.submitted);
   EXPECT_EQ(shared_screen_.transmitted, players_.transmitted);
-  EXPECT_EQ(shared_screen_.ended_with_round, players_.ended_with_round);
   ASSERT_EQ(shared_screen_.conclusions.size(), 1U);
   EXPECT_EQ(shared_screen_.conclusions.front().result, players_.conclusions.front().result);
 }

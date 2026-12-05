@@ -269,9 +269,6 @@ void deliver(const Observations& observations,
   if (observations.start_rejected) {
     players.startRejected(*observations.start_rejected);
   }
-  if (!observations.end_of_round_events.empty()) {
-    players.ordersEndedWithRound(observations.end_of_round_events);
-  }
   if (observations.concluded) {
     players.concluded(*observations.concluded);
   }

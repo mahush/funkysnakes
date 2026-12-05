@@ -112,7 +112,6 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
 
   void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
   void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
-  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
   void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
 
  private:

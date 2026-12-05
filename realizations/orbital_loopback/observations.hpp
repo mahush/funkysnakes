@@ -57,13 +57,12 @@ struct SharedScreenObservations {
 };
 
 /**
- * @brief What a run reported: at the players' end, the devices' facts and the end of the round, and at the shared
- *        screen's end
+ * @brief What a run reported: at the players' end, the devices' facts and the conclusion, and at the shared screen's
+ *        end
  */
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
-  std::vector<ArenaEvents> ended_with_round;  // As the players learned them
-  std::vector<round_authority::RoundConcluded> conclusions;
+  std::vector<round_authority::RoundConcluded> conclusions;  // As the players learned them
   SharedScreenObservations shared_screen;
   Record host;  // What the host recorded beside its reports; empty for the reference
   // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
@@ -93,8 +92,6 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void orderTransmitted(const OrderTransmitted& transmitted) override {
     observations_.devices[transmitted.player].transmitted.push_back(transmitted);
   }
-
-  void ordersEndedWithRound(const ArenaEvents& events) override { observations_.ended_with_round.push_back(events); }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
     observations_.conclusions.push_back(concluded);

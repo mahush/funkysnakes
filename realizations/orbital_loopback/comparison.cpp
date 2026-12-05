@@ -199,9 +199,14 @@ Lines compareSteps(const SharedScreenObservations& reference, const SharedScreen
   return divergences;
 }
 
-// The orders ended with the round and the conclusions at one end
+// The conclusions at one end
 template <typename TObservations>
-Lines compareEndings(const TObservations& reference, const TObservations& realization) {
+Lines compareConclusions(const TObservations& reference, const TObservations& realization) {
+  return compareLines("conclusion", describedAll(reference.conclusions), describedAll(realization.conclusions));
+}
+
+// The orders ended with the round and the conclusions shown on the shared screen
+Lines compareEndings(const SharedScreenObservations& reference, const SharedScreenObservations& realization) {
   ArenaEvents reference_ended;
   for (const ArenaEvents& events : reference.ended_with_round) {
     reference_ended.insert(reference_ended.end(), events.begin(), events.end());
@@ -212,9 +217,7 @@ Lines compareEndings(const TObservations& reference, const TObservations& realiz
   }
   Lines divergences =
       compareLinesByPlayer("ended with the round", eventsByPlayer(reference_ended), eventsByPlayer(realization_ended));
-  return appended(
-      std::move(divergences),
-      compareLines("conclusion", describedAll(reference.conclusions), describedAll(realization.conclusions)));
+  return appended(std::move(divergences), compareConclusions(reference, realization));
 }
 
 // ----------------------------------------------------------------------------
@@ -672,7 +675,7 @@ Comparison compareSharedScreen(const Observations& reference,
 Comparison compare(const Observations& reference, const Observations& realization) {
   const ConcludingStep concluding{realization.shared_screen};
   Comparison comparison = compareDevices(reference, realization, concluding);
-  comparison.divergences = appended(std::move(comparison.divergences), compareEndings(reference, realization));
+  comparison.divergences = appended(std::move(comparison.divergences), compareConclusions(reference, realization));
   comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding));

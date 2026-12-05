@@ -313,7 +313,7 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfConclusionAfterItsReport) {
   EXPECT_EQ(phone_b_.conclusions.size(), 1U);
 }
 
-TEST_F(HostCompositionTest, ReportsOrdersEndedWithRound) {
+TEST_F(HostCompositionTest, ShowsOrdersEndedWithRound) {
   // Given: A's order executes with a long route when the game is about to conclude
   startGame();
   runSteps(pacing_policy::LAST_STEP.value - 3);
@@ -324,10 +324,8 @@ TEST_F(HostCompositionTest, ReportsOrdersEndedWithRound) {
   // When: the game runs to its conclusion
   runToConclusion();
 
-  // Then: the executing order ends with the round, reported to the players before the conclusion and shown so on the
-  //       shared screen
-  EXPECT_EQ(players_.ended_with_round.size(), 1U);
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"ordersEndedWithRound", "concluded"}));
+  // Then: the shared screen shows the executing order ending with the round before the conclusion
+  EXPECT_EQ(shared_screen_.ended_with_round.size(), 1U);
   ASSERT_GE(shared_screen_.calls.size(), 6U);
   EXPECT_EQ(std::vector<std::string>(shared_screen_.calls.end() - 6, shared_screen_.calls.end() - 2),
             (std::vector<std::string>{"stepReported", "ordersEndedWithRound", "concluded", "viewsUpdated"}));

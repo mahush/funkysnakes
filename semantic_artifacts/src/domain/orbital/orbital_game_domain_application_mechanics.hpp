@@ -108,9 +108,6 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
       players.orderTransmitted(transmitted);
     }
   }
-  if (!observations.end_of_round_events.empty()) {
-    players.ordersEndedWithRound(observations.end_of_round_events);
-  }
   if (observations.concluded) {
     players.concluded(*observations.concluded);
   }
