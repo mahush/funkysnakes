@@ -22,6 +22,11 @@ namespace loopback {
  */
 
 /**
+ * @brief The players a run plays, one device each
+ */
+const std::vector<PlayerId>& playersOfRun();
+
+/**
  * @brief A player taps a target
  */
 struct Tap {
@@ -36,7 +41,7 @@ struct Tap {
 struct Inputs {
   RoundId round;
   unsigned random_seed;  // Of the randomness the owners draw from
-  // Taps of PLAYER_A and PLAYER_B only, who have a device each; played in time order, whatever their order here
+  // Taps of the players of the run only (playersOfRun); played in time order, whatever their order here
   std::vector<Tap> taps;
   std::chrono::milliseconds until{pacing_policy::GAME_DURATION};  // How long after the start the run lasts; a tap
                                                                   // after that is not played

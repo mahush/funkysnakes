@@ -66,12 +66,9 @@ class Simulation : public LinkTransport {
         timing_{timing},
         tie_breaker_{tie_breaker},
         variation_{makeVariationEngine(timing.variation_seed)},
+        observations_{makeObservations(playersOfRun())},
         players_side_{observations_, false},
-        application_{players_side_, *this, makeSeededRandom(inputs.random_seed)} {
-    for (const PlayerId& player : application_.players()) {
-      observations_.devices[player];
-    }
-  }
+        application_{playersOfRun(), players_side_, *this, makeSeededRandom(inputs.random_seed)} {}
 
   Observations run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
@@ -84,7 +81,7 @@ class Simulation : public LinkTransport {
       events_.add(
           step_loop, START_TIME + at + draw(milliseconds{0}, timing_.max_step_lateness), [this] { runHostSteps(); });
     }
-    for (const PlayerId& player : application_.players()) {
+    for (const PlayerId& player : playersOfRun()) {
       for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
         const milliseconds at = pacing_policy::timeOfStep(opportunity);
         if (at > inputs_.until) {
