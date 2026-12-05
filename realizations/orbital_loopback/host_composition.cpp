@@ -269,9 +269,6 @@ void deliver(const Observations& observations,
   if (observations.start_rejected) {
     players.startRejected(*observations.start_rejected);
   }
-  if (observations.concluded) {
-    players.concluded(*observations.concluded);
-  }
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);
   }

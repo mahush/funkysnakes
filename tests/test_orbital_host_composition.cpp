@@ -111,7 +111,7 @@ class HostCompositionTest : public ::testing::Test {
 
   // Run steps one at a time until the host reports the conclusion
   void runToConclusion() {
-    while (steps_reached_ < pacing_policy::LAST_STEP.value && players_.conclusions.empty()) {
+    while (steps_reached_ < pacing_policy::LAST_STEP.value && shared_screen_.conclusions.empty()) {
       runNextStep();
     }
   }

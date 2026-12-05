@@ -36,8 +36,11 @@ struct RecordingTransport : LinkTransport {
 class PlatformApplicationTest : public ::testing::Test {
  protected:
   PlatformApplicationTest()
-      : application_{
-            {PLAYER_A, PLAYER_B}, players_, shared_screen_, transport_, [](int /* min */, int max) { return max; }} {}
+      : application_{{PLAYER_A, PLAYER_B},
+                     PlayersSides{players_, {{PLAYER_A, players_}, {PLAYER_B, players_}}},
+                     shared_screen_,
+                     transport_,
+                     [](int /* min */, int max) { return max; }} {}
 
   // The host starts the game, and every phone learns of it
   void startGame() {
@@ -66,10 +69,23 @@ class PlatformApplicationTest : public ::testing::Test {
 /// @brief A second phone of one player would leave the host holding the links of the first
 TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
   // When/Then: an application with two phones of player A is refused
-  EXPECT_THROW(
-      (PlatformApplication{
-          {PLAYER_A, PLAYER_A}, players_, shared_screen_, transport_, [](int /* min */, int max) { return max; }}),
-      std::invalid_argument);
+  EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_A},
+                                    PlayersSides{players_, {{PLAYER_A, players_}}},
+                                    shared_screen_,
+                                    transport_,
+                                    [](int /* min */, int max) { return max; }}),
+               std::invalid_argument);
+}
+
+/// @brief A phone reports to its player's side, so it cannot exist without one
+TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
+  // When/Then: an application whose phone of player B has no players' side is refused
+  EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B},
+                                    PlayersSides{players_, {{PLAYER_A, players_}}},
+                                    shared_screen_,
+                                    transport_,
+                                    [](int /* min */, int max) { return max; }}),
+               std::invalid_argument);
 }
 
 /// @section PlatformApplication::start

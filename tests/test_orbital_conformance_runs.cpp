@@ -610,6 +610,22 @@ TEST(OrbitalConformanceRuns, KeepsConcludingStepWhenEarlierStepIsReportedAgain) 
   EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
 }
 
+/// @brief Each player learns the conclusion on their own device; one device reporting it does not stand for the other
+TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose device of B never reported the conclusion
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.devices.at(PLAYER_B).conclusions.clear();
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: only B's conclusion diverges
+  EXPECT_EQ(comparison.divergences.size(), 1U) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"conclusion, "} + PLAYER_B), 1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief The shared screen is a counterpart of its own: what it shows is compared, not only what the players learn
 TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsDivergence) {
   // Given: an agreeing run of the handover chain whose host never showed A's first transmission record

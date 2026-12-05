@@ -24,14 +24,16 @@ namespace loopback {
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
- * the device: submission outcomes, submission records and transmission records; the rest is the host's.
+ * the device: submission outcomes, submission records, transmission records and the conclusion; the rest is the
+ * host's.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
  *   falls in (Pacing Policy) and becomes the player's selection; its outcome and OrderSubmitted are reported, and the
  *   OrderSubmitted is forwarded.
  * - At each opportunity of the Transmission Schedule Policy the selection is transmitted; its OrderTransmitted is
  *   reported and forwarded. An opportunity takes place when its time is reached, so before a submission at or after
  *   that time.
- * - At the conclusion the selection is cancelled, and no opportunity takes place any more.
+ * - At the conclusion the selection is cancelled, no opportunity takes place any more, and the conclusion is reported.
+ *   Only the first conclusion of a game that started counts.
  *
  * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
@@ -100,7 +102,7 @@ class PhoneComposition : public placement_link::HostToPhone {
 
   // What each input does
   void takeGameStarted(const placement_link::GameStarted& started);
-  void takeConcluded();
+  void takeConcluded(const round_authority::RoundConcluded& concluded);
   void takeDueOpportunities(std::chrono::milliseconds host_time);
   void takeSubmission(Point target, std::chrono::milliseconds host_time);
 

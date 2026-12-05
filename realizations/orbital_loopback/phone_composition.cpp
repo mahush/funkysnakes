@@ -45,7 +45,7 @@ void PhoneComposition::take(Input input) {
           if constexpr (std::is_same_v<TInput, placement_link::GameStarted>) {
             takeGameStarted(item);
           } else if constexpr (std::is_same_v<TInput, round_authority::RoundConcluded>) {
-            takeConcluded();
+            takeConcluded(item);
           } else if constexpr (std::is_same_v<TInput, DueOpportunitiesAt>) {
             takeDueOpportunities(item.host_time);
           } else {
@@ -66,12 +66,13 @@ void PhoneComposition::takeGameStarted(const placement_link::GameStarted& starte
   phase_ = GamePhase::RUNNING;
 }
 
-void PhoneComposition::takeConcluded() {
+void PhoneComposition::takeConcluded(const round_authority::RoundConcluded& concluded) {
   if (phase_ != GamePhase::RUNNING) {
     return;
   }
   selections_ = order_selection_authority::cancel(std::move(*selections_));
   phase_ = GamePhase::CONCLUDED;
+  players_.concluded(concluded);
 }
 
 void PhoneComposition::takeDueOpportunities(std::chrono::milliseconds host_time) {
