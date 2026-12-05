@@ -29,10 +29,11 @@ using game_boundary::Submit;
  * networking or rendering. The owners hold all of the game's meaning and stay pure; the Domain
  * Application keeps the game's state, routes interactions and Authority outputs mechanically through
  * pure composition, and makes no gameplay decision of its own. Its only effects are calls of the
- * players' outbound interface, which its caller supplies, so a run stays deterministic.
+ * outbound interfaces, which its caller supplies, so a run stays deterministic.
  *
- * It has two interfaces. The Domain System Boundary carries the players' interactions: it implements
- * game_boundary::PlayersEndInbound and reports through game_boundary::PlayersEndOutbound. The
+ * It has two interfaces. The Domain System Boundary carries the interactions with the players and the
+ * shared screen: it implements game_boundary::PlayersEndInbound and reports through
+ * game_boundary::PlayersEndOutbound and game_boundary::SharedScreenEndOutbound. The
  * ExecutionInterface carries what no counterpart controls and whoever runs the Domain Application
  * supplies: randomness, given at construction, and time passing. A test simulates both; a front end
  * measures real time and seeds an engine. A third execution input is implicit: interactions take
@@ -137,24 +138,27 @@ struct State {
 /**
  * @brief The Orbital Orders game in one process, before any game has started
  *
- * Every call reports what it caused to the players' outbound interface before it returns, in order
- * of occurrence. A call made while the game is reporting, from within an outbound callback, is the
- * next interaction: it takes effect once the current report is complete, so a report never mixes
- * two interactions and the last views reported are always the current ones. If a callback throws,
- * the exception propagates: the input being reported has taken effect, the rest of its report and
- * the calls still waiting are dropped, and later calls are taken as usual. If an owner throws while
- * an input takes effect, such as a random source that fails, that input takes no effect and nothing
- * of it is reported.
+ * Every call reports what it caused to the outbound interfaces before it returns, in order of
+ * occurrence at each, first to the players and then to the shared screen. A call made while the game is
+ * reporting, from within an outbound callback, is the next interaction: it takes effect once the
+ * current report is complete, so a report never mixes two interactions and the last views reported are
+ * always the current ones. If a callback throws, the exception propagates: the input being reported has
+ * taken effect, the rest of its report and the calls still waiting are dropped, and later calls are
+ * taken as usual. If an owner throws while an input takes effect, such as a random source that fails,
+ * that input takes no effect and nothing of it is reported.
  */
 class DomainApplication : public game_boundary::PlayersEndInbound, public ExecutionInterface {
  public:
   /**
    * @param players The players' side; must outlive the Domain Application
+   * @param shared_screen The shared screen; must outlive the Domain Application
    * @param random_int_fn Random number source the owners draw from
    */
-  DomainApplication(game_boundary::PlayersEndOutbound& players, RandomIntGeneratorFn random_int_fn);
+  DomainApplication(game_boundary::PlayersEndOutbound& players,
+                    game_boundary::SharedScreenEndOutbound& shared_screen,
+                    RandomIntGeneratorFn random_int_fn);
 
-  // One game reporting to one players' side: neither copied nor moved
+  // One game reporting to one players' side and one shared screen: neither copied nor moved
   DomainApplication(const DomainApplication&) = delete;
   DomainApplication& operator=(const DomainApplication&) = delete;
   DomainApplication(DomainApplication&&) = delete;
@@ -198,6 +202,7 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   void take(Input input);
 
   game_boundary::PlayersEndOutbound& players_;
+  game_boundary::SharedScreenEndOutbound& shared_screen_;
   State state_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first
   bool reporting_{false};      // Whether inputs are being taken and reported

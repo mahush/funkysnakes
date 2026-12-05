@@ -1,9 +1,9 @@
 // Orbital Orders in the terminal: a thin shell around the Orbital Game Domain Application.
 //
 // The shell uses both interfaces of the Domain Application: through the execution interface it supplies
-// a seeded random engine and real time as passing game time; at the boundary it turns keys into
-// submissions and, as the players' side, draws the views it receives. Every game decision stays in the
-// Domain Application.
+// a seeded random engine and real time as passing game time; at the boundary it turns the players' keys
+// into submissions and, as the shared screen, draws the views it receives. Every game decision stays in
+// the Domain Application.
 
 #include <algorithm>
 #include <chrono>
@@ -98,11 +98,22 @@ class NulDroppingCout {
   NulDroppingBuffer buffer_;
 };
 
-// The players' side in the terminal: it shows the game through its views, which carry every outcome
+// The players' side in the terminal: both players watch the shared screen, which shows every outcome in its views
 class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
  public:
   void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
+  void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
+  void stepReported(const orbital::game_boundary::StepReport& /* step */) override {}
+  void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
+  void ordersEndedWithRound(const orbital::ArenaEvents& /* events */) override {}
+  void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
+  void viewsUpdated(const Views& /* views */) override {}
+};
+
+// The shared screen in the terminal: it shows the game through its views and lights up granted handovers
+class TerminalSharedScreen : public orbital::game_boundary::SharedScreenEndOutbound {
+ public:
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void stepReported(const orbital::game_boundary::StepReport& step) override {
     for (const orbital::round_authority::HandoverGranted& handover : step.handovers) {
@@ -163,21 +174,23 @@ int main() {
   };
 
   TerminalPlayers players;
+  TerminalSharedScreen shared_screen;
   int round = 0;
   std::optional<app::DomainApplication> game;
   // One Domain Application plays one game, so every game starts in a fresh one
   auto start_new_game = [&] {
-    game.emplace(players, random_int_fn);
+    game.emplace(players, shared_screen, random_int_fn);
     game->start(app::Start{orbital::RoundId{++round}});
   };
   start_new_game();
-  orbital_controls::Cursors cursors = orbital_controls::makeCursors(players.views());
+  orbital_controls::Cursors cursors = orbital_controls::makeCursors(shared_screen.views());
 
   const NulDroppingCout nul_dropping_cout;  // Outlives the screen, which writes on teardown too
   auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
   std::map<snake::PlayerId, HandoverFlash> flashes;
   auto on_key = [&](const Key& key) {
-    auto [next_cursors, intent] = orbital_controls::interpretKey(players.views().arena.board, std::move(cursors), key);
+    auto [next_cursors, intent] =
+        orbital_controls::interpretKey(shared_screen.views().arena.board, std::move(cursors), key);
     cursors = std::move(next_cursors);
     if (!intent) {
       return;
@@ -186,7 +199,7 @@ int main() {
       game->submit(*submit);
     } else if (std::holds_alternative<orbital_controls::NewGame>(*intent)) {
       start_new_game();
-      cursors = orbital_controls::makeCursors(players.views());
+      cursors = orbital_controls::makeCursors(shared_screen.views());
       flashes.clear();  // A handover of the previous game does not light up the new one
     } else {
       screen.Exit();
@@ -198,7 +211,7 @@ int main() {
                           for (const auto& [player, flash] : flashes) {
                             flashing[player] = flash.bonus;
                           }
-                          return orbital_view::draw(orbital_frame::build(players.views(), cursors, flashing));
+                          return orbital_view::draw(orbital_frame::build(shared_screen.views(), cursors, flashing));
                         }),
                         [&](const ftxui::Event& event) {
                           if (auto key = tryKey(event)) {
@@ -215,7 +228,7 @@ int main() {
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - last);
     last += elapsed;  // Keep the sub-millisecond remainder for the next frame
     game->elapse(app::TimeElapsed{elapsed});
-    for (const auto& [player, bonus] : players.takeGrantedHandovers()) {
+    for (const auto& [player, bonus] : shared_screen.takeGrantedHandovers()) {
       flashes[player] = HandoverFlash{bonus, now + HANDOVER_FLASH_DURATION};
     }
     for (auto it = flashes.begin(); it != flashes.end();) {

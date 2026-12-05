@@ -158,6 +158,17 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
   std::chrono::milliseconds step_interval_{0};  // Step interval from the views, reported once the game started
 };
 
+// The shared screen of the runner: the trace follows what A learns, so it shows nothing
+class SilentSharedScreen : public game_boundary::SharedScreenEndOutbound {
+ public:
+  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
+  void stepReported(const game_boundary::StepReport& /* step */) override {}
+  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
+  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
+  void viewsUpdated(const game_boundary::Views& /* views */) override {}
+};
+
 struct PlannedSubmission {
   int at_ms;
   Point target;
@@ -169,7 +180,8 @@ struct PlannedSubmission {
 void runHistory(const std::string& title, const std::vector<PlannedSubmission>& submissions, int until_ms) {
   std::cout << "\n" << title << "\n";
   PrintingPlayers players;
-  app::DomainApplication game{players, makeCornerRandom()};
+  SilentSharedScreen shared_screen;
+  app::DomainApplication game{players, shared_screen, makeCornerRandom()};
   app::TestAccess::startWithSetup(game, makeBoard());
   int now_ms = 0;
   for (const PlannedSubmission& submission : submissions) {

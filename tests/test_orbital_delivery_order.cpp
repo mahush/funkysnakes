@@ -16,7 +16,7 @@
 #include "domain/orbital/orbital_game_domain_application_test_access.hpp"
 #include "domain/orbital/round_authority.hpp"
 #include "orbital_lanes.hpp"
-#include "orbital_recording_players.hpp"
+#include "orbital_recording_ends.hpp"
 
 namespace snake {
 namespace orbital {
@@ -36,7 +36,8 @@ TEST(OrbitalDeliveryOrder, ReachesCanonicalScoreWhenTransmissionReachesGameAutho
   // Given: the canonical history, in which F completes at 3400 ms, G is submitted at 3000 ms, transmitted at 4200 ms
   //        and completes at 5200 ms
   RecordingPlayers players;
-  app::DomainApplication canonical{players, makeCornerRandom()};
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication canonical{players, shared_screen, makeCornerRandom()};
   const arena_authority::RoundSetup setup = makeLanes({Point{5, 2}, Point{7, 2}});
   app::TestAccess::startWithSetup(canonical, setup);
   canonical.submit(app::Submit{PLAYER_A, Point{19, 2}});

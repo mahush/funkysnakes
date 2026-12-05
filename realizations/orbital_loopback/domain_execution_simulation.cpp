@@ -16,12 +16,24 @@ namespace {
 namespace app = orbital_game_domain_application;
 using std::chrono::milliseconds;
 
+// The shared screen of the reference run: its observations are not compared yet, so it records nothing
+class SilentSharedScreen : public game_boundary::SharedScreenEndOutbound {
+ public:
+  void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
+  void stepReported(const game_boundary::StepReport& /* step */) override {}
+  void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
+  void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
+  void viewsUpdated(const game_boundary::Views& /* views */) override {}
+};
+
 }  // namespace
 
 Observations simulateDomainExecution(const Inputs& inputs) {
   Observations observations = makeObservations(playersOfRun());
   ObservationsRecorder players_side{observations, true};
-  app::DomainApplication reference{players_side, makeSeededRandom(inputs.random_seed)};
+  SilentSharedScreen shared_screen;
+  app::DomainApplication reference{players_side, shared_screen, makeSeededRandom(inputs.random_seed)};
   reference.start(app::Start{inputs.round});
 
   // Time passes up to each step's time in turn, so every step has its checkpoint
