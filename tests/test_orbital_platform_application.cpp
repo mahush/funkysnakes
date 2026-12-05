@@ -36,7 +36,8 @@ struct RecordingTransport : LinkTransport {
 class PlatformApplicationTest : public ::testing::Test {
  protected:
   PlatformApplicationTest()
-      : application_{{PLAYER_A, PLAYER_B}, players_, transport_, [](int /* min */, int max) { return max; }} {}
+      : application_{
+            {PLAYER_A, PLAYER_B}, players_, shared_screen_, transport_, [](int /* min */, int max) { return max; }} {}
 
   // The host starts the game, and every phone learns of it
   void startGame() {
@@ -53,6 +54,7 @@ class PlatformApplicationTest : public ::testing::Test {
   }
 
   RecordingPlayers players_;
+  RecordingSharedScreen shared_screen_;
   RecordingTransport transport_;
   PlatformApplication application_;
 };
@@ -65,7 +67,8 @@ class PlatformApplicationTest : public ::testing::Test {
 TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
   // When/Then: an application with two phones of player A is refused
   EXPECT_THROW(
-      (PlatformApplication{{PLAYER_A, PLAYER_A}, players_, transport_, [](int /* min */, int max) { return max; }}),
+      (PlatformApplication{
+          {PLAYER_A, PLAYER_A}, players_, shared_screen_, transport_, [](int /* min */, int max) { return max; }}),
       std::invalid_argument);
 }
 

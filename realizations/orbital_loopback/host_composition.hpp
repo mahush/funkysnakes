@@ -67,15 +67,16 @@ struct Record {
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the host supplies the host time and the
  * randomness and delivers the messages; each step runs once the host time reaches it, as the Pacing Policy times the
- * steps from the start. It routes the owners' facts as the Domain
- * Application does, but shares no code with it. Of the Domain System Boundary it reports what the realization places on
- * the host: start refusals, steps, orders ended with the round, the conclusion and the views; submissions, their
- * outcomes and transmissions are the devices'. A transmission reaches the host after its step and is recorded on
- * arrival as a receipt.
+ * steps from the start. It routes the owners' facts as the Domain Application does, but shares no code with it. Of the
+ * Domain System Boundary it reports what the realization places on the host: at the players' end the start refusals,
+ * steps, orders ended with the round, the conclusion and the views (submissions, their outcomes and transmissions are
+ * the devices'), and the whole shared screen's end. A device's record reaches the host after it was made, a
+ * transmission record after its step, and the shared screen shows it once received.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
  *   started.
- * - A forwarded record takes effect as the Phone Fact Reception Authority receives it; its receipt is recorded.
+ * - A forwarded record takes effect as the Phone Fact Reception Authority receives it; its receipt is recorded, and a
+ *   received record is shown on the shared screen.
  * - A received submission record shows the order in the selection view.
  * - A received transmission ends showing the player's selection, waits for its step (Phone Fact Reception
  *   Authority) and is learned (Round Authority).
@@ -84,10 +85,11 @@ struct Record {
  *   selection view → discard what still waits (Phone Fact Reception Authority); late, superseded and discarded
  *   transmissions are recorded. After the conclusion's report, every device learns of it.
  *
- * Every call reports what it caused, in order of occurrence, followed by the views once the game started. A call made
- * while the host is reporting, from within a callback of the players' side or of a device, is the next input: it takes
- * effect once the current report is complete. The callbacks must not throw, and under the admitted input no owner
- * throws: an exception is a bug, and the host is not to be used after it.
+ * Every call reports what it caused at each end in order of occurrence, followed by the views once the game started,
+ * first at the players' end. A call made while the host is reporting, from within a callback of the players' side, the
+ * shared screen or a device, is the next input: it takes effect once the current report is complete. The callbacks must
+ * not throw, and under the admitted input no owner throws: an exception is a bug, and the host is not to be used after
+ * it.
  *
  * Admitted input: the devices' records as the Phone Fact Reception Authority admits them, and once the game started
  * only of the round the host started; a host plays one round.
@@ -97,16 +99,18 @@ class HostComposition : public placement_link::PhoneToHost {
   /**
    * @param players The players' side of what the host reports; must outlive the composition, its callbacks must not
    *                throw
+   * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
    * @param phones The players' devices, told of the start and the conclusion; must outlive the composition, their
    *               callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
   HostComposition(game_boundary::PlayersEndOutbound& players,
+                  game_boundary::SharedScreenEndOutbound& shared_screen,
                   std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
                   RandomIntGeneratorFn random_int_fn);
 
-  // One game reporting to one players' side: neither copied nor moved
+  // One game reporting to one players' side and one shared screen: neither copied nor moved
   HostComposition(const HostComposition&) = delete;
   HostComposition& operator=(const HostComposition&) = delete;
   HostComposition(HostComposition&&) = delete;
@@ -185,6 +189,7 @@ class HostComposition : public placement_link::PhoneToHost {
   void take(Input input);
 
   game_boundary::PlayersEndOutbound& players_;
+  game_boundary::SharedScreenEndOutbound& shared_screen_;
   const std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones_;
   const RandomIntGeneratorFn random_int_fn_;
   State state_;
