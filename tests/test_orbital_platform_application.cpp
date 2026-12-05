@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 #include <variant>
@@ -120,6 +121,46 @@ TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
   EXPECT_EQ(players_.views->selections.selections.count(PLAYER_A), 1U);
 }
 
+/// @brief The host receives a transmission only over the phone's link
+TEST_F(PlatformApplicationTest, ReceivesTransmissionRecordThatReachesHost) {
+  // Given: the game started, player A's submission reached the host, and A's phone transmitted it at step 1
+  startGame();
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  deliverSent();
+  application_.transmitAtDueOpportunities(PLAYER_A, T0 + pacing_policy::timeOfStep(StepId{1}));
+
+  // When: the transmission record reaches the host
+  deliverSent();
+
+  // Then: the host records A's transmission as received
+  const Record& record = application_.record();
+  ASSERT_EQ(record.receipts.size(), 1U);
+  EXPECT_EQ(record.receipts.front().transmitted.player, PLAYER_A);
+  EXPECT_FALSE(record.receipts.front().refusal.has_value());
+}
+
+/// @brief A phone admits by the phase its own link told it of, so the conclusion closes only the phone it reached
+TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
+  // Given: the game started and the host concluded it at the time limit, with the conclusions still in flight
+  startGame();
+  application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
+  const std::vector<LinkMessage> conclusions = std::exchange(transport_.sent, {});
+  const auto to_b = std::find_if(
+      conclusions.begin(), conclusions.end(), [](const LinkMessage& message) { return message.phone == PLAYER_B; });
+  ASSERT_NE(to_b, conclusions.end());
+  players_.clear();
+
+  // When: the conclusion reaches player B's phone only, then both players submit
+  application_.deliver(*to_b);
+  application_.submit(PLAYER_A, Point{3, 4}, T0 + pacing_policy::GAME_DURATION + milliseconds{100});
+  application_.submit(PLAYER_B, Point{5, 6}, T0 + pacing_policy::GAME_DURATION + milliseconds{100});
+
+  // Then: A's phone, not yet told, admits the submission, B's phone rejects it as concluded
+  ASSERT_EQ(players_.submissions.size(), 2U);
+  EXPECT_TRUE(std::holds_alternative<game_boundary::SubmissionAccepted>(players_.submissions[0]));
+  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions[1]).reason, SubmissionRejectionReason::CONCLUDED);
+}
+
 /// @section PlatformApplication::transmitAtDueOpportunities
 
 TEST_F(PlatformApplicationTest, SendsTransmissionRecordToHostAtOpportunity) {
@@ -153,6 +194,24 @@ TEST_F(PlatformApplicationTest, ReportsStepsDueByHostTime) {
   ASSERT_EQ(players_.steps.size(), 2U);
   EXPECT_EQ(players_.steps[0].step, StepId{1});
   EXPECT_EQ(players_.steps[1].step, StepId{2});
+}
+
+/// @brief The phones learn of the conclusion only over their links
+TEST_F(PlatformApplicationTest, SendsConclusionToEveryPhone) {
+  // Given: the game started
+  startGame();
+
+  // When: the host time reaches the time limit
+  application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
+
+  // Then: one message to each phone carries the conclusion
+  ASSERT_EQ(transport_.sent.size(), 2U);
+  EXPECT_EQ(transport_.sent[0].phone, PLAYER_A);
+  EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_TRUE(std::holds_alternative<round_authority::RoundConcluded>(transport_.sent[0].message));
+  EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
+  EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_TRUE(std::holds_alternative<round_authority::RoundConcluded>(transport_.sent[1].message));
 }
 
 }  // namespace loopback
