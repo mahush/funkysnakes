@@ -17,7 +17,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/host_composition.hpp"
-#include "orbital_recording_players.hpp"
+#include "orbital_recording_ends.hpp"
 #include "test_printers.hpp"
 
 namespace snake {

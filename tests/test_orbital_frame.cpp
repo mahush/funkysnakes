@@ -9,7 +9,7 @@
 
 #include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/orbital_game_domain_application_test_access.hpp"
-#include "orbital_recording_players.hpp"
+#include "orbital_recording_ends.hpp"
 #include "snake/orbital_frame.hpp"
 
 namespace snake {
@@ -20,6 +20,7 @@ namespace {
 
 namespace app = orbital::orbital_game_domain_application;
 using orbital::RecordingPlayers;
+using orbital::RecordingSharedScreen;
 using orbital::RoundId;
 using orbital::arena_authority::RoundSetup;
 using orbital::game_boundary::Views;
@@ -57,7 +58,8 @@ class OrbitalFrame : public ::testing::Test {
   const Views& views() const { return *players_.views; }
 
   RecordingPlayers players_;
-  app::DomainApplication game_{players_, makeCornerRandom()};
+  RecordingSharedScreen shared_screen_;
+  app::DomainApplication game_{players_, shared_screen_, makeCornerRandom()};
 };
 
 }  // namespace

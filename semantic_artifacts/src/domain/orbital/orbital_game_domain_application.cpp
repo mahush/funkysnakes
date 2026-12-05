@@ -275,8 +275,10 @@ std::tuple<State, Observations> takeEffect(const RandomIntGeneratorFn& random_in
 
 }  // namespace
 
-DomainApplication::DomainApplication(game_boundary::PlayersEndOutbound& players, RandomIntGeneratorFn random_int_fn)
-    : ExecutionInterface{std::move(random_int_fn)}, players_{players} {}
+DomainApplication::DomainApplication(game_boundary::PlayersEndOutbound& players,
+                                     game_boundary::SharedScreenEndOutbound& shared_screen,
+                                     RandomIntGeneratorFn random_int_fn)
+    : ExecutionInterface{std::move(random_int_fn)}, players_{players}, shared_screen_{shared_screen} {}
 
 void DomainApplication::start(const Start& start) { take(start); }
 
@@ -305,6 +307,7 @@ void DomainApplication::take(Input input) {
           std::visit([this](const auto& item) { return takeEffect(randomIntFn(), state_, item); }, next);
       state_ = std::move(state);
       mechanics::deliver(observations, players_);
+      mechanics::deliver(observations, shared_screen_);
     }
   } catch (...) {
     waiting_.clear();

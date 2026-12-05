@@ -120,6 +120,33 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
   }
 }
 
+/**
+ * @brief Hand the observations to the shared screen's outbound interface, in order of occurrence
+ *
+ * @param observations What one interaction or execution input caused
+ * @param shared_screen The shared screen
+ */
+inline void deliver(const Observations& observations, game_boundary::SharedScreenEndOutbound& shared_screen) {
+  if (observations.submitted) {
+    shared_screen.orderSubmitted(*observations.submitted);
+  }
+  for (const StepObservations& step : observations.steps) {
+    shared_screen.stepReported(step.report);
+    for (const OrderTransmitted& transmitted : step.transmitted) {
+      shared_screen.orderTransmitted(transmitted);
+    }
+  }
+  if (!observations.end_of_round_events.empty()) {
+    shared_screen.ordersEndedWithRound(observations.end_of_round_events);
+  }
+  if (observations.concluded) {
+    shared_screen.concluded(*observations.concluded);
+  }
+  if (observations.views) {
+    shared_screen.viewsUpdated(*observations.views);
+  }
+}
+
 }  // namespace mechanics
 }  // namespace orbital_game_domain_application
 }  // namespace orbital

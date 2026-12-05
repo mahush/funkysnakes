@@ -15,7 +15,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "orbital_loopback/host_composition.hpp"
 #include "orbital_loopback/phone_composition.hpp"
-#include "orbital_recording_players.hpp"
+#include "orbital_recording_ends.hpp"
 #include "test_printers.hpp"
 
 namespace snake {
@@ -105,7 +105,8 @@ struct WholeGame {
 WholeGame playWholeGame(SubmissionsByStep submissions) {
   namespace app = orbital_game_domain_application;
   RecordingPlayers reference_players;
-  app::DomainApplication reference{reference_players, makeFixedRandom()};
+  RecordingSharedScreen reference_shared_screen;
+  app::DomainApplication reference{reference_players, reference_shared_screen, makeFixedRandom()};
 
   RecordingPlayers host_players;
   DirectLink link_a;

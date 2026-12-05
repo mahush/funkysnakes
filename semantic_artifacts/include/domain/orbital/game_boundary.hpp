@@ -27,11 +27,14 @@ namespace game_boundary {
  * interaction a game admits in which phase is the Admission Policy's decision, and what an admitted
  * interaction does is decided by the Authorities it reaches.
  *
- * Its only counterparts are the players, so it has one end with an interface per direction:
- * PlayersEndInbound, implemented by the game, and PlayersEndOutbound, implemented by the players'
- * side. Time passing and randomness are no interactions: no counterpart controls them, so they
- * reach the game as execution inputs from whoever runs it. What they cause, such as steps, the
- * conclusion and the views, still goes out through PlayersEndOutbound.
+ * Its counterparts are the players and the shared screen that shows the game to everyone around it.
+ * Each has an end: the players' end has an interface per direction, PlayersEndInbound, implemented by
+ * the game, and PlayersEndOutbound, implemented by the players' side; the shared screen takes no part
+ * in play, so its end is outbound only, SharedScreenEndOutbound, implemented by the shared screen. The
+ * order of calls across the two ends carries no meaning: a realization may report to them in another
+ * order. Time passing and randomness are no interactions: no counterpart controls them, so they reach
+ * the game as execution inputs from whoever runs it. What they cause, such as steps, the conclusion and
+ * the views, still goes out through the outbound interfaces.
  */
 
 // ============================================================================
@@ -54,7 +57,7 @@ struct Submit {
 };
 
 // ============================================================================
-// Domain System Boundary - players end, outbound
+// Domain System Boundary - players end and shared screen end, outbound
 // ============================================================================
 
 /**
@@ -192,6 +195,65 @@ class PlayersEndOutbound {
    * @param outcome The outcome
    */
   virtual void submissionOutcome(const SubmissionOutcome& outcome) = 0;
+
+  /**
+   * @brief The Order Selection Authority's submission record of an accepted submission
+   *
+   * @param submitted The submission record
+   */
+  virtual void orderSubmitted(const OrderSubmitted& submitted) = 0;
+
+  /**
+   * @brief One arena step ran
+   *
+   * @param step What happened in it
+   */
+  virtual void stepReported(const StepReport& step) = 0;
+
+  /**
+   * @brief The Order Selection Authority's transmission record of an order transmitted at an opportunity
+   *
+   * @param transmitted The transmission record
+   */
+  virtual void orderTransmitted(const OrderTransmitted& transmitted) = 0;
+
+  /**
+   * @brief Executing orders ended because the game concluded; called only when there were any
+   *
+   * @param events Their endings
+   */
+  virtual void ordersEndedWithRound(const ArenaEvents& events) = 0;
+
+  /**
+   * @brief The game concluded
+   *
+   * @param concluded Its result
+   */
+  virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
+
+  /**
+   * @brief Views after an interaction or execution input, once the game started
+   *
+   * @param views The current views
+   */
+  virtual void viewsUpdated(const Views& views) = 0;
+};
+
+// ============================================================================
+// Domain System Boundary - shared screen end
+// ============================================================================
+
+/**
+ * @brief The shared screen's end, outbound: what the game shows to everyone around it
+ *
+ * Implemented by the shared screen. For each interaction or execution input, the game calls these in
+ * order of occurrence: the submission record, every step that ran (oldest first, each followed by the
+ * orders transmitted at its end), the orders that ended with the round, the conclusion, and finally the
+ * views. Outcomes of starts and submissions are the players' alone.
+ */
+class SharedScreenEndOutbound {
+ public:
+  virtual ~SharedScreenEndOutbound() = default;
 
   /**
    * @brief The Order Selection Authority's submission record of an accepted submission
