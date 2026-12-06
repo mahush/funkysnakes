@@ -50,6 +50,8 @@ namespace loopback {
  *   refused as concluded is never shown, and the reference's counterpart is set aside.
  * - Conclusion (2026-12-06): each device reports the conclusion it learned from the host, once, equal to the
  *   reference's, which its one players' end reports for every player.
+ * - Start refusals (2026-12-06, PR #41 review): shown on the shared screen while the game is started where the screen
+ *   is; equal, in order.
  */
 
 /**

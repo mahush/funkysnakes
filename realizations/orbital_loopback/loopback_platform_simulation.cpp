@@ -65,12 +65,12 @@ std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> makeDeviceRecorders(Ob
   return recorders;
 }
 
-// The players' sides of the Platform Application: the host's and each device's
-PlayersSides playersSidesOf(ObservationsRecorder& host,
-                            const std::map<PlayerId, std::unique_ptr<ObservationsRecorder>>& devices) {
-  PlayersSides sides{host, {}};
+// The players' sides of the Platform Application, one per device
+std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>> playersSidesOf(
+    const std::map<PlayerId, std::unique_ptr<ObservationsRecorder>>& devices) {
+  std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>> sides;
   for (const auto& [player, recorder] : devices) {
-    sides.phones.emplace(player, *recorder);
+    sides.emplace(player, *recorder);
   }
   return sides;
 }
@@ -86,11 +86,10 @@ class Simulation : public LinkTransport {
         tie_breaker_{std::move(tie_breaker)},
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
-        host_players_side_{observations_, std::nullopt},
         device_players_sides_{makeDeviceRecorders(observations_)},
         shared_screen_{observations_.shared_screen, false},
         application_{playersOfRun(),
-                     playersSidesOf(host_players_side_, device_players_sides_),
+                     playersSidesOf(device_players_sides_),
                      shared_screen_,
                      *this,
                      makeSeededRandom(inputs.random_seed)} {}
@@ -220,7 +219,6 @@ class Simulation : public LinkTransport {
   std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
 
   Observations observations_;
-  ObservationsRecorder host_players_side_;                                           // What the host reports there
   std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> device_players_sides_;  // What each device reports there
   SharedScreenRecorder shared_screen_;
   PlatformApplication application_;

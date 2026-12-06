@@ -30,7 +30,7 @@ struct TestAccess {
    *
    * Admitted as the Admission Policy decides, like the players' start, and reported through the
    * boundary like it: the views of the started game, or StartRejected with the views of the
-   * unchanged game.
+   * unchanged game, on the shared screen.
    *
    * @param game The game to start
    * @param setup World at round start; its round identity names the game

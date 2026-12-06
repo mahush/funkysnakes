@@ -94,14 +94,10 @@ struct TraceNames {
   OrderNames orders;
 };
 
-// The players' side of the runner: prints the refusals A learns of
+// The players' side of the runner: prints the refused submissions A learns of
 class PrintingPlayers : public game_boundary::PlayersEndOutbound {
  public:
   explicit PrintingPlayers(const TraceNames& names) : names_{names} {}
-
-  void startRejected(const game_boundary::StartRejected& /* rejected */) override {
-    std::cout << "  start rejected: a game already started\n";
-  }
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
     if (std::holds_alternative<game_boundary::SubmissionRejected>(outcome)) {
@@ -123,6 +119,10 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
 class PrintingSharedScreen : public game_boundary::SharedScreenEndOutbound {
  public:
   explicit PrintingSharedScreen(TraceNames& names) : names_{names} {}
+
+  void startRejected(const game_boundary::StartRejected& /* rejected */) override {
+    std::cout << "  start rejected: a game already started\n";
+  }
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
     std::cout << "  " << names_.at_ms << " ms  A selects " << names_.order_name << " to " << point(names_.target)

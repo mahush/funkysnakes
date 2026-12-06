@@ -263,11 +263,10 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
 }
 
 void deliver(const Observations& observations,
-             game_boundary::PlayersEndOutbound& players,
              game_boundary::SharedScreenEndOutbound& shared_screen,
              const std::vector<std::reference_wrapper<placement_link::HostToPhone>>& phones) {
   if (observations.start_rejected) {
-    players.startRejected(*observations.start_rejected);
+    shared_screen.startRejected(*observations.start_rejected);
   }
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);
@@ -299,14 +298,10 @@ void deliver(const Observations& observations,
 
 }  // namespace
 
-HostComposition::HostComposition(game_boundary::PlayersEndOutbound& players,
-                                 game_boundary::SharedScreenEndOutbound& shared_screen,
+HostComposition::HostComposition(game_boundary::SharedScreenEndOutbound& shared_screen,
                                  std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
                                  RandomIntGeneratorFn random_int_fn)
-    : players_{players},
-      shared_screen_{shared_screen},
-      phones_{std::move(phones)},
-      random_int_fn_{std::move(random_int_fn)} {
+    : shared_screen_{shared_screen}, phones_{std::move(phones)}, random_int_fn_{std::move(random_int_fn)} {
   if (!random_int_fn_) {
     throw std::invalid_argument{"a random number source is required"};
   }
@@ -349,7 +344,7 @@ void HostComposition::take(Input input) {
         },
         next);
     state_ = std::move(state);
-    deliver(observations, players_, shared_screen_, phones_);
+    deliver(observations, shared_screen_, phones_);
   }
   reporting_ = false;
 }

@@ -167,6 +167,14 @@ std::string describe(const round_authority::HandoverGranted& handover) {
          " bonus " + std::to_string(handover.bonus);
 }
 
+std::string describe(const game_boundary::StartRejected& rejected) {
+  switch (rejected.reason) {
+    case game_boundary::StartRejectionReason::ALREADY_STARTED:
+      return "start rejected, already started";
+  }
+  return "start rejected";
+}
+
 std::string describe(const round_authority::RoundConcluded& concluded) {
   return "concluded round " + std::to_string(concluded.round.value) + ", " +
          (concluded.result.winner ? "winner " + *concluded.result.winner : std::string{"draw"});

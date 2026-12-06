@@ -94,9 +94,6 @@ inline Observations appendObservations(Observations observations, Observations l
  * @param players The players' side
  */
 inline void deliver(const Observations& observations, game_boundary::PlayersEndOutbound& players) {
-  if (observations.start_rejected) {
-    players.startRejected(*observations.start_rejected);
-  }
   if (observations.submission) {
     players.submissionOutcome(*observations.submission);
   }
@@ -120,6 +117,9 @@ inline void deliver(const Observations& observations, game_boundary::PlayersEndO
  * @param shared_screen The shared screen
  */
 inline void deliver(const Observations& observations, game_boundary::SharedScreenEndOutbound& shared_screen) {
+  if (observations.start_rejected) {
+    shared_screen.startRejected(*observations.start_rejected);
+  }
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);
   }

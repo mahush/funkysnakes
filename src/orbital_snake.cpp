@@ -101,7 +101,6 @@ class NulDroppingCout {
 // The players' side in the terminal: both players watch the shared screen, which shows every outcome in its views
 class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
  public:
-  void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
@@ -111,6 +110,7 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
 // The shared screen in the terminal: it shows the game through its views and lights up granted handovers
 class TerminalSharedScreen : public orbital::game_boundary::SharedScreenEndOutbound {
  public:
+  void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void stepReported(const orbital::game_boundary::StepReport& step) override {
     for (const orbital::round_authority::HandoverGranted& handover : step.handovers) {
