@@ -258,6 +258,17 @@ caller invokes the function belongs in the caller's documentation.
 /** @brief Cancel all pending orders because the round concluded */  // ❌
 ```
 
+**State what holds now, without history**: comments describe the code as it is. How it got there (dates, "amended",
+"previously", "no longer", the PR or review that changed it) belongs in commit messages and PR descriptions, where it
+does not go stale.
+```cpp
+// Correct: the rule as it holds
+// - Start refusals: shown on the shared screen; equal, in order.
+
+// Incorrect: the rule with its history
+// - Start refusals (2026-12-06, PR #41 review): moved to the shared screen; equal, in order.  // ❌
+```
+
 **Inline comments** for implementation details:
 ```cpp
 // Single-line comment for explanation
