@@ -440,18 +440,6 @@ std::string routeText(const std::vector<Direction>& route) {
   return text.empty() ? "-" : text;
 }
 
-const char* prospectText(round_authority::HandoverProspect prospect) {
-  switch (prospect) {
-    case round_authority::HandoverProspect::NONE:
-      return "none";
-    case round_authority::HandoverProspect::CHOOSE_NOW:
-      return "choose now";
-    case round_authority::HandoverProspect::SUCCESSOR_READY:
-      return "successor ready";
-  }
-  return "?";
-}
-
 Lines worldLines(const game_boundary::Views& views) {
   const arena_authority::View& arena = views.arena;
   Lines lines{"step " + std::to_string(arena.step.value) + (arena.ended ? ", ended" : "") + ", board " +
@@ -524,20 +512,19 @@ Lines selectionLines(const game_boundary::Views& views) {
     lines.push_back("transmitted route of " + player + " " + routeText(route));
   }
   for (const auto& [player, prospect] : views.handover_prospects) {
-    lines.push_back("handover prospect of " + player + " " + prospectText(prospect));
+    lines.push_back("handover prospect of " + player + " " + describe(prospect));
   }
   return lines;
 }
 
-// Whether the devices' facts were settled at the step's checkpoint; at or after the concluding step, facts from it on
-// do not count
-bool settled(StepId step, const Checkpoint& checkpoint, const ConcludingStep& concluding) {
+// Whether the devices' facts were settled at the step's checkpoint, given the steps of those that were not; at or after
+// the concluding step, facts from it on do not count
+bool settled(StepId step, const std::vector<StepId>& unsettled, const ConcludingStep& concluding) {
   if (concluding.includes(step)) {
-    return std::all_of(checkpoint.unsettled.begin(), checkpoint.unsettled.end(), [&concluding](StepId unsettled) {
-      return concluding.includes(unsettled);
-    });
+    return std::all_of(
+        unsettled.begin(), unsettled.end(), [&concluding](StepId fact_step) { return concluding.includes(fact_step); });
   }
-  return checkpoint.unsettled.empty();
+  return unsettled.empty();
 }
 
 Lines compareCheckpoints(const SharedScreenObservations& reference,
@@ -568,9 +555,61 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
         appended(std::move(divergences), compareLines(label + ", round", roundLines(expected), roundLines(actual)));
     divergences = appended(std::move(divergences),
                            compareLines(label + ", waiting", waitingLines(expected, step), waitingLines(actual, step)));
-    if (settled(step, in_realization->second, concluding)) {
+    if (settled(step, in_realization->second.unsettled, concluding)) {
       divergences = appended(std::move(divergences),
                              compareLines(label + ", selections", selectionLines(expected), selectionLines(actual)));
+    }
+  }
+  return divergences;
+}
+
+// ----------------------------------------------------------------------------
+// Players' views at the checkpoints
+// ----------------------------------------------------------------------------
+
+// The parts of a player's view that do not depend on the devices' facts
+Lines playerViewTimingLines(const game_boundary::PlayerView& view) {
+  return {"player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
+          std::to_string(view.opportunity_of_submission.value) + ", steps of " +
+          std::to_string(view.step_interval.count()) + "ms"};
+}
+
+// The parts of a player's view that depend on the devices' facts: the selection and the handover prospect
+Lines playerViewSelectionLines(const game_boundary::PlayerView& view) {
+  Lines lines;
+  if (view.selection) {
+    lines.push_back(
+        "selection " + view.selection->order.player + " #" + std::to_string(view.selection->order.id.value) +
+        " of round " + std::to_string(view.selection->order.round.value) + " to " +
+        pointText(view.selection->order.target) + " in step " + std::to_string(view.selection->submitted_at.value) +
+        (view.selection->replaced ? " replacing #" + std::to_string(view.selection->replaced->value) : ""));
+  }
+  lines.push_back("handover prospect " + describe(view.handover_prospect));
+  return lines;
+}
+
+// A player's views at the checkpoints of the steps both runs show, before the concluding step; the parts that depend on
+// the devices' facts only where they were settled
+Lines comparePlayerViews(const PlayerId& player,
+                         const DeviceObservations& reference,
+                         const DeviceObservations& realization,
+                         const ConcludingStep& concluding) {
+  Lines divergences;
+  for (const auto& [step, checkpoint] : realization.checkpoints) {
+    auto in_reference = reference.checkpoints.find(step);
+    if (concluding.includes(step) || in_reference == reference.checkpoints.end()) {
+      continue;
+    }
+    const std::string label = "view of " + player + ", checkpoint " + std::to_string(step.value);
+    const game_boundary::PlayerView& expected = in_reference->second.view;
+    divergences =
+        appended(std::move(divergences),
+                 compareLines(label, playerViewTimingLines(expected), playerViewTimingLines(checkpoint.view)));
+    if (settled(step, checkpoint.unsettled, concluding)) {
+      divergences = appended(
+          std::move(divergences),
+          compareLines(
+              label + ", selection", playerViewSelectionLines(expected), playerViewSelectionLines(checkpoint.view)));
     }
   }
   return divergences;
@@ -680,6 +719,15 @@ Comparison compareSharedScreen(const Observations& reference,
 Comparison compare(const Observations& reference, const Observations& realization) {
   const ConcludingStep concluding{realization.shared_screen};
   Comparison comparison = compareDevices(reference, realization, concluding);
+  for (const auto& [player, device] : reference.devices) {
+    auto in_realization = realization.devices.find(player);
+    comparison.divergences = appended(
+        std::move(comparison.divergences),
+        comparePlayerViews(player,
+                           device,
+                           in_realization != realization.devices.end() ? in_realization->second : DeviceObservations{},
+                           concluding));
+  }
   comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding));
