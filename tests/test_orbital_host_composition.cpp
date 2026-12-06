@@ -502,9 +502,11 @@ TEST_F(HostCompositionTest, RecordsRoundConcludedReceiptAfterConclusion) {
       PLAYER_A, 1, Point{12, 8}, transmission_schedule_policy::opportunitiesOfRound().back().value);
   host_.forward(transmitted);
 
-  // Then: its receipt is recorded with the refusal ROUND_CONCLUDED, and nothing waits
+  // Then: its receipt is recorded with the refusal ROUND_CONCLUDED, nothing waits, and the shared screen does not show
+  //       the record
   EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Refusal::ROUND_CONCLUDED, {}}}));
   EXPECT_TRUE(shared_screen_.views->transmitted.empty());
+  EXPECT_TRUE(shared_screen_.transmitted.empty());
 }
 
 /// @brief A transmission can reach a host that has not started, e.g. after a restart; it takes no effect
