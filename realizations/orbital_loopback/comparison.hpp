@@ -40,14 +40,16 @@ namespace loopback {
  *   are compared only once the devices' facts are settled: none in flight and none arrived from a later step; at C,
  *   facts from step C on do not count.
  *
- * Amended with the author (2026-12-05), when the shared screen became a counterpart with an end of its own, before any
- * run compared it: steps, the orders ended with the round and views are shown on the shared screen only, so they are
- * compared there; the players' end keeps the devices' facts, the conclusion among them. Each device reports the
- * conclusion it learned from the host, once, equal to the reference's, which its one players' end reports for every
- * player. The shared screen's submission and
- * transmission records: per player, in order, equal; the realization's from step C on are set aside. The host shows a
- * record once received, so a submission record it refused as concluded is never shown, and the reference's
- * counterpart is set aside.
+ * Amended with the author when the shared screen became a counterpart with an end of its own, each rule before any run
+ * compared it:
+ * - Ends (2026-12-05): steps, the orders ended with the round and the views are shown on the shared screen only, so
+ *   they are compared there; the players' end keeps the devices' facts. A device's facts are those it reported,
+ *   whichever player they name.
+ * - Shared screen's records (2026-12-05): its submission and transmission records per player, in order, equal; the
+ *   realization's from step C on are set aside. The host shows a record once received, so a submission record it
+ *   refused as concluded is never shown, and the reference's counterpart is set aside.
+ * - Conclusion (2026-12-06): each device reports the conclusion it learned from the host, once, equal to the
+ *   reference's, which its one players' end reports for every player.
  */
 
 /**
