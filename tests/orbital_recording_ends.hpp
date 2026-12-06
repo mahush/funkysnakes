@@ -38,6 +38,11 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     conclusions.push_back(concluded);
   }
 
+  void viewUpdated(const game_boundary::PlayerView& updated) override {
+    calls.push_back("viewUpdated");
+    view = updated;
+  }
+
   /**
    * @brief Forget everything recorded so far, so that only what follows is observed
    */
@@ -48,6 +53,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     submitted.clear();
     transmitted.clear();
     conclusions.clear();
+    view.reset();
   }
 
   std::vector<std::string> calls;  // Names of the outbound calls, in the order they were made
@@ -56,6 +62,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   std::vector<OrderSubmitted> submitted;
   std::vector<OrderTransmitted> transmitted;
   std::vector<round_authority::RoundConcluded> conclusions;
+  std::optional<game_boundary::PlayerView> view;  // The latest view of the player
 };
 
 /**

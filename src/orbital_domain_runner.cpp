@@ -114,6 +114,7 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
   void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
   void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
   void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
+  void viewUpdated(const game_boundary::PlayerView& /* view */) override {}
 
  private:
   const TraceNames& names_;

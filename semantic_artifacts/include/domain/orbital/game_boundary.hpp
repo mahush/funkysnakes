@@ -145,6 +145,28 @@ struct Views {
   std::map<PlayerId, round_authority::HandoverProspect> handover_prospects;  // What choosing a successor earns now
 };
 
+/**
+ * @brief Current view of one player, whose snake is alive: the player's selection, what choosing a successor would
+ *        earn now and when the next opportunity sends a selection made now
+ *
+ * Each field is one owner's answer for the player. A presentation, such as a countdown to the opportunity, is a
+ * projection of this view; it owns no meaning of its own and does not ask the Authorities or Policies itself.
+ */
+struct PlayerView {
+  PlayerId player;
+  std::optional<order_selection_authority::Selection> selection;  // The player's selection, if any
+  round_authority::HandoverProspect handover_prospect;  // What choosing a successor earns now (Round Authority)
+  StepId step;                                          // Last step that ran (Arena Authority)
+  StepId opportunity_of_submission;  // Opportunity that sends a selection made now (Transmission Schedule Policy)
+  std::chrono::milliseconds step_interval;  // Interval between arena steps (Pacing Policy)
+
+  bool operator==(const PlayerView& other) const {
+    return player == other.player && selection == other.selection && handover_prospect == other.handover_prospect &&
+           step == other.step && opportunity_of_submission == other.opportunity_of_submission &&
+           step_interval == other.step_interval;
+  }
+};
+
 // ============================================================================
 // Domain System Boundary - players end, interfaces
 // ============================================================================
@@ -179,11 +201,11 @@ class PlayersEndInbound {
 /**
  * @brief The players' end, outbound: what a player learns from the game
  *
- * Implemented by a player's side, which learns the facts that name its player and the conclusion. For
- * each interaction or execution input, the game calls these in order of occurrence: a refused start, the
- * submission outcome, the submission record, the orders transmitted at the end of every step that ran
- * (oldest first), and the conclusion. Steps, the orders that ended with the round and the views are the
- * shared screen's.
+ * Implemented by a player's side, which learns the facts that name its player, the conclusion and the
+ * player's view. For each interaction or execution input, the game calls these in order of occurrence: a
+ * refused start, the submission outcome, the submission record, the orders transmitted at the end of every
+ * step that ran (oldest first), the conclusion, and finally the player's view. Steps, the orders that
+ * ended with the round and the views of the whole game are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
@@ -223,6 +245,14 @@ class PlayersEndOutbound {
    * @param concluded Its result
    */
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
+
+  /**
+   * @brief The player's view after an interaction or execution input, once the game started, while the player's
+   *        snake is alive (Arena Authority)
+   *
+   * @param view The player's current view
+   */
+  virtual void viewUpdated(const PlayerView& view) = 0;
 };
 
 /**
