@@ -55,7 +55,8 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
                                          const game_boundary::PlayersEndOutboundByPlayer& players,
                                          game_boundary::SharedScreenEndOutbound& shared_screen,
                                          LinkTransport& transport,
-                                         RandomIntGeneratorFn random_int_fn) {
+                                         RandomIntGeneratorFn random_int_fn)
+    : ExecutionInterface{std::move(random_int_fn)} {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
   std::set<PlayerId> composed;
   for (const PlayerId& player : phones) {
@@ -79,23 +80,28 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
   if (composed != players_of_game) {
     throw std::invalid_argument{"the players with a phone are the players of the game"};
   }
-  host_ = std::make_unique<HostComposition>(shared_screen, std::move(downlinks), std::move(random_int_fn));
+  host_ = std::make_unique<HostComposition>(shared_screen, std::move(downlinks), randomIntFn());
 }
 
 PlatformApplication::~PlatformApplication() = default;
 
-void PlatformApplication::start(const game_boundary::Start& start, std::chrono::milliseconds host_time) {
-  host_->start(start, host_time);
+void PlatformApplication::start(const game_boundary::Start& start) { host_->start(start, host_time_); }
+
+void PlatformApplication::submit(const game_boundary::Submit& submit) {
+  phoneOf(submit.player).submit(submit.target, host_time_);
+}
+
+void PlatformApplication::elapse(const game_execution_interface::TimeElapsed& elapsed) {
+  if (elapsed.duration < std::chrono::milliseconds{0}) {
+    throw std::invalid_argument{"elapsed time must not be negative"};
+  }
+  host_time_ += elapsed.duration;
 }
 
 void PlatformApplication::runDueSteps(std::chrono::milliseconds host_time) { host_->runDueSteps(host_time); }
 
 void PlatformApplication::transmitAtDueOpportunities(const PlayerId& player, std::chrono::milliseconds host_time) {
   phones_.at(player)->transmitAtDueOpportunities(host_time);
-}
-
-void PlatformApplication::submit(const PlayerId& player, Point target, std::chrono::milliseconds host_time) {
-  phoneOf(player).submit(target, host_time);
 }
 
 PhoneComposition& PlatformApplication::phoneOf(const PlayerId& player) const {

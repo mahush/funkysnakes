@@ -1,8 +1,9 @@
 # Orbital loopback realization
 
 Orbital Orders played by a host and one device per player in one process, connected by in-process links. The
-Platform Application composes the host and the phones for this topology, free of clocks and transport; the loopback
-platform simulation supplies it time and carries its link messages under varied timing. Its counterpart, the domain
+Platform Application composes the host and the phones for this topology, free of transport, and offers the same two
+interfaces as the Domain Application; the loopback platform simulation supplies it time and carries its link messages
+under varied timing. Its counterpart, the domain
 execution simulation, lets time pass for the Domain Application. Conformance runs play the same inputs over both, and a
 comparison reports where their observations differ.
 
@@ -20,7 +21,7 @@ This page is an overview only. The rules and their reasons are stated in the hea
   |                                                            |    |                                 |
   | +- Platform Application ---------------------------------+ |    | +- Domain Application --------+ |
   | | phone A <--- link ---> host <--- link ---> phone B     | |    | | one process, no links,      | |
-  | | no clock, no transport                                 | |    | | one logical clock           | |
+  | | no transport                                           | |    | | one logical clock           | |
   | +--------------------------------------------------------+ |    | +-----------------------------+ |
   |                                                            |    |                                 |
   +------------------------------------------------------------+    +---------------------------------+
