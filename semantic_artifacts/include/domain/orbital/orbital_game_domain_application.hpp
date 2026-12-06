@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <deque>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -88,6 +89,7 @@ struct State {
   std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
   std::optional<round_authority::State> game;
   VirtualClock clock;
+  std::map<PlayerId, round_authority::HandoverProspect> reported_prospects;  // Prospect last reported to each player
 };
 
 /**

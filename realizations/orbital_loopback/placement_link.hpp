@@ -39,17 +39,9 @@ namespace placement_link {
 struct GameStarted {
   RoundId round;
   std::chrono::milliseconds t0;  // Host game clock when the game started: when the player's start reached the host
-  // The device's player's handover prospect at the start (Round Authority); empty if the player has none
-  std::optional<round_authority::HandoverProspect> prospect;
-};
-
-/**
- * @brief What choosing a successor would earn the device's player now, as the Round Authority answers on the host;
- *        told when the answer changed
- */
-struct HandoverProspectUpdated {
-  // Empty while the player's snake is not alive (Arena Authority), so the player has no view
-  std::optional<round_authority::HandoverProspect> prospect;
+  // The device's player's handover prospect from the start on (Round Authority); empty if the player has no snake in
+  // the game
+  std::optional<game_boundary::HandoverProspectView> prospect;
 };
 
 /**
@@ -65,7 +57,7 @@ struct LinkMessage {
                OrderTransmitted,
                GameStarted,
                game_boundary::StartRejected,
-               HandoverProspectUpdated,
+               game_boundary::HandoverProspectView,
                round_authority::RoundConcluded>
       message;
 };
@@ -112,9 +104,9 @@ class HostToPhone {
   virtual void startRejected(const game_boundary::StartRejected& rejected) = 0;
 
   /**
-   * @brief The handover prospect of the device's player changed
+   * @brief The handover prospect of the device's player changed, as the Round Authority answers on the host
    */
-  virtual void handoverProspectUpdated(const HandoverProspectUpdated& updated) = 0;
+  virtual void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) = 0;
 
   /**
    * @brief The Round Authority concluded the round

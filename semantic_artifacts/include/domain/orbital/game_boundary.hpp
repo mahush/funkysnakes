@@ -146,24 +146,38 @@ struct Views {
 };
 
 /**
- * @brief Current view of one player, whose snake is alive: the player's selection, what choosing a successor would
- *        earn now and when the next opportunity sends a selection made now
+ * @brief Current view of one player's selection: the selection and when the next opportunity sends a selection made
+ *        now
  *
  * Each field is one owner's answer for the player. A presentation, such as a countdown to the opportunity, is a
  * projection of this view; it owns no meaning of its own and does not ask the Authorities or Policies itself.
  */
-struct PlayerView {
+struct SelectionView {
   PlayerId player;
   std::optional<order_selection_authority::Selection> selection;  // The player's selection, if any
-  round_authority::HandoverProspect handover_prospect;  // What choosing a successor earns now (Round Authority)
-  StepId step;                                          // Last step that ran (Arena Authority)
+  StepId step;                                                    // Last step that ran (Arena Authority)
   StepId opportunity_of_submission;  // Opportunity that sends a selection made now (Transmission Schedule Policy)
   std::chrono::milliseconds step_interval;  // Interval between arena steps (Pacing Policy)
 
-  bool operator==(const PlayerView& other) const {
-    return player == other.player && selection == other.selection && handover_prospect == other.handover_prospect &&
-           step == other.step && opportunity_of_submission == other.opportunity_of_submission &&
-           step_interval == other.step_interval;
+  bool operator==(const SelectionView& other) const {
+    return player == other.player && selection == other.selection && step == other.step &&
+           opportunity_of_submission == other.opportunity_of_submission && step_interval == other.step_interval;
+  }
+};
+
+/**
+ * @brief What choosing a successor earns one player from a step on, until a later view of the player
+ *
+ * A presentation is a projection of this view; it owns no meaning of its own and does not ask the Round Authority
+ * itself.
+ */
+struct HandoverProspectView {
+  PlayerId player;
+  StepId step;                                 // Last step that ran when the prospect began to hold (Arena Authority)
+  round_authority::HandoverProspect prospect;  // What choosing a successor earns (Round Authority)
+
+  bool operator==(const HandoverProspectView& other) const {
+    return player == other.player && step == other.step && prospect == other.prospect;
   }
 };
 
@@ -202,9 +216,10 @@ class PlayersEndInbound {
  * @brief The players' end, outbound: what a player learns from the game
  *
  * Implemented by a player's side, which learns the facts that name its player, the conclusion and the
- * player's view. For each interaction or execution input, the game calls these in order of occurrence: a
+ * player's views. For each interaction or execution input, the game calls these in order of occurrence: a
  * refused start, the submission outcome, the submission record, the orders transmitted at the end of every
- * step that ran (oldest first), the conclusion, and finally the player's view. Steps, the orders that
+ * step that ran (oldest first), the conclusion, the view of the selection and finally a changed handover
+ * prospect. Steps, the orders that
  * ended with the round and the views of the whole game are the shared screen's.
  */
 class PlayersEndOutbound {
@@ -247,12 +262,18 @@ class PlayersEndOutbound {
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 
   /**
-   * @brief The player's view after an interaction or execution input, once the game started, while the player's
-   *        snake is alive (Arena Authority)
+   * @brief The view of the player's selection after an interaction or execution input, once the game started
    *
-   * @param view The player's current view
+   * @param view The current view of the player's selection
    */
-  virtual void viewUpdated(const PlayerView& view) = 0;
+  virtual void selectionViewUpdated(const SelectionView& view) = 0;
+
+  /**
+   * @brief The player's handover prospect, once the game started: the first with the start, then each change
+   *
+   * @param view The prospect and the step from which it holds
+   */
+  virtual void handoverProspectUpdated(const HandoverProspectView& view) = 0;
 };
 
 /**

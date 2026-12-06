@@ -68,9 +68,9 @@ struct RecordingPhone : placement_link::HostToPhone {
   }
 
   // Kept out of the calls shared with the shared screen, which the prospects follow
-  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated) override {
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
     device_calls.push_back("handoverProspectUpdated");
-    prospects.push_back(updated.prospect);
+    prospects.push_back(view);
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
@@ -85,7 +85,7 @@ struct RecordingPhone : placement_link::HostToPhone {
   std::vector<GameStarted> starts;
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::vector<std::optional<round_authority::HandoverProspect>> prospects;  // The prospects told, in order
+  std::vector<game_boundary::HandoverProspectView> prospects;  // The prospects told, in order
 };
 
 // A shared screen that forwards a submission record to the host as soon as it shows the first step
@@ -381,11 +381,13 @@ TEST_F(HostCompositionTest, TellsEachDeviceItsPlayersProspectWithStart) {
   // When: the host starts the game
   startGame();
 
-  // Then: each device learns of the start only, with its player having no handover prospect yet
+  // Then: each device learns of the start only, with its player having no handover prospect from step 0 on
   EXPECT_EQ(phone_a_.device_calls, (std::vector<std::string>{"gameStarted"}));
-  EXPECT_EQ(phone_a_.starts.front().prospect, HandoverProspect::NONE);
+  EXPECT_EQ(phone_a_.starts.front().prospect,
+            (game_boundary::HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}));
   EXPECT_EQ(phone_b_.device_calls, (std::vector<std::string>{"gameStarted"}));
-  EXPECT_EQ(phone_b_.starts.front().prospect, HandoverProspect::NONE);
+  EXPECT_EQ(phone_b_.starts.front().prospect,
+            (game_boundary::HandoverProspectView{PLAYER_B, StepId{0}, HandoverProspect::NONE}));
 }
 
 /// @brief A device learns its player's prospect when the Round Authority's answer changes, not after every step
@@ -397,8 +399,10 @@ TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
   // When: steps 1 to 3 run, and the order executes from step 2 on
   runSteps(3);
 
-  // Then: A's device learns that a successor chosen now would hand over; B's device, whose prospect stayed, nothing
-  EXPECT_EQ(phone_a_.prospects, (std::vector<std::optional<HandoverProspect>>{HandoverProspect::CHOOSE_NOW}));
+  // Then: A's device learns that a successor chosen from step 2 on would hand over; B's device, whose prospect stayed,
+  // nothing
+  EXPECT_EQ(phone_a_.prospects,
+            (std::vector<game_boundary::HandoverProspectView>{{PLAYER_A, StepId{2}, HandoverProspect::CHOOSE_NOW}}));
   EXPECT_TRUE(phone_b_.prospects.empty());
 }
 

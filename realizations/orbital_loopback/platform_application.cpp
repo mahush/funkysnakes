@@ -50,8 +50,8 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
     transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, rejected});
   }
 
-  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated) override {
-    transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, updated});
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
+    transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, view});
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
@@ -139,8 +139,8 @@ void PlatformApplication::deliver(const LinkMessage& message) {
           phones_.at(message.phone)->gameStarted(fact);
         } else if constexpr (std::is_same_v<TFact, game_boundary::StartRejected>) {
           phones_.at(message.phone)->startRejected(fact);
-        } else if constexpr (std::is_same_v<TFact, placement_link::HandoverProspectUpdated>) {
-          phones_.at(message.phone)->handoverProspectUpdated(fact, host_time_);
+        } else if constexpr (std::is_same_v<TFact, game_boundary::HandoverProspectView>) {
+          phones_.at(message.phone)->handoverProspectUpdated(fact);
         } else if constexpr (std::is_same_v<TFact, round_authority::RoundConcluded>) {
           phones_.at(message.phone)->concluded(fact);
         } else {

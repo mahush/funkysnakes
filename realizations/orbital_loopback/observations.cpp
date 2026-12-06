@@ -188,7 +188,7 @@ std::string describe(round_authority::HandoverProspect prospect) {
   return "?";
 }
 
-std::string describe(const game_boundary::PlayerView& view) {
+std::string describe(const game_boundary::SelectionView& view) {
   std::string selection = "no selection";
   if (view.selection) {
     selection = "selection " + orderText(view.selection->order.player, view.selection->order.id) + " of round " +
@@ -196,9 +196,13 @@ std::string describe(const game_boundary::PlayerView& view) {
                 " in step " + stepText(view.selection->submitted_at) + " replacing " +
                 optionalOrderText(view.selection->replaced);
   }
-  return "view of " + view.player + " after step " + stepText(view.step) + ": " + selection + ", handover prospect " +
-         describe(view.handover_prospect) + ", opportunity in step " + stepText(view.opportunity_of_submission) +
-         ", steps of " + std::to_string(view.step_interval.count()) + "ms";
+  return "selection view of " + view.player + " after step " + stepText(view.step) + ": " + selection +
+         ", opportunity in step " + stepText(view.opportunity_of_submission) + ", steps of " +
+         std::to_string(view.step_interval.count()) + "ms";
+}
+
+std::string describe(const game_boundary::HandoverProspectView& view) {
+  return "handover prospect of " + view.player + " from step " + stepText(view.step) + ": " + describe(view.prospect);
 }
 
 std::string describe(const SubmissionReceipt& receipt) {

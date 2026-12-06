@@ -51,8 +51,8 @@ struct DirectDownlink : placement_link::HostToPhone {
 
   void gameStarted(const placement_link::GameStarted& started) override { device.gameStarted(started); }
   void startRejected(const game_boundary::StartRejected& rejected) override { device.startRejected(rejected); }
-  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated) override {
-    device.handoverProspectUpdated(updated, host_time);
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
+    device.handoverProspectUpdated(view);
   }
   void concluded(const round_authority::RoundConcluded& concluded) override { device.concluded(concluded); }
 

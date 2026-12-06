@@ -1,6 +1,7 @@
 #include "domain/orbital/orbital_game_domain_application.hpp"
 
 #include <algorithm>
+#include <set>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -81,10 +82,11 @@ std::map<PlayerId, StepId> expectedCompletions(const arena_authority::State& are
 // executing order (Arena Authority), selection (Order Selection Authority) and transmitted orders
 std::map<PlayerId, round_authority::HandoverProspect> handoverProspects(
     const State& state,
+    const std::set<PlayerId>& players,
     const order_selection_authority::View& selections,
     const std::map<PlayerId, StepId>& completions) {
   std::map<PlayerId, round_authority::HandoverProspect> prospects;
-  for (const PlayerId& player : arena_authority::alivePlayers(*state.arena)) {
+  for (const PlayerId& player : players) {
     round_authority::ProspectContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
     if (auto completion = completions.find(player); completion != completions.end()) {
@@ -103,40 +105,69 @@ std::map<PlayerId, round_authority::HandoverProspect> handoverProspects(
   return prospects;
 }
 
-// The view of each player whose snake is alive (Arena Authority): the player's selection (Order Selection Authority),
-// handover prospect (Round Authority), the last step (Arena Authority) and the opportunity that sends a selection made
-// after it (Transmission Schedule Policy)
-std::vector<game_boundary::PlayerView> playerViewsOf(
-    const State& state,
-    const order_selection_authority::View& selections,
-    const std::map<PlayerId, round_authority::HandoverProspect>& prospects) {
+// The players of the game (Round Authority)
+std::set<PlayerId> playersOf(const round_authority::State& game) {
+  std::set<PlayerId> players;
+  for (const auto& [player, score] : round_authority::view(game).players) {
+    players.insert(player);
+  }
+  return players;
+}
+
+// The view of each player's selection (Order Selection Authority): the last step (Arena Authority) and the opportunity
+// that sends a selection made after it (Transmission Schedule Policy)
+std::vector<game_boundary::SelectionView> selectionViewsOf(const State& state,
+                                                           const std::set<PlayerId>& players,
+                                                           const order_selection_authority::View& selections) {
   const StepId step = arena_authority::lastCompletedStep(*state.arena);
-  std::vector<game_boundary::PlayerView> views;
-  for (const PlayerId& player : arena_authority::alivePlayers(*state.arena)) {
+  std::vector<game_boundary::SelectionView> views;
+  for (const PlayerId& player : players) {
     std::optional<order_selection_authority::Selection> selection;
     if (auto selected = selections.selections.find(player); selected != selections.selections.end()) {
       selection = selected->second;
     }
-    views.push_back(game_boundary::PlayerView{player,
-                                              std::move(selection),
-                                              prospects.at(player),
-                                              step,
-                                              transmission_schedule_policy::opportunityOfSubmission(step),
-                                              pacing_policy::STEP_INTERVAL});
+    views.push_back(game_boundary::SelectionView{player,
+                                                 std::move(selection),
+                                                 step,
+                                                 transmission_schedule_policy::opportunityOfSubmission(step),
+                                                 pacing_policy::STEP_INTERVAL});
   }
   return views;
 }
 
-Observations withViews(Observations observations, const State& state) {
+// Each player's handover prospect that differs from the one last reported, from the last step on (Arena Authority),
+// together with the prospects reported then
+std::tuple<std::map<PlayerId, round_authority::HandoverProspect>, std::vector<game_boundary::HandoverProspectView>>
+changedProspects(std::map<PlayerId, round_authority::HandoverProspect> reported,
+                 const std::map<PlayerId, round_authority::HandoverProspect>& prospects,
+                 StepId step) {
+  std::vector<game_boundary::HandoverProspectView> views;
+  for (const auto& [player, prospect] : prospects) {
+    if (auto last = reported.find(player); last == reported.end() || last->second != prospect) {
+      reported[player] = prospect;
+      views.push_back(game_boundary::HandoverProspectView{player, step, prospect});
+    }
+  }
+  return {std::move(reported), std::move(views)};
+}
+
+std::tuple<State, Observations> withViews(State state, Observations observations) {
   if (isStarted(state)) {
+    const std::set<PlayerId> players = playersOf(*state.game);
     order_selection_authority::View selections = order_selection_authority::view(*state.selections);
     std::map<PlayerId, std::vector<Direction>> selected_routes =
         routesTo(*state.arena, mechanics::selectedTargets(selections));
     std::map<PlayerId, std::vector<Direction>> transmitted_routes =
         routesTo(*state.arena, mechanics::transmittedTargets(state.transmitted));
     std::map<PlayerId, StepId> completions = expectedCompletions(*state.arena);
-    std::map<PlayerId, round_authority::HandoverProspect> prospects = handoverProspects(state, selections, completions);
-    observations.player_views = playerViewsOf(state, selections, prospects);
+    std::map<PlayerId, round_authority::HandoverProspect> prospects =
+        handoverProspects(state, arena_authority::alivePlayers(*state.arena), selections, completions);
+    observations.selection_views = selectionViewsOf(state, players, selections);
+    auto [reported, prospect_views] = changedProspects(std::move(state.reported_prospects),
+                                                       handoverProspects(state, players, selections, completions),
+                                                       arena_authority::lastCompletedStep(*state.arena));
+    state.reported_prospects = std::move(reported);
+    observations.prospect_views = std::move(prospect_views);
     observations.views = Views{arena_authority::view(*state.arena),
                                std::move(selections),
                                state.transmitted,
@@ -149,7 +180,7 @@ Observations withViews(Observations observations, const State& state) {
                                std::move(transmitted_routes),
                                std::move(prospects)};
   }
-  return observations;
+  return {std::move(state), std::move(observations)};
 }
 
 std::vector<PlayerId> playersOf(const arena_authority::RoundSetup& setup) {
@@ -216,8 +247,7 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
   if (std::optional<game_boundary::StartRejectionReason> reason = admission_policy::startRejectionIn(phaseOf(state))) {
     Observations observations;
     observations.start_rejected = StartRejected{player, *reason};
-    observations = withViews(std::move(observations), state);
-    return {std::move(state), std::move(observations)};
+    return withViews(std::move(state), std::move(observations));
   }
 
   state.arena = arena_authority::startRound(random_int_fn, setup);
@@ -225,8 +255,8 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
   state.transmitted.clear();
   state.game = round_authority::startRound(setup.round, playersOf(setup));
   state.clock = VirtualClock{};
-  Observations observations = withViews({}, state);
-  return {std::move(state), std::move(observations)};
+  state.reported_prospects.clear();
+  return withViews(std::move(state), {});
 }
 
 std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn, State state, const Start& start) {
@@ -241,8 +271,7 @@ std::tuple<State, Observations> apply(State state, const Submit& submit) {
   if (std::optional<game_boundary::SubmissionRejectionReason> reason =
           admission_policy::submissionRejectionIn(phaseOf(state))) {
     observations.submission = SubmissionRejected{submit.player, *reason};
-    observations = withViews(std::move(observations), state);
-    return {std::move(state), std::move(observations)};
+    return withViews(std::move(state), std::move(observations));
   }
 
   auto [selections, submitted] = order_selection_authority::submit(
@@ -251,8 +280,7 @@ std::tuple<State, Observations> apply(State state, const Submit& submit) {
   state.selections = std::move(selections);
   observations.submission = SubmissionAccepted{submitted.player, submitted.order, submitted.submitted_at};
   observations.submitted = submitted;
-  observations = withViews(std::move(observations), state);
-  return {std::move(state), std::move(observations)};
+  return withViews(std::move(state), std::move(observations));
 }
 
 // Elapsed time is not negative here; DomainApplication::elapse refuses negative time
@@ -275,8 +303,7 @@ std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn,
     state.clock.now = until;
   }
 
-  observations = withViews(std::move(observations), state);
-  return {std::move(state), std::move(observations)};
+  return withViews(std::move(state), std::move(observations));
 }
 
 // The transition each kind of input takes
