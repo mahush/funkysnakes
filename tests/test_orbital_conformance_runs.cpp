@@ -335,6 +335,29 @@ TEST_P(OrbitalConformanceRunsJitter, AgreesWithDomainApplicationOverHandoverChai
                                    << joinedLines(comparison.divergences);
 }
 
+/// @brief Any player of the game may start it: B's start reaches the host over B's own link
+TEST_P(OrbitalConformanceRunsJitter, AgreesWithDomainApplicationWhenPlayerBStarts) {
+  // When: player B starts the game, which runs in the Domain Application and over the loopback with seeded jitter
+  Inputs inputs = makeWholeGame(GetParam());
+  inputs.starter = PLAYER_B;
+  const Timing timing = makeJitter(GetParam());
+  const Observations realization = playInPlatformApplication(inputs, timing);
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the timing is within the contract, B's phone sent the start, and the observations agree
+  ASSERT_TRUE(keepsTimingContract(inputs, timing));
+  EXPECT_EQ(std::count_if(realization.link_log.begin(),
+                          realization.link_log.end(),
+                          [](const std::string& line) {
+                            return line.find(std::string{PLAYER_B} + " to host: start of " + PLAYER_B) !=
+                                   std::string::npos;
+                          }),
+            1)
+      << joinedLines(realization.link_log);
+  EXPECT_TRUE(comparison.agrees()) << "random seed and variation seed " << GetParam() << "\n"
+                                   << joinedLines(comparison.divergences);
+}
+
 INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalConformanceRunsJitter, ::testing::Range(1U, 21U));
 
 /// @brief Same seeds, same run: a failing seed replays exactly
