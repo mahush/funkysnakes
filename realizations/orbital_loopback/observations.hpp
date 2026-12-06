@@ -27,13 +27,12 @@ namespace loopback {
  */
 
 /**
- * @brief A player's view at the end of a step: the latest one the player's side was shown of the step
+ * @brief The view of a player's selection at the end of a step: the latest one the player's side was shown of the step
  */
-struct PlayerViewCheckpoint {
-  game_boundary::PlayerView view;
-  // Steps of the devices' facts unsettled at the host's checkpoint of the step, and the next step if the device had not
-  // yet learned the host's last handover prospect before it, or already learned a later one; none in the Domain
-  // Application, where nothing is in flight
+struct SelectionViewCheckpoint {
+  game_boundary::SelectionView view;
+  // Steps of the devices' facts unsettled at the host's checkpoint of the step; none in the Domain Application, where
+  // nothing is in flight
   std::vector<StepId> unsettled;
 };
 
@@ -46,7 +45,8 @@ struct DeviceObservations {
   std::vector<OrderSubmitted> submitted;                       // Submission records, in order
   std::vector<OrderTransmitted> transmitted;                   // Transmission records, in order
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::map<StepId, PlayerViewCheckpoint> checkpoints;  // The player's views, by the last step each shows
+  std::map<StepId, SelectionViewCheckpoint> selection_checkpoints;  // Views of the selection, by the step each shows
+  std::vector<game_boundary::HandoverProspectView> prospects;       // The player's handover prospects, in order
 };
 
 /**
@@ -112,8 +112,12 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
 
   // A view becomes the checkpoint of the step it shows
-  void viewUpdated(const game_boundary::PlayerView& view) override {
-    side().checkpoints.insert_or_assign(view.step, PlayerViewCheckpoint{view, {}});
+  void selectionViewUpdated(const game_boundary::SelectionView& view) override {
+    side().selection_checkpoints.insert_or_assign(view.step, SelectionViewCheckpoint{view, {}});
+  }
+
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
+    side().prospects.push_back(view);
   }
 
  private:
@@ -189,7 +193,8 @@ std::string describe(const ArenaEvent& event);
 std::string describe(const round_authority::HandoverGranted& handover);
 std::string describe(const round_authority::RoundConcluded& concluded);
 std::string describe(round_authority::HandoverProspect prospect);
-std::string describe(const game_boundary::PlayerView& view);
+std::string describe(const game_boundary::SelectionView& view);
+std::string describe(const game_boundary::HandoverProspectView& view);
 std::string describe(const SubmissionReceipt& receipt);
 std::string describe(const TransmissionReceipt& receipt);
 std::string describe(const platform::phone_fact_reception_authority::LateTransmission& late);

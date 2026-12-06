@@ -35,8 +35,9 @@ struct Observations {
   std::vector<StepObservations> steps;      // Every step that ran, oldest first
   ArenaEvents end_of_round_events;          // Orders ended because the game concluded
   std::optional<round_authority::RoundConcluded> concluded;
-  std::optional<game_boundary::Views> views;            // Views after the interaction, once started
-  std::vector<game_boundary::PlayerView> player_views;  // Each living snake's player's view, once started
+  std::optional<game_boundary::Views> views;                        // Views after the interaction, once started
+  std::vector<game_boundary::SelectionView> selection_views;        // Each player's view of the selection, once started
+  std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each changed handover prospect
 };
 
 /**
@@ -122,8 +123,11 @@ inline void deliver(const Observations& observations, const game_boundary::Playe
       side.get().concluded(*observations.concluded);
     }
   }
-  for (const game_boundary::PlayerView& view : observations.player_views) {
-    players.at(view.player).get().viewUpdated(view);
+  for (const game_boundary::SelectionView& view : observations.selection_views) {
+    players.at(view.player).get().selectionViewUpdated(view);
+  }
+  for (const game_boundary::HandoverProspectView& view : observations.prospect_views) {
+    players.at(view.player).get().handoverProspectUpdated(view);
   }
 }
 

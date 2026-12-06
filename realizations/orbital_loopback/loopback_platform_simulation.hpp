@@ -39,9 +39,8 @@ namespace loopback {
  *   guarantee), whatever the delays.
  * Of events due at the same time, a TieBreaker picks the next: drawn from the variation seed, or following the picks
  * of an enumeration. A handover prospect the host tells a phone takes part in no tie: due at the same time as other
- * events, it arrives first. Its order against them changes no observation compared: the prospect changes nothing the
- * phone does but its views, its arrival is an input after which the phone shows a view, and events at the same time
- * fall in the same step, so the phone's last view of the step shows the prospect in either order.
+ * events, it arrives first. Its order against them changes no observation compared: the prospect changes nothing else
+ * the phone does, and it names the step from which it holds, whenever it arrives.
  */
 
 /**

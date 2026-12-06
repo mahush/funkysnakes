@@ -25,10 +25,7 @@ void PhoneComposition::start(const game_boundary::Start& start) { take(start); }
 
 void PhoneComposition::startRejected(const game_boundary::StartRejected& rejected) { take(rejected); }
 
-void PhoneComposition::handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated,
-                                               std::chrono::milliseconds host_time) {
-  take(ProspectAt{updated, host_time});
-}
+void PhoneComposition::handoverProspectUpdated(const game_boundary::HandoverProspectView& view) { take(view); }
 
 void PhoneComposition::concluded(const round_authority::RoundConcluded& concluded) { take(concluded); }
 
@@ -61,13 +58,12 @@ void PhoneComposition::take(Input input) {
             takeConcluded(item);
           } else if constexpr (std::is_same_v<TInput, DueOpportunitiesAt>) {
             takeDueOpportunities(item.host_time);
-            reportViewAt(item.host_time);
+            reportSelectionViewAt(item.host_time);
           } else if constexpr (std::is_same_v<TInput, SubmitAt>) {
             takeSubmission(item.target, item.host_time);
-            reportViewAt(item.host_time);
+            reportSelectionViewAt(item.host_time);
           } else {
-            prospect_ = item.updated.prospect;
-            reportViewAt(item.host_time);
+            takeProspect(item);
           }
         },
         next);
@@ -80,9 +76,18 @@ void PhoneComposition::takeGameStarted(const placement_link::GameStarted& starte
     return;
   }
   game_ = started;
-  prospect_ = started.prospect;
   selections_ = order_selection_authority::startRound(started.round);
   phase_ = GamePhase::RUNNING;
+  if (started.prospect) {
+    players_.handoverProspectUpdated(*started.prospect);
+  }
+}
+
+void PhoneComposition::takeProspect(const game_boundary::HandoverProspectView& view) {
+  if (phase_ == GamePhase::NOT_STARTED) {
+    return;
+  }
+  players_.handoverProspectUpdated(view);
 }
 
 void PhoneComposition::takeConcluded(const round_authority::RoundConcluded& concluded) {
@@ -112,17 +117,16 @@ void PhoneComposition::takeDueOpportunities(std::chrono::milliseconds host_time)
   }
 }
 
-void PhoneComposition::reportViewAt(std::chrono::milliseconds host_time) {
-  if (phase_ == GamePhase::NOT_STARTED || !prospect_) {
+void PhoneComposition::reportSelectionViewAt(std::chrono::milliseconds host_time) {
+  if (phase_ == GamePhase::NOT_STARTED) {
     return;
   }
   const order_selection_authority::View selections = order_selection_authority::view(*selections_);
   auto selection = selections.selections.find(player_);
   const StepId step = pacing_policy::stepAt(host_time - game_->t0);
-  players_.viewUpdated(game_boundary::PlayerView{
+  players_.selectionViewUpdated(game_boundary::SelectionView{
       player_,
       selection != selections.selections.end() ? std::optional{selection->second} : std::nullopt,
-      *prospect_,
       step,
       transmission_schedule_policy::opportunityOfSubmission(step),
       pacing_policy::STEP_INTERVAL});

@@ -25,7 +25,7 @@ namespace loopback {
  * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
  * the device: its player's refused starts, submission outcomes, submission records, transmission records, the
- * conclusion and the player's view; the rest is the host's.
+ * conclusion and the player's views; the rest is the host's.
  * - The player's start is forwarded to the host, which decides whether it is admitted; a refused start, which the host
  *   tells the device, is reported.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
@@ -36,10 +36,12 @@ namespace loopback {
  *   that time.
  * - At the conclusion the selection is cancelled, no opportunity takes place any more, and the conclusion is reported.
  *   Only the first conclusion of a game that started counts.
- * - The player's view is reported after every input that comes with the device's reading of the host game clock, once
- *   the game started, while the host's last word is that the player has a handover prospect: the player's selection
- *   (the device's Order Selection Authority), the prospect the host told last (Round Authority), the step the reading
- *   falls in (Pacing Policy) and the opportunity that sends a selection made then (Transmission Schedule Policy).
+ * - The view of the player's selection is reported after every input that comes with the device's reading of the host
+ *   game clock, once the game started: the player's selection (the device's Order Selection Authority), the step the
+ *   reading falls in (Pacing Policy) and the opportunity that sends a selection made then (Transmission Schedule
+ *   Policy).
+ * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
+ *   change, once the game started.
  *
  * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
@@ -74,13 +76,11 @@ class PhoneComposition {
   void startRejected(const game_boundary::StartRejected& rejected);
 
   /**
-   * @brief The host told the player's handover prospect, or that the player has none; reports the player's view
+   * @brief The host told the player's changed handover prospect; reports it once the game started
    *
-   * @param updated The prospect
-   * @param host_time The device's reading of the host game clock when the prospect arrived
+   * @param view The prospect and the step from which it holds
    */
-  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated,
-                               std::chrono::milliseconds host_time);
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view);
 
   /**
    * @brief The host concluded the game; from now on no opportunity takes place and no submission is admitted
@@ -120,12 +120,6 @@ class PhoneComposition {
     std::chrono::milliseconds host_time;
   };
 
-  // The host's prospect arrived at a host time
-  struct ProspectAt {
-    placement_link::HandoverProspectUpdated updated;
-    std::chrono::milliseconds host_time;
-  };
-
   // An input waiting to take effect
   using Input = std::variant<game_boundary::Start,
                              placement_link::GameStarted,
@@ -133,7 +127,7 @@ class PhoneComposition {
                              round_authority::RoundConcluded,
                              DueOpportunitiesAt,
                              SubmitAt,
-                             ProspectAt>;
+                             game_boundary::HandoverProspectView>;
 
   // Let the input take effect, report and forward it, after every earlier input
   void take(Input input);
@@ -144,9 +138,10 @@ class PhoneComposition {
   void takeDueOpportunities(std::chrono::milliseconds host_time);
   void takeSubmission(Point target, std::chrono::milliseconds host_time);
 
-  // Report the player's view at a host time, once the game started and while the host's last word is that the player
-  // has a handover prospect
-  void reportViewAt(std::chrono::milliseconds host_time);
+  void takeProspect(const game_boundary::HandoverProspectView& view);
+
+  // Report the view of the player's selection at a host time, once the game started
+  void reportSelectionViewAt(std::chrono::milliseconds host_time);
 
   PlayerId player_;
   game_boundary::PlayersEndOutbound& players_;
@@ -154,9 +149,6 @@ class PhoneComposition {
   admission_policy::GamePhase phase_{admission_policy::GamePhase::NOT_STARTED};
   std::optional<placement_link::GameStarted> game_;
   std::optional<order_selection_authority::State> selections_;
-  // The handover prospect the host told last, with the start or later; empty before it told one and after it told that
-  // there is none
-  std::optional<round_authority::HandoverProspect> prospect_;
   std::size_t next_opportunity_{0};  // Index in the game's opportunities of the next one to take place
   std::deque<Input> waiting_;        // Inputs that arrived during a report or forwarding, oldest first
   bool reporting_{false};            // Whether inputs are being taken, reported and forwarded

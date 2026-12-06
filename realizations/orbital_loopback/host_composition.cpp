@@ -32,8 +32,8 @@ struct Observations {
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;           // Views after the input, once started
   std::optional<placement_link::GameStarted> started;  // For the devices, after the report
-  // Each living snake's player's handover prospect, once started
-  std::map<PlayerId, round_authority::HandoverProspect> prospects;
+  // Each player's handover prospect from the last step on, once started
+  std::map<PlayerId, game_boundary::HandoverProspectView> prospects;
 };
 
 template <typename TItem>
@@ -97,10 +97,11 @@ std::map<PlayerId, StepId> completionsOf(const arena_authority::State& arena) {
 // What choosing a successor would earn each player now, as the Round Authority answers from the executing order
 // (Arena Authority), the shown selection and the waiting transmissions (Phone Fact Reception Authority)
 std::map<PlayerId, round_authority::HandoverProspect> prospectsOf(const State& state,
+                                                                  const std::set<PlayerId>& players,
                                                                   const std::map<PlayerId, StepId>& completions,
                                                                   const std::vector<OrderTransmitted>& waiting) {
   std::map<PlayerId, round_authority::HandoverProspect> prospects;
-  for (const PlayerId& player : arena_authority::alivePlayers(*state.arena)) {
+  for (const PlayerId& player : players) {
     round_authority::ProspectContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
     if (auto completion = completions.find(player); completion != completions.end()) {
@@ -124,8 +125,16 @@ Observations withViews(Observations observations, const State& state) {
   }
   std::vector<OrderTransmitted> waiting = reception::waiting(state.reception);
   std::map<PlayerId, StepId> completions = completionsOf(*state.arena);
-  std::map<PlayerId, round_authority::HandoverProspect> prospects = prospectsOf(state, completions, waiting);
-  observations.prospects = prospects;
+  std::map<PlayerId, round_authority::HandoverProspect> prospects =
+      prospectsOf(state, arena_authority::alivePlayers(*state.arena), completions, waiting);
+  std::set<PlayerId> players;
+  for (const auto& [player, score] : round_authority::view(*state.game).players) {
+    players.insert(player);
+  }
+  const StepId step = arena_authority::lastCompletedStep(*state.arena);
+  for (const auto& [player, prospect] : prospectsOf(state, players, completions, waiting)) {
+    observations.prospects[player] = game_boundary::HandoverProspectView{player, step, prospect};
+  }
   std::map<PlayerId, std::vector<Direction>> selected_routes = routesNowTo(*state.arena, targetsOf(state.selections));
   std::map<PlayerId, std::vector<Direction>> transmitted_routes = routesNowTo(*state.arena, targetsOf(waiting));
   observations.views = game_boundary::Views{arena_authority::view(*state.arena),
@@ -267,25 +276,23 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
 
 // Tell each device its player's handover prospect, once the game started, if it differs from what the device was told
 // last, the start telling the first; return what each device was told last
-std::map<PlayerId, std::optional<round_authority::HandoverProspect>> toldProspects(
+std::map<PlayerId, round_authority::HandoverProspect> toldProspects(
     const Observations& observations,
     const placement_link::HostToPhoneByPlayer& phones,
-    std::map<PlayerId, std::optional<round_authority::HandoverProspect>> told) {
-  if (!observations.views) {
-    return told;
-  }
+    std::map<PlayerId, round_authority::HandoverProspect> told) {
   for (const auto& [player, phone] : phones) {
-    auto prospect = observations.prospects.find(player);
-    const std::optional<round_authority::HandoverProspect> now =
-        prospect != observations.prospects.end() ? std::optional{prospect->second} : std::nullopt;
+    auto view = observations.prospects.find(player);
+    if (view == observations.prospects.end()) {
+      continue;
+    }
     if (observations.started) {
-      told[player] = now;  // Told with the start
+      told[player] = view->second.prospect;  // Told with the start
       continue;
     }
     auto last = told.find(player);
-    if (last == told.end() || last->second != now) {
-      phone.get().handoverProspectUpdated(placement_link::HandoverProspectUpdated{now});
-      told[player] = now;
+    if (last == told.end() || last->second != view->second.prospect) {
+      phone.get().handoverProspectUpdated(view->second);
+      told[player] = view->second.prospect;
     }
   }
   return told;

@@ -208,20 +208,25 @@ StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observa
       observations, [](const game_boundary::Views& views) { return views.handover_prospects.count(PLAYER_A) != 0; });
 }
 
-// The first of A's view checkpoints that was settled
-StepId firstSettledPlayerViewOfA(const Observations& observations) {
-  for (const auto& [step, checkpoint] : observations.devices.at(PLAYER_A).checkpoints) {
-    if (checkpoint.unsettled.empty()) {
+// The first of A's selection view checkpoints that was settled and shows a selection
+StepId firstSettledSelectionOfA(const Observations& observations) {
+  for (const auto& [step, checkpoint] : observations.devices.at(PLAYER_A).selection_checkpoints) {
+    if (checkpoint.unsettled.empty() && checkpoint.view.selection) {
       return step;
     }
   }
   return StepId{-1};
 }
 
+// The first prospect A was told after the one told with the start
+game_boundary::HandoverProspectView& firstChangedProspectOfA(Observations& observations) {
+  return observations.devices.at(PLAYER_A).prospects.at(1);
+}
+
 // Every handover prospect the host tells a phone arrives the given time late, every other message keeps its drawn delay
 LinkDelayFn makeProspectDelay(milliseconds delay) {
   return [delay](const placement_link::LinkMessage& message) -> std::optional<milliseconds> {
-    if (std::holds_alternative<placement_link::HandoverProspectUpdated>(message.message)) {
+    if (std::holds_alternative<game_boundary::HandoverProspectView>(message.message)) {
       return delay;
     }
     return std::nullopt;
@@ -823,36 +828,35 @@ TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) 
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
 }
 
-/// @subsection player views
+/// @subsection selection views
 
-/// @brief A phone shows its player's prospect as the reference's players' end does, once the host's answer reached it
-TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectInSettledPlayerViewAsDivergence) {
-  // Given: an agreeing run of the handover chain whose first settled view of A shows another handover prospect
+/// @brief A phone shows its own selection as the reference's players' end does, once the devices' facts settled
+TEST(OrbitalConformanceRuns, ReportsOtherSelectionInSettledSelectionViewAsDivergence) {
+  // Given: an agreeing run of the handover chain whose first settled selection of A is missing from A's view
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledPlayerViewOfA(realization);
-  game_boundary::PlayerView& view = realization.devices.at(PLAYER_A).checkpoints.at(step).view;
-  view.handover_prospect = makeOtherProspect(view.handover_prospect);
+  const StepId step = firstSettledSelectionOfA(realization);
+  realization.devices.at(PLAYER_A).selection_checkpoints.at(step).view.selection.reset();
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the selection and prospect of A's view at that checkpoint diverge
+  // Then: the selection of A's view at that checkpoint diverges
   EXPECT_EQ(countStartingWith(comparison.divergences,
-                              "view of Player A, checkpoint " + std::to_string(step.value) + ", selection"),
+                              "selection view of Player A, checkpoint " + std::to_string(step.value) + ", selection"),
             1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief While a prospect or a device's fact is on its way, the view's selection and prospect may differ
-TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectInUnsettledPlayerView) {
-  // Given: an agreeing run of the handover chain whose view of A shows another handover prospect while unsettled
+/// @brief While a device's fact is on its way, the view's selection may differ
+TEST(OrbitalConformanceRuns, IgnoresOtherSelectionInUnsettledSelectionView) {
+  // Given: an agreeing run of the handover chain whose view of A misses the selection while unsettled
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledPlayerViewOfA(realization);
-  PlayerViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).checkpoints.at(step);
-  checkpoint.view.handover_prospect = makeOtherProspect(checkpoint.view.handover_prospect);
-  checkpoint.unsettled = {StepId{step.value + 1}};
+  const StepId step = firstSettledSelectionOfA(realization);
+  SelectionViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.at(step);
+  checkpoint.view.selection.reset();
+  checkpoint.unsettled = {step};
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -862,32 +866,33 @@ TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectInUnsettledPlayerView) 
 }
 
 /// @brief The opportunity counts on the device's clock and the schedule alone, so it never waits to settle
-TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledPlayerViewAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDivergence) {
   // Given: an agreeing run of the handover chain whose unsettled view of A shows another opportunity
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledPlayerViewOfA(realization);
-  PlayerViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).checkpoints.at(step);
+  const StepId step = firstSettledSelectionOfA(realization);
+  SelectionViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.at(step);
   checkpoint.view.opportunity_of_submission = StepId{checkpoint.view.opportunity_of_submission.value + 1};
-  checkpoint.unsettled = {StepId{step.value + 1}};
+  checkpoint.unsettled = {step};
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
   // Then: A's view at that checkpoint diverges
-  EXPECT_EQ(countStartingWith(comparison.divergences, "view of Player A, checkpoint " + std::to_string(step.value)), 1U)
+  EXPECT_EQ(
+      countStartingWith(comparison.divergences, "selection view of Player A, checkpoint " + std::to_string(step.value)),
+      1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A device learns late that its player's snake died, so a view of a step the reference shows none of is no
-///        divergence
-TEST(OrbitalConformanceRuns, IgnoresPlayerViewOfStepWithoutReferenceView) {
+/// @brief A device shows a view after its own inputs, so it may show one of a step the reference shows none of
+TEST(OrbitalConformanceRuns, IgnoresSelectionViewOfStepWithoutReferenceView) {
   // Given: an agreeing run of the handover chain whose device of A also shows a view of a step long after the run
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  PlayerViewCheckpoint checkpoint = realization.devices.at(PLAYER_A).checkpoints.begin()->second;
+  SelectionViewCheckpoint checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.begin()->second;
   checkpoint.view.step = StepId{10000};
-  realization.devices.at(PLAYER_A).checkpoints.emplace(StepId{10000}, checkpoint);
+  realization.devices.at(PLAYER_A).selection_checkpoints.emplace(StepId{10000}, checkpoint);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -896,7 +901,46 @@ TEST(OrbitalConformanceRuns, IgnoresPlayerViewOfStepWithoutReferenceView) {
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
 }
 
-/// @brief A prospect that reaches the phone only in a later step leaves the view of its step unsettled, not diverging
+/// @subsection handover prospects
+
+/// @brief A phone shows its player's prospect from the step the host names, as the reference's players' end does
+TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAsDivergence) {
+  // Given: an agreeing run of the handover chain in which A is told another prospect at its first change
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  game_boundary::HandoverProspectView& view = firstChangedProspectOfA(realization);
+  view.prospect = makeOtherProspect(view.prospect);
+  const StepId step = view.step;
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: A's prospect at that step diverges
+  EXPECT_EQ(
+      countStartingWith(comparison.divergences, "handover prospect of Player A at step " + std::to_string(step.value)),
+      1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief While a device's fact is on its way, the host's prospect may differ
+TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
+  // Given: an agreeing run of the handover chain in which A is told another prospect at its first change, whose step
+  // the shared screen's checkpoint leaves unsettled
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  game_boundary::HandoverProspectView& view = firstChangedProspectOfA(realization);
+  view.prospect = makeOtherProspect(view.prospect);
+  realization.shared_screen.checkpoints.at(view.step).unsettled = {view.step};
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: no prospect of A diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "handover prospect of Player A"), 0U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A prospect names the step from which it holds, so its arrival in a later step is no divergence
 TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenProspectsArriveLate) {
   // Given: the handover chain, with every prospect reaching its phone a step and a half late
   const Inputs inputs = makeHandoverChain(3);
@@ -907,12 +951,9 @@ TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenProspectsArriveLate)
   const Observations realization = playInPlatformApplication(inputs, timing);
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the observations agree, and some of A's views were unsettled
+  // Then: the observations agree, and A was told prospects after the start
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
-  const std::map<StepId, PlayerViewCheckpoint>& checkpoints = realization.devices.at(PLAYER_A).checkpoints;
-  EXPECT_TRUE(std::any_of(checkpoints.begin(), checkpoints.end(), [](const auto& checkpoint) {
-    return !checkpoint.second.unsettled.empty();
-  }));
+  EXPECT_GT(realization.devices.at(PLAYER_A).prospects.size(), 1U);
 }
 
 /// @brief The host receives every record a device made, once and in order (transport guarantee)
