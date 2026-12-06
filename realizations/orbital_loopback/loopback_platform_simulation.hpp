@@ -38,7 +38,10 @@ namespace loopback {
  *   in time and keeps its order, so a link delivers its messages in the order they were sent and each once (transport
  *   guarantee), whatever the delays.
  * Of events due at the same time, a TieBreaker picks the next: drawn from the variation seed, or following the picks
- * of an enumeration.
+ * of an enumeration. A handover prospect the host tells a phone takes part in no tie: due at the same time as other
+ * events, it arrives first. Its order against them changes no observation compared: the prospect changes nothing the
+ * phone does but its views, its arrival is an input after which the phone shows a view, and events at the same time
+ * fall in the same step, so the phone's last view of the step shows the prospect in either order.
  */
 
 /**

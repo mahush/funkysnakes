@@ -44,6 +44,22 @@ struct DirectLink : placement_link::PhoneToHost {
   HostComposition* host{nullptr};
 };
 
+// The host's end of a link that hands what the host tells a device straight to it, the prospect at the current host
+// time
+struct DirectDownlink : placement_link::HostToPhone {
+  explicit DirectDownlink(PhoneComposition& device_composition) : device{device_composition} {}
+
+  void gameStarted(const placement_link::GameStarted& started) override { device.gameStarted(started); }
+  void startRejected(const game_boundary::StartRejected& rejected) override { device.startRejected(rejected); }
+  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated) override {
+    device.handoverProspectUpdated(updated, host_time);
+  }
+  void concluded(const round_authority::RoundConcluded& concluded) override { device.concluded(concluded); }
+
+  PhoneComposition& device;
+  milliseconds host_time{T0};
+};
+
 // The comparable content of the views: snakes (head, tail, direction, alive), food, executing targets and routes, step;
 // selections and transmitted orders; points, handover chains and remaining steps; expected completions, routes and
 // prospects
@@ -121,7 +137,9 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   DirectLink link_b;
   PhoneComposition phone_a{PLAYER_A, player_a, link_a};
   PhoneComposition phone_b{PLAYER_B, player_b, link_b};
-  HostComposition host{game.host_shared_screen, {{PLAYER_A, phone_a}, {PLAYER_B, phone_b}}, makeFixedRandom()};
+  DirectDownlink downlink_a{phone_a};
+  DirectDownlink downlink_b{phone_b};
+  HostComposition host{game.host_shared_screen, {{PLAYER_A, downlink_a}, {PLAYER_B, downlink_b}}, makeFixedRandom()};
   link_a.host = &host;
   link_b.host = &host;
   std::map<PlayerId, PhoneComposition*> phones{{PLAYER_A, &phone_a}, {PLAYER_B, &phone_b}};
@@ -131,6 +149,8 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
     const milliseconds host_time = T0 + pacing_policy::timeOfStep(StepId{step});
     reference.elapse(app::TimeElapsed{pacing_policy::STEP_INTERVAL});
+    downlink_a.host_time = host_time;
+    downlink_b.host_time = host_time;
     host.runDueSteps(host_time);
     phone_a.transmitAtDueOpportunities(host_time);
     phone_b.transmitAtDueOpportunities(host_time);

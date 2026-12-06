@@ -176,6 +176,31 @@ std::string describe(const round_authority::RoundConcluded& concluded) {
          (concluded.result.winner ? "winner " + *concluded.result.winner : std::string{"draw"});
 }
 
+std::string describe(round_authority::HandoverProspect prospect) {
+  switch (prospect) {
+    case round_authority::HandoverProspect::NONE:
+      return "none";
+    case round_authority::HandoverProspect::CHOOSE_NOW:
+      return "choose now";
+    case round_authority::HandoverProspect::SUCCESSOR_READY:
+      return "successor ready";
+  }
+  return "?";
+}
+
+std::string describe(const game_boundary::PlayerView& view) {
+  std::string selection = "no selection";
+  if (view.selection) {
+    selection = "selection " + orderText(view.selection->order.player, view.selection->order.id) + " of round " +
+                std::to_string(view.selection->order.round.value) + " to " + pointText(view.selection->order.target) +
+                " in step " + stepText(view.selection->submitted_at) + " replacing " +
+                optionalOrderText(view.selection->replaced);
+  }
+  return "view of " + view.player + " after step " + stepText(view.step) + ": " + selection + ", handover prospect " +
+         describe(view.handover_prospect) + ", opportunity in step " + stepText(view.opportunity_of_submission) +
+         ", steps of " + std::to_string(view.step_interval.count()) + "ms";
+}
+
 std::string describe(const SubmissionReceipt& receipt) {
   return describe(receipt.submitted) + ": " + refusalText(receipt.refusal);
 }

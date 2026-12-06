@@ -30,6 +30,7 @@ using platform::phone_fact_reception_authority::DiscardedTransmission;
 using platform::phone_fact_reception_authority::LateTransmission;
 using platform::phone_fact_reception_authority::Refusal;
 using platform::phone_fact_reception_authority::SupersededTransmission;
+using round_authority::HandoverProspect;
 using std::chrono::milliseconds;
 
 namespace {
@@ -56,24 +57,35 @@ struct RecordingPhone : placement_link::HostToPhone {
 
   void gameStarted(const GameStarted& started) override {
     calls.push_back(name + ".gameStarted");
+    device_calls.push_back("gameStarted");
     starts.push_back(started);
   }
 
   void startRejected(const game_boundary::StartRejected& rejected) override {
     calls.push_back(name + ".startRejected");
+    device_calls.push_back("startRejected");
     start_rejections.push_back(rejected);
+  }
+
+  // Kept out of the calls shared with the shared screen, which the prospects follow
+  void handoverProspectUpdated(const placement_link::HandoverProspectUpdated& updated) override {
+    device_calls.push_back("handoverProspectUpdated");
+    prospects.push_back(updated.prospect);
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back(name + ".concluded");
+    device_calls.push_back("concluded");
     conclusions.push_back(concluded);
   }
 
   std::string name;
-  std::vector<std::string>& calls;  // Shared with the shared screen
+  std::vector<std::string>& calls;        // Shared with the shared screen
+  std::vector<std::string> device_calls;  // This device's calls only, in order
   std::vector<GameStarted> starts;
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
+  std::vector<std::optional<round_authority::HandoverProspect>> prospects;  // The prospects told, in order
 };
 
 // A shared screen that forwards a submission record to the host as soon as it shows the first step
@@ -350,6 +362,44 @@ TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
   EXPECT_EQ(shared_screen.calls,
             (std::vector<std::string>{"stepReported", "viewsUpdated", "orderSubmitted", "viewsUpdated"}));
   EXPECT_EQ(shared_screen.views->selections.selections.count(PLAYER_A), 1U);
+}
+
+/// @subsection handover prospects
+
+/// @brief Before the game a device has no prospect to show
+TEST_F(HostCompositionTest, TellsNoDeviceAProspectBeforeGameStarted) {
+  // When: the host time reaches the time of step 1 before the game started
+  host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}));
+
+  // Then: no device is told anything
+  EXPECT_TRUE(phone_a_.device_calls.empty());
+  EXPECT_TRUE(phone_b_.device_calls.empty());
+}
+
+/// @brief Each device learns its player's prospect with the start, so no further message follows it
+TEST_F(HostCompositionTest, TellsEachDeviceItsPlayersProspectWithStart) {
+  // When: the host starts the game
+  startGame();
+
+  // Then: each device learns of the start only, with its player having no handover prospect yet
+  EXPECT_EQ(phone_a_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_a_.starts.front().prospect, HandoverProspect::NONE);
+  EXPECT_EQ(phone_b_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_b_.starts.front().prospect, HandoverProspect::NONE);
+}
+
+/// @brief A device learns its player's prospect when the Round Authority's answer changes, not after every step
+TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
+  // Given: the game started and A's order transmitted in step 1 arrived
+  startGame();
+  host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1));
+
+  // When: steps 1 to 3 run, and the order executes from step 2 on
+  runSteps(3);
+
+  // Then: A's device learns that a successor chosen now would hand over; B's device, whose prospect stayed, nothing
+  EXPECT_EQ(phone_a_.prospects, (std::vector<std::optional<HandoverProspect>>{HandoverProspect::CHOOSE_NOW}));
+  EXPECT_TRUE(phone_b_.prospects.empty());
 }
 
 /// @section HostComposition::forward(OrderSubmitted)

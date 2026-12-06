@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -32,6 +33,16 @@ struct RecordingTransport : LinkTransport {
 
   std::vector<LinkMessage> sent;
 };
+
+// The messages that carry a fact of the given kind, in the order sent
+template <typename TFact>
+std::vector<LinkMessage> carrying(const std::vector<LinkMessage>& messages) {
+  std::vector<LinkMessage> carried;
+  std::copy_if(messages.begin(), messages.end(), std::back_inserter(carried), [](const LinkMessage& message) {
+    return std::holds_alternative<TFact>(message.message);
+  });
+  return carried;
+}
 
 class PlatformApplicationTest : public ::testing::Test {
  protected:
@@ -170,13 +181,14 @@ TEST_F(PlatformApplicationTest, StartsGameWhenStartReachesHost) {
   deliverSent();
 
   // Then: one message to each phone carries the start, at the host game clock of its arrival
-  ASSERT_EQ(transport_.sent.size(), 2U);
-  EXPECT_EQ(transport_.sent[0].phone, PLAYER_A);
-  EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_EQ(std::get<GameStarted>(transport_.sent[0].message).t0, T0 + milliseconds{30});
-  EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
-  EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_EQ(std::get<GameStarted>(transport_.sent[1].message).t0, T0 + milliseconds{30});
+  const std::vector<LinkMessage> starts = carrying<GameStarted>(transport_.sent);
+  ASSERT_EQ(starts.size(), 2U);
+  EXPECT_EQ(starts[0].phone, PLAYER_A);
+  EXPECT_EQ(starts[0].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_EQ(std::get<GameStarted>(starts[0].message).t0, T0 + milliseconds{30});
+  EXPECT_EQ(starts[1].phone, PLAYER_B);
+  EXPECT_EQ(starts[1].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_EQ(std::get<GameStarted>(starts[1].message).t0, T0 + milliseconds{30});
 }
 
 /// @brief A refused start is its player's outcome, which reaches the player's side over the link to its phone
@@ -213,10 +225,12 @@ TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
   // When: player A submits
   submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
-  // Then: the submission is rejected as before the start, and only the game's starts were sent
+  // Then: the submission is rejected as before the start, and nothing was sent to the host
   ASSERT_EQ(player_a_.submissions.size(), 1U);
   EXPECT_EQ(std::get<SubmissionRejected>(player_a_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
-  EXPECT_EQ(transport_.sent.size(), 2U);
+  EXPECT_TRUE(std::none_of(transport_.sent.begin(), transport_.sent.end(), [](const LinkMessage& message) {
+    return message.direction == LinkMessage::Direction::TO_HOST;
+  }));
 }
 
 /// @brief A player without a phone is no player of the game
@@ -302,7 +316,8 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
   // Given: the game started and the host concluded it at the time limit, with the conclusions still in flight
   startGame();
   application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
-  const std::vector<LinkMessage> conclusions = std::exchange(transport_.sent, {});
+  const std::vector<LinkMessage> conclusions = carrying<round_authority::RoundConcluded>(transport_.sent);
+  transport_.sent.clear();
   const auto to_b = std::find_if(
       conclusions.begin(), conclusions.end(), [](const LinkMessage& message) { return message.phone == PLAYER_B; });
   ASSERT_NE(to_b, conclusions.end());
@@ -365,13 +380,12 @@ TEST_F(PlatformApplicationTest, SendsConclusionToEveryPhone) {
   application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
 
   // Then: one message to each phone carries the conclusion
-  ASSERT_EQ(transport_.sent.size(), 2U);
-  EXPECT_EQ(transport_.sent[0].phone, PLAYER_A);
-  EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_TRUE(std::holds_alternative<round_authority::RoundConcluded>(transport_.sent[0].message));
-  EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
-  EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_TRUE(std::holds_alternative<round_authority::RoundConcluded>(transport_.sent[1].message));
+  const std::vector<LinkMessage> conclusions = carrying<round_authority::RoundConcluded>(transport_.sent);
+  ASSERT_EQ(conclusions.size(), 2U);
+  EXPECT_EQ(conclusions[0].phone, PLAYER_A);
+  EXPECT_EQ(conclusions[0].direction, LinkMessage::Direction::TO_PHONE);
+  EXPECT_EQ(conclusions[1].phone, PLAYER_B);
+  EXPECT_EQ(conclusions[1].direction, LinkMessage::Direction::TO_PHONE);
 }
 
 }  // namespace loopback
