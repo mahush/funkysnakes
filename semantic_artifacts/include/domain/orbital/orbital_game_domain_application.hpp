@@ -139,7 +139,7 @@ struct State {
  * @brief The Orbital Orders game in one process, before any game has started
  *
  * Every call reports what it caused to the outbound interfaces before it returns, in order of
- * occurrence at each, first to the players and then to the shared screen. A call made while the game is
+ * occurrence at each, first to the players' sides and then to the shared screen. A call made while the game is
  * reporting, from within an outbound callback, is the next interaction: it takes effect once the
  * current report is complete, so a report never mixes two interactions and the last views reported are
  * always the current ones. If a callback throws, the exception propagates: the input being reported has
@@ -150,15 +150,17 @@ struct State {
 class DomainApplication : public game_boundary::PlayersEndInbound, public ExecutionInterface {
  public:
   /**
-   * @param players The players' side; must outlive the Domain Application
+   * @param players Each player's side; every player of the Board Setup Policy's start layout needs one; the sides
+   *                must outlive the Domain Application
    * @param shared_screen The shared screen; must outlive the Domain Application
    * @param random_int_fn Random number source the owners draw from
+   * @throws std::invalid_argument if a player of the start layout has no side or the random number source is empty
    */
-  DomainApplication(game_boundary::PlayersEndOutbound& players,
+  DomainApplication(game_boundary::PlayersEndOutboundByPlayer players,
                     game_boundary::SharedScreenEndOutbound& shared_screen,
                     RandomIntGeneratorFn random_int_fn);
 
-  // One game reporting to one players' side and one shared screen: neither copied nor moved
+  // One game reporting to its players' sides and one shared screen: neither copied nor moved
   DomainApplication(const DomainApplication&) = delete;
   DomainApplication& operator=(const DomainApplication&) = delete;
   DomainApplication(DomainApplication&&) = delete;
@@ -201,7 +203,10 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Let the input take effect and report it, after every earlier input has been reported
   void take(Input input);
 
-  game_boundary::PlayersEndOutbound& players_;
+  // Refuse a layout with a player who has no side
+  void requireSideOfEveryPlayerOf(const StartLayout& layout) const;
+
+  const game_boundary::PlayersEndOutboundByPlayer players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;
   State state_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first

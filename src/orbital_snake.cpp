@@ -98,7 +98,7 @@ class NulDroppingCout {
   NulDroppingBuffer buffer_;
 };
 
-// The players' side in the terminal: both players watch the shared screen, which shows every outcome in its views
+// The side of each player in the terminal: both players watch the shared screen, which shows every outcome in its views
 class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
  public:
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
@@ -176,7 +176,10 @@ int main() {
   std::optional<app::DomainApplication> game;
   // One Domain Application plays one game, so every game starts in a fresh one
   auto start_new_game = [&] {
-    game.emplace(players, shared_screen, random_int_fn);
+    game.emplace(
+        orbital::game_boundary::PlayersEndOutboundByPlayer{{snake::PLAYER_A, players}, {snake::PLAYER_B, players}},
+        shared_screen,
+        random_int_fn);
     game->start(app::Start{orbital::RoundId{++round}});
   };
   start_new_game();

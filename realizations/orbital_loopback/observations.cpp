@@ -11,10 +11,6 @@ namespace reception = platform::phone_fact_reception_authority;
 
 namespace {
 
-PlayerId playerOf(const game_boundary::SubmissionOutcome& outcome) {
-  return std::visit([](const auto& item) { return item.player; }, outcome);
-}
-
 std::string pointText(Point point) { return "(" + std::to_string(point.x) + "," + std::to_string(point.y) + ")"; }
 
 std::string orderText(const PlayerId& player, OrderNumber order) { return player + " #" + std::to_string(order.value); }
@@ -275,7 +271,25 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
 }
 
 void ObservationsRecorder::submissionOutcome(const game_boundary::SubmissionOutcome& outcome) {
-  deviceFor(playerOf(outcome)).outcomes.push_back(outcome);
+  side().outcomes.push_back(outcome);
+}
+
+std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> makePlayersRecorders(Observations& observations,
+                                                                               const std::vector<PlayerId>& players) {
+  std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> recorders;
+  for (const PlayerId& player : players) {
+    recorders.emplace(player, std::make_unique<ObservationsRecorder>(observations, player));
+  }
+  return recorders;
+}
+
+game_boundary::PlayersEndOutboundByPlayer playersSidesOf(
+    const std::map<PlayerId, std::unique_ptr<ObservationsRecorder>>& recorders) {
+  game_boundary::PlayersEndOutboundByPlayer sides;
+  for (const auto& [player, recorder] : recorders) {
+    sides.emplace(player, *recorder);
+  }
+  return sides;
 }
 
 }  // namespace loopback

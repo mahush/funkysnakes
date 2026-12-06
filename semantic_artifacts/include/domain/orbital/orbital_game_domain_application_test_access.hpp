@@ -34,8 +34,12 @@ struct TestAccess {
    *
    * @param game The game to start
    * @param setup World at round start; its round identity names the game
+   * @throws std::invalid_argument if a player of the setup has no side, before anything changes
    */
-  static void startWithSetup(DomainApplication& game, const arena_authority::RoundSetup& setup) { game.take(setup); }
+  static void startWithSetup(DomainApplication& game, const arena_authority::RoundSetup& setup) {
+    game.requireSideOfEveryPlayerOf(setup.layout);
+    game.take(setup);
+  }
 };
 
 }  // namespace orbital_game_domain_application

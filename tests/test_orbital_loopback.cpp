@@ -92,10 +92,10 @@ using SubmissionsByStep = std::map<int, std::vector<std::pair<PlayerId, Point>>>
 struct WholeGame {
   std::vector<ComparableViews> reference_views;  // Shown on the shared screen after every step and its submissions
   std::vector<ComparableViews> host_views;
-  std::vector<round_authority::HandoverGranted> reference_handovers;   // As reported with the steps, in order
-  std::vector<round_authority::HandoverGranted> host_handovers;        // With the steps, then those counted on arrival
-  std::vector<round_authority::RoundConcluded> reference_conclusions;  // What the players learned
-  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> device_conclusions;  // What each device learned
+  std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
+  std::vector<round_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
+  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> reference_conclusions;  // What each player learned
+  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> device_conclusions;     // What each device learned
   RecordingSharedScreen reference_shared_screen;  // What the reference showed on the shared screen
   RecordingSharedScreen host_shared_screen;       // What the host showed on the shared screen
 };
@@ -107,8 +107,12 @@ struct WholeGame {
 WholeGame playWholeGame(SubmissionsByStep submissions) {
   namespace app = orbital_game_domain_application;
   WholeGame game;
-  RecordingPlayers reference_players;
-  app::DomainApplication reference{reference_players, game.reference_shared_screen, makeFixedRandom()};
+  RecordingPlayers reference_player_a;
+  RecordingPlayers reference_player_b;
+  app::DomainApplication reference{
+      game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, reference_player_a}, {PLAYER_B, reference_player_b}},
+      game.reference_shared_screen,
+      makeFixedRandom()};
 
   RecordingPlayers player_a;
   RecordingPlayers player_b;
@@ -146,7 +150,7 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   for (const TransmissionReceipt& receipt : host.record().receipts) {
     game.host_handovers.insert(game.host_handovers.end(), receipt.handovers.begin(), receipt.handovers.end());
   }
-  game.reference_conclusions = reference_players.conclusions;
+  game.reference_conclusions = {{PLAYER_A, reference_player_a.conclusions}, {PLAYER_B, reference_player_b.conclusions}};
   game.device_conclusions = {{PLAYER_A, player_a.conclusions}, {PLAYER_B, player_b.conclusions}};
   return game;
 }
@@ -174,10 +178,11 @@ TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
 
   // Then: the views agree after every step, and each device learned the reference's conclusion once
   EXPECT_EQ(game.host_views, game.reference_views);
-  ASSERT_EQ(game.reference_conclusions.size(), 1U);
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
+    ASSERT_EQ(game.reference_conclusions.at(player).size(), 1U) << player;
     ASSERT_EQ(game.device_conclusions.at(player).size(), 1U) << player;
-    EXPECT_EQ(game.device_conclusions.at(player).front().result, game.reference_conclusions.front().result) << player;
+    EXPECT_EQ(game.device_conclusions.at(player).front().result, game.reference_conclusions.at(player).front().result)
+        << player;
   }
 }
 

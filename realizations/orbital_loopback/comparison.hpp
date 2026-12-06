@@ -49,7 +49,10 @@ namespace loopback {
  *   realization's from step C on are set aside. The host shows a record once received, so a submission record it
  *   refused as concluded is never shown, and the reference's counterpart is set aside.
  * - Conclusion (2026-12-06): each device reports the conclusion it learned from the host, once, equal to the
- *   reference's, which its one players' end reports for every player.
+ *   reference's.
+ * - Players' sides (2026-12-06, PR #41 review): the players' end has a side per player in both runs; the reference
+ *   reports a fact to the side of the player it names and the conclusion to every side, a device to its player's
+ *   side. Each player's side is compared with the same player's.
  * - Start refusals (2026-12-06, PR #41 review): shown on the shared screen while the game is started where the screen
  *   is; equal, in order.
  */

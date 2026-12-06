@@ -55,7 +55,7 @@ class PlatformApplication {
    *         empty
    */
   PlatformApplication(const std::vector<PlayerId>& phones,
-                      const std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>>& players,
+                      const game_boundary::PlayersEndOutboundByPlayer& players,
                       game_boundary::SharedScreenEndOutbound& shared_screen,
                       LinkTransport& transport,
                       RandomIntGeneratorFn random_int_fn);

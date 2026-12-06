@@ -88,25 +88,35 @@ inline Observations appendObservations(Observations observations, Observations l
 }
 
 /**
- * @brief Hand the observations to the players' outbound interface, in order of occurrence
+ * @brief The player a submission outcome names
+ */
+inline PlayerId playerOf(const game_boundary::SubmissionOutcome& outcome) {
+  return std::visit([](const auto& item) { return item.player; }, outcome);
+}
+
+/**
+ * @brief Hand the observations to the players' sides, each in order of occurrence: a fact to the side of the player it
+ *        names, the conclusion to every side
  *
  * @param observations What one interaction or execution input caused
- * @param players The players' side
+ * @param players Each player's side; one for every player the observations name
  */
-inline void deliver(const Observations& observations, game_boundary::PlayersEndOutbound& players) {
+inline void deliver(const Observations& observations, const game_boundary::PlayersEndOutboundByPlayer& players) {
   if (observations.submission) {
-    players.submissionOutcome(*observations.submission);
+    players.at(playerOf(*observations.submission)).get().submissionOutcome(*observations.submission);
   }
   if (observations.submitted) {
-    players.orderSubmitted(*observations.submitted);
+    players.at(observations.submitted->player).get().orderSubmitted(*observations.submitted);
   }
   for (const StepObservations& step : observations.steps) {
     for (const OrderTransmitted& transmitted : step.transmitted) {
-      players.orderTransmitted(transmitted);
+      players.at(transmitted.player).get().orderTransmitted(transmitted);
     }
   }
   if (observations.concluded) {
-    players.concluded(*observations.concluded);
+    for (const auto& [player, side] : players) {
+      side.get().concluded(*observations.concluded);
+    }
   }
 }
 
