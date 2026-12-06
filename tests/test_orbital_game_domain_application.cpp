@@ -268,9 +268,10 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   // When: a game is started again
   game_.start(app::Start{RoundId{2}});
 
-  // Then: the start is refused, and the shared screen shows the running game unchanged
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
-  EXPECT_EQ(players_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  // Then: the shared screen shows the start refused and the running game unchanged; the players learn nothing
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  EXPECT_TRUE(players_.calls.empty());
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{6});
   EXPECT_EQ(selectedOrderOf(PLAYER_A), order);
 }
@@ -286,9 +287,9 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartAfterConclusion) {
   // When: a game is started again
   game_.start(app::Start{RoundId{2}});
 
-  // Then: the start is refused, and the shared screen shows the concluded game with its result
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
-  EXPECT_EQ(players_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  // Then: the shared screen shows the start refused and the concluded game with its result
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   EXPECT_TRUE(shared_screen_.views->game.result.has_value());
 }
 
@@ -1086,8 +1087,8 @@ TEST_F(OrbitalGameDomainApplication, ShowsNothingOfSubmissionBeforeStart) {
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
-/// @brief A refused start leaves the game unchanged, so the shared screen only shows its views again
-TEST_F(OrbitalGameDomainApplication, ShowsOnlyViewsOnRefusedStart) {
+/// @brief The game is started where the shared screen is, so a refused start is shown there, with the unchanged views
+TEST_F(OrbitalGameDomainApplication, ShowsRefusedStartBeforeItsViews) {
   // Given: a game started, and only what follows is observed
   start(makeLanes({}));
   shared_screen_.clear();
@@ -1095,8 +1096,8 @@ TEST_F(OrbitalGameDomainApplication, ShowsOnlyViewsOnRefusedStart) {
   // When: a game is started again
   game_.start(app::Start{RoundId{2}});
 
-  // Then: the shared screen shows only the views
-  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
+  // Then: the shared screen shows the refusal, then the views
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
 }
 
 /// @brief The shared screen shows the game the players play, not a game of its own
@@ -1212,9 +1213,9 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWithSetupOnceAGameStarted) {
   // When: a game with another setup is started
   app::TestAccess::startWithSetup(game_, RoundSetup{RoundId{2}, makeLanes({}).layout, {}});
 
-  // Then: the start is refused, and the shared screen shows the concluded game where it ended
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
-  EXPECT_EQ(players_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  // Then: the shared screen shows the start refused and the concluded game where it ended
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
+  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{600});
 }
 

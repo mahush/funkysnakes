@@ -174,20 +174,14 @@ class PlayersEndInbound {
  * @brief The players' end, outbound: what the players learn from the game
  *
  * Implemented by the players' side. For each interaction or execution input, the game calls these
- * in order of occurrence: the start or submission outcome, the submission record, the orders transmitted
- * at the end of every step that ran (oldest first), and the conclusion. Steps, the orders that ended with
- * the round and the views are the shared screen's.
+ * in order of occurrence: the submission outcome, the submission record, the orders transmitted at the
+ * end of every step that ran (oldest first), and the conclusion. Steps, the orders that ended with the
+ * round, the views and, while the game is started where the shared screen is, a refused start are the
+ * shared screen's.
  */
 class PlayersEndOutbound {
  public:
   virtual ~PlayersEndOutbound() = default;
-
-  /**
-   * @brief A start was refused
-   *
-   * @param rejected Why
-   */
-  virtual void startRejected(const StartRejected& rejected) = 0;
 
   /**
    * @brief Outcome of a submission: selected as an order, or refused
@@ -226,13 +220,21 @@ class PlayersEndOutbound {
  * @brief The shared screen's end, outbound: what the game shows to everyone around it
  *
  * Implemented by the shared screen. For each interaction or execution input, the game calls these in
- * order of occurrence: the submission record, every step that ran (oldest first, each followed by the
- * orders transmitted at its end), the orders that ended with the round, the conclusion, and finally the
- * views. Outcomes of starts and submissions are the players' alone.
+ * order of occurrence: a refused start, the submission record, every step that ran (oldest first, each
+ * followed by the orders transmitted at its end), the orders that ended with the round, the conclusion,
+ * and finally the views. Outcomes of submissions are the players' alone. A refused start is shown here
+ * while the game is started where the shared screen is, not by a player.
  */
 class SharedScreenEndOutbound {
  public:
   virtual ~SharedScreenEndOutbound() = default;
+
+  /**
+   * @brief A start was refused
+   *
+   * @param rejected Why
+   */
+  virtual void startRejected(const StartRejected& rejected) = 0;
 
   /**
    * @brief The Order Selection Authority's submission record of an accepted submission

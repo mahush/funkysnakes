@@ -68,10 +68,9 @@ struct Record {
  * Platform code without meaning, free of clocks and transport: whoever runs the host supplies the host time and the
  * randomness and delivers the messages; each step runs once the host time reaches it, as the Pacing Policy times the
  * steps from the start. It routes the owners' facts as the Domain Application does, but shares no code with it. Of the
- * Domain System Boundary it reports what the realization places on the host: at the players' end the start refusals
- * (submissions, their outcomes, transmissions and the conclusion are the devices'), and the whole shared screen's
- * end. A device's record reaches the host after it was made, a
- * transmission record after its step, and the shared screen shows it once received.
+ * Domain System Boundary it reports the whole shared screen's end and nothing at the players' end, which is the
+ * devices'. A device's record reaches the host after it was made, a transmission record after its step, and the shared
+ * screen shows it once received.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
  *   started.
@@ -85,9 +84,9 @@ struct Record {
  *   selection view → discard what still waits (Phone Fact Reception Authority); late, superseded and discarded
  *   transmissions are recorded. After the conclusion's report, every device learns of it.
  *
- * Every call reports what it caused at each end in order of occurrence, first at the players' end; the shared screen
- * then shows the views once the game started. A call made while the host is reporting, from within a callback of the
- * players' side, the shared screen or a device, is the next input: it takes effect once the current report is complete.
+ * Every call shows what it caused on the shared screen in order of occurrence, followed by the views once the game
+ * started. A call made while the host is reporting, from within a callback of the shared screen or a device, is the
+ * next input: it takes effect once the current report is complete.
  * The callbacks must not throw, and under the admitted input no owner throws: an exception is a bug, and the host is
  * not to be used after it.
  *
@@ -97,20 +96,17 @@ struct Record {
 class HostComposition : public placement_link::PhoneToHost {
  public:
   /**
-   * @param players The players' side of what the host reports; must outlive the composition, its callbacks must not
-   *                throw
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
    * @param phones The players' devices, told of the start and the conclusion; must outlive the composition, their
    *               callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
-  HostComposition(game_boundary::PlayersEndOutbound& players,
-                  game_boundary::SharedScreenEndOutbound& shared_screen,
+  HostComposition(game_boundary::SharedScreenEndOutbound& shared_screen,
                   std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
                   RandomIntGeneratorFn random_int_fn);
 
-  // One game reporting to one players' side and one shared screen: neither copied nor moved
+  // One game reporting to one shared screen: neither copied nor moved
   HostComposition(const HostComposition&) = delete;
   HostComposition& operator=(const HostComposition&) = delete;
   HostComposition(HostComposition&&) = delete;
@@ -120,7 +116,8 @@ class HostComposition : public placement_link::PhoneToHost {
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
    * Admitted as the Admission Policy decides: only before a game has started. A refused start leaves the game
-   * unchanged, is reported as StartRejected with the views of the game that already started, and no device is told.
+   * unchanged, is shown on the shared screen as StartRejected with the views of the game that already started, and no
+   * device is told.
    *
    * @param start The start interaction
    * @param t0 Host game clock when the game started; the steps are timed from it
@@ -188,7 +185,6 @@ class HostComposition : public placement_link::PhoneToHost {
   // Let the input take effect and report it, after every earlier input has been reported
   void take(Input input);
 
-  game_boundary::PlayersEndOutbound& players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;
   const std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones_;
   const RandomIntGeneratorFn random_int_fn_;

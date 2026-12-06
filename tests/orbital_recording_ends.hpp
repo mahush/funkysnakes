@@ -13,11 +13,6 @@ namespace orbital {
  * @brief The players' side for tests: records everything the game reports, in order of occurrence
  */
 struct RecordingPlayers : game_boundary::PlayersEndOutbound {
-  void startRejected(const game_boundary::StartRejected& rejected) override {
-    calls.push_back("startRejected");
-    start_rejections.push_back(rejected);
-  }
-
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
     calls.push_back("submissionOutcome");
     submissions.push_back(outcome);
@@ -43,7 +38,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
    */
   void clear() {
     calls.clear();
-    start_rejections.clear();
     submissions.clear();
     submitted.clear();
     transmitted.clear();
@@ -51,7 +45,6 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   }
 
   std::vector<std::string> calls;  // Names of the outbound calls, in the order they were made
-  std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<game_boundary::SubmissionOutcome> submissions;
   std::vector<OrderSubmitted> submitted;
   std::vector<OrderTransmitted> transmitted;
@@ -62,6 +55,11 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
  * @brief The shared screen for tests: records everything the game shows, in order of occurrence
  */
 struct RecordingSharedScreen : game_boundary::SharedScreenEndOutbound {
+  void startRejected(const game_boundary::StartRejected& rejected) override {
+    calls.push_back("startRejected");
+    start_rejections.push_back(rejected);
+  }
+
   void orderSubmitted(const OrderSubmitted& record) override {
     calls.push_back("orderSubmitted");
     submitted.push_back(record);
@@ -97,6 +95,7 @@ struct RecordingSharedScreen : game_boundary::SharedScreenEndOutbound {
    */
   void clear() {
     calls.clear();
+    start_rejections.clear();
     submitted.clear();
     steps.clear();
     transmitted.clear();
@@ -106,6 +105,7 @@ struct RecordingSharedScreen : game_boundary::SharedScreenEndOutbound {
   }
 
   std::vector<std::string> calls;  // Names of the outbound calls, in the order they were made
+  std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<OrderSubmitted> submitted;
   std::vector<game_boundary::StepReport> steps;
   std::vector<OrderTransmitted> transmitted;

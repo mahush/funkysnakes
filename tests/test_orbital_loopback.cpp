@@ -110,14 +110,13 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   RecordingPlayers reference_players;
   app::DomainApplication reference{reference_players, game.reference_shared_screen, makeFixedRandom()};
 
-  RecordingPlayers host_players;
   RecordingPlayers player_a;
   RecordingPlayers player_b;
   DirectLink link_a;
   DirectLink link_b;
   PhoneComposition phone_a{PLAYER_A, player_a, link_a};
   PhoneComposition phone_b{PLAYER_B, player_b, link_b};
-  HostComposition host{host_players, game.host_shared_screen, {phone_a, phone_b}, makeFixedRandom()};
+  HostComposition host{game.host_shared_screen, {phone_a, phone_b}, makeFixedRandom()};
   link_a.host = &host;
   link_b.host = &host;
   std::map<PlayerId, PhoneComposition*> phones{{PLAYER_A, &phone_a}, {PLAYER_B, &phone_b}};

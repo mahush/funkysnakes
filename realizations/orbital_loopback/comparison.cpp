@@ -665,6 +665,10 @@ Comparison compareSharedScreen(const Observations& reference,
   comparison.divergences =
       appended(std::move(comparison.divergences),
                prefixed("shared screen, ", compareEndings(reference.shared_screen, realization.shared_screen)));
+  comparison.divergences = appended(std::move(comparison.divergences),
+                                    compareLines("shared screen, start refusals",
+                                                 describedAll(reference.shared_screen.start_rejections),
+                                                 describedAll(realization.shared_screen.start_rejections)));
   comparison.divergences = appended(
       std::move(comparison.divergences),
       prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, concluding)));

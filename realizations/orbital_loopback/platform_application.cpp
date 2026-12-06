@@ -49,11 +49,12 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
   LinkTransport& transport_;
 };
 
-PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
-                                         const PlayersSides& players,
-                                         game_boundary::SharedScreenEndOutbound& shared_screen,
-                                         LinkTransport& transport,
-                                         RandomIntGeneratorFn random_int_fn) {
+PlatformApplication::PlatformApplication(
+    const std::vector<PlayerId>& phones,
+    const std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>>& players,
+    game_boundary::SharedScreenEndOutbound& shared_screen,
+    LinkTransport& transport,
+    RandomIntGeneratorFn random_int_fn) {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
   std::set<PlayerId> composed;
   for (const PlayerId& player : phones) {
@@ -61,8 +62,8 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     if (!composed.insert(player).second) {
       throw std::invalid_argument{"a player has one phone"};
     }
-    auto side = players.phones.find(player);
-    if (side == players.phones.end()) {
+    auto side = players.find(player);
+    if (side == players.end()) {
       throw std::invalid_argument{"a player's phone reports to the player's side"};
     }
     uplinks_[player] = std::make_unique<Uplink>(player, transport);
@@ -70,8 +71,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
     downlinks.emplace_back(*downlinks_[player]);
   }
-  host_ =
-      std::make_unique<HostComposition>(players.host, shared_screen, std::move(downlinks), std::move(random_int_fn));
+  host_ = std::make_unique<HostComposition>(shared_screen, std::move(downlinks), std::move(random_int_fn));
 }
 
 PlatformApplication::~PlatformApplication() = default;

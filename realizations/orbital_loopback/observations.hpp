@@ -54,7 +54,8 @@ struct SharedScreenObservations {
   std::vector<game_boundary::StepReport> steps;
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run
+  std::map<StepId, Checkpoint> checkpoints;                    // By the last step that had run
+  std::vector<game_boundary::StartRejected> start_rejections;  // Refused starts, in order
 };
 
 /**
@@ -85,8 +86,6 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   // device: the player whose device reports here; empty when one players' side reports for every player
   ObservationsRecorder(Observations& observations, std::optional<PlayerId> device)
       : observations_{observations}, device_{std::move(device)} {}
-
-  void startRejected(const game_boundary::StartRejected& /*rejected*/) override {}
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
 
@@ -124,6 +123,10 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
   // checkpoints: whether every views report becomes the checkpoint of the last step that ran
   SharedScreenRecorder(SharedScreenObservations& observations, bool checkpoints)
       : observations_{observations}, checkpoints_{checkpoints} {}
+
+  void startRejected(const game_boundary::StartRejected& rejected) override {
+    observations_.start_rejections.push_back(rejected);
+  }
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
     observations_.submitted[submitted.player].push_back(submitted);
@@ -163,6 +166,7 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
 std::string describe(const OrderSubmitted& submitted);
 std::string describe(const OrderTransmitted& transmitted);
 std::string describe(const game_boundary::SubmissionOutcome& outcome);
+std::string describe(const game_boundary::StartRejected& rejected);
 std::string describe(const ActivationOutcome& outcome);
 std::string describe(const ArenaEvent& event);
 std::string describe(const round_authority::HandoverGranted& handover);
