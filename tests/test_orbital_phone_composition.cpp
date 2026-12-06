@@ -405,7 +405,8 @@ TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
             (std::vector<HandoverProspectView>{{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW}}));
 }
 
-/// @section selection views
+/// @section PhoneComposition::transmitAtDueOpportunities and PhoneComposition::submit
+/// @subsection selection views
 ///
 /// The device shows the view of its player's selection after every input that comes with its clock reading.
 

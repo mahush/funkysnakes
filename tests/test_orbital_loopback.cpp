@@ -44,8 +44,7 @@ struct DirectLink : placement_link::PhoneToHost {
   HostComposition* host{nullptr};
 };
 
-// The host's end of a link that hands what the host tells a device straight to it, the prospect at the current host
-// time
+// The host's end of a link that hands what the host tells a device straight to it
 struct DirectDownlink : placement_link::HostToPhone {
   explicit DirectDownlink(PhoneComposition& device_composition) : device{device_composition} {}
 
@@ -57,7 +56,6 @@ struct DirectDownlink : placement_link::HostToPhone {
   void concluded(const round_authority::RoundConcluded& concluded) override { device.concluded(concluded); }
 
   PhoneComposition& device;
-  milliseconds host_time{T0};
 };
 
 // The comparable content of the views: snakes (head, tail, direction, alive), food, executing targets and routes, step;
@@ -149,8 +147,6 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
     const milliseconds host_time = T0 + pacing_policy::timeOfStep(StepId{step});
     reference.elapse(app::TimeElapsed{pacing_policy::STEP_INTERVAL});
-    downlink_a.host_time = host_time;
-    downlink_b.host_time = host_time;
     host.runDueSteps(host_time);
     phone_a.transmitAtDueOpportunities(host_time);
     phone_b.transmitAtDueOpportunities(host_time);

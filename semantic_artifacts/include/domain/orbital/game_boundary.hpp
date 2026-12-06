@@ -219,8 +219,7 @@ class PlayersEndInbound {
  * player's views. For each interaction or execution input, the game calls these in order of occurrence: a
  * refused start, the submission outcome, the submission record, the orders transmitted at the end of every
  * step that ran (oldest first), the conclusion, the view of the selection and finally a changed handover
- * prospect. Steps, the orders that
- * ended with the round and the views of the whole game are the shared screen's.
+ * prospect. Steps, the orders that ended with the round and the views of the whole game are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
