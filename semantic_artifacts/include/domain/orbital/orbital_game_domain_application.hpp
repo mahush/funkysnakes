@@ -10,6 +10,7 @@
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/arena_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "domain/orbital/game_execution_interface.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/round_authority.hpp"
@@ -21,6 +22,10 @@ namespace orbital_game_domain_application {
 // The players' interactions, from the Domain System Boundary
 using game_boundary::Start;
 using game_boundary::Submit;
+
+// What whoever runs the game supplies, from the game's execution interface
+using game_execution_interface::ExecutionInterface;
+using game_execution_interface::TimeElapsed;
 
 /**
  * Orbital Game Domain Application - canonical single-process realization of Orbital Orders
@@ -59,56 +64,6 @@ using game_boundary::Submit;
  * the Arena Authority decides its outcome in that step. No transmitted order is left at the conclusion.
  * Which step a submission belongs to is the Pacing Policy's answer for the clock's time (see pacing_policy::stepAt).
  */
-
-// ============================================================================
-// Execution interface - supplied by whoever runs the Domain Application
-// ============================================================================
-
-/**
- * @brief Game time has passed
- */
-struct TimeElapsed {
-  std::chrono::milliseconds duration;  // Not negative
-};
-
-/**
- * @brief Execution interface: what whoever runs the game supplies
- *
- * Randomness is given at construction and drawn from whenever an owner needs it, at the start as
- * well as during steps; time passing is supplied through elapse. Unlike a pure interface, it holds
- * the random source: that the game cannot exist without one is part of the contract.
- */
-class ExecutionInterface {
- public:
-  virtual ~ExecutionInterface() = default;
-
-  /**
-   * @brief Let game time pass
-   *
-   * @param elapsed Elapsed game time, not negative
-   * @throws std::invalid_argument if the elapsed time is negative
-   */
-  virtual void elapse(const TimeElapsed& elapsed) = 0;
-
- protected:
-  /**
-   * @param random_int_fn Random number source the owners draw from
-   * @throws std::invalid_argument if the random number source is empty
-   */
-  explicit ExecutionInterface(RandomIntGeneratorFn random_int_fn) : random_int_fn_{std::move(random_int_fn)} {
-    if (!random_int_fn_) {
-      throw std::invalid_argument{"a random number source is required"};
-    }
-  }
-
-  /**
-   * @brief Random number source given at construction
-   */
-  const RandomIntGeneratorFn& randomIntFn() const { return random_int_fn_; }
-
- private:
-  RandomIntGeneratorFn random_int_fn_;
-};
 
 // ============================================================================
 // Domain Application
