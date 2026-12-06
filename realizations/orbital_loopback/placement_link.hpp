@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <optional>
 #include <variant>
 
 #include "domain/common/players.hpp"
@@ -21,8 +22,10 @@ namespace placement_link {
  *
  * A placement link connects two placements of one realization. It carries what the canonical composition passes
  * directly: the device forwards its player's start and what its player's Order Selection Authority published, and the
- * host tells the device that the game started, that its player's start was refused and that the Round Authority
- * concluded it. It is not a system boundary: both
+ * host tells the device that the game started, with its player's handover prospect then, that its player's start was
+ * refused, its player's handover prospect whenever the Round Authority's answer changes, and that the Round Authority
+ * concluded the game. It is not a system
+ * boundary: both
  * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
  *
  * Platform code without meaning. Every link delivers its messages as their receivers admit them; for the host that is
@@ -36,6 +39,17 @@ namespace placement_link {
 struct GameStarted {
   RoundId round;
   std::chrono::milliseconds t0;  // Host game clock when the game started: when the player's start reached the host
+  // The device's player's handover prospect at the start (Round Authority); empty if the player has none
+  std::optional<round_authority::HandoverProspect> prospect;
+};
+
+/**
+ * @brief What choosing a successor would earn the device's player now, as the Round Authority answers on the host;
+ *        told when the answer changed
+ */
+struct HandoverProspectUpdated {
+  // Empty while the player's snake is not alive (Arena Authority), so the player has no view
+  std::optional<round_authority::HandoverProspect> prospect;
 };
 
 /**
@@ -51,6 +65,7 @@ struct LinkMessage {
                OrderTransmitted,
                GameStarted,
                game_boundary::StartRejected,
+               HandoverProspectUpdated,
                round_authority::RoundConcluded>
       message;
 };
@@ -79,7 +94,8 @@ class PhoneToHost {
 };
 
 /**
- * @brief What the host sends to a player's device; implemented by the device
+ * @brief What the host sends to a player's device; implemented by the host's end of its link, which hands it to the
+ * device
  */
 class HostToPhone {
  public:
@@ -94,6 +110,11 @@ class HostToPhone {
    * @brief The start of the device's player was refused
    */
   virtual void startRejected(const game_boundary::StartRejected& rejected) = 0;
+
+  /**
+   * @brief The handover prospect of the device's player changed
+   */
+  virtual void handoverProspectUpdated(const HandoverProspectUpdated& updated) = 0;
 
   /**
    * @brief The Round Authority concluded the round

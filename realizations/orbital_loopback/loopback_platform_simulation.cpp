@@ -1,6 +1,8 @@
 #include "orbital_loopback/loopback_platform_simulation.hpp"
 
 #include <algorithm>
+#include <deque>
+#include <map>
 #include <random>
 #include <set>
 #include <string>
@@ -34,6 +36,10 @@ std::string describe(const placement_link::LinkMessage& message) {
       return "start of " + start.player + ", round " + std::to_string(start.round.value);
     }
     std::string operator()(const game_boundary::StartRejected& rejected) const { return loopback::describe(rejected); }
+    std::string operator()(const placement_link::HandoverProspectUpdated& updated) const {
+      return updated.prospect ? "handover prospect " + loopback::describe(*updated.prospect)
+                              : std::string{"no handover prospect"};
+    }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
       return loopback::describe(concluded);
     }
@@ -85,16 +91,25 @@ class Simulation : public LinkTransport {
       application_.start(game_boundary::Start{inputs_.starter, inputs_.round});
     });
 
-    // One event at a time: the queue names the candidates, the tie-breaker picks one
+    // One event at a time: the queue names the candidates, a prospect's arrival goes first, else the tie-breaker picks
     while (!events_.empty()) {
       const std::vector<EventSource> candidates = events_.candidates();
-      events_.runFirstEventOf(candidates[tie_breaker_.breakTie(candidates.size())]);
+      auto prospect = std::find_if(candidates.begin(), candidates.end(), [this](const EventSource& source) {
+        return deliversProspectFirst(source);
+      });
+      events_.runFirstEventOf(prospect != candidates.end() ? *prospect
+                                                           : candidates[tie_breaker_.breakTie(candidates.size())]);
     }
 
     if (shared_screen_.latest()) {
       const StepId last = shared_screen_.lastStep();
       observations_.shared_screen.checkpoints.insert_or_assign(
           last, Checkpoint{*shared_screen_.latest(), unsettledAfter(last)});
+    }
+    for (auto& [player, device] : observations_.devices) {
+      for (auto& [step, checkpoint] : device.checkpoints) {
+        checkpoint.unsettled = unsettledViewOf(player, step);
+      }
     }
     observations_.host = application_.record();
     return {std::move(observations_), std::move(tie_breaker_)};
@@ -112,9 +127,26 @@ class Simulation : public LinkTransport {
     if (step) {
       sent(*step);
     }
-    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, step] {
+    if (!to_host) {
+      carries_prospect_[message.phone].push_back(
+          std::holds_alternative<placement_link::HandoverProspectUpdated>(message.message));
+    }
+    std::optional<std::size_t> prospect;
+    if (std::holds_alternative<placement_link::HandoverProspectUpdated>(message.message) ||
+        std::holds_alternative<placement_link::GameStarted>(message.message)) {
+      prospect = prospects_[message.phone].size();
+      prospects_[message.phone].push_back(ProspectSent{shared_screen_.lastStep(), std::nullopt});
+    }
+    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, step, prospect, to_host] {
+      if (!to_host) {
+        carries_prospect_[message.phone].pop_front();
+      }
       if (step) {
         arrived(*step);
+      }
+      if (prospect) {
+        prospects_[message.phone][*prospect].arrived_at = now();
+        timedInputOf(message.phone);
       }
       elapseToNow();
       application_.deliver(message);
@@ -126,6 +158,7 @@ class Simulation : public LinkTransport {
   // The host started the game at t0: the step loop, the phones' timers and the players' taps are timed from it
   void scheduleGameFrom(milliseconds t0) {
     scheduled_ = true;
+    t0_ = t0;
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
     for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
       const milliseconds at = pacing_policy::timeOfStep(StepId{step});
@@ -142,7 +175,10 @@ class Simulation : public LinkTransport {
         }
         events_.add(EventSource{EventSource::Kind::TIMER, player},
                     t0 + at + draw(milliseconds{0}, timing_.max_timer_lateness),
-                    [this, player] { application_.transmitAtDueOpportunities(player, now()); });
+                    [this, player] {
+                      timedInputOf(player);
+                      application_.transmitAtDueOpportunities(player, now());
+                    });
       }
     }
     for (const Tap& tap : tapsWithinRun(inputs_)) {
@@ -191,6 +227,7 @@ class Simulation : public LinkTransport {
   }
 
   void takeTap(const Tap& tap) {
+    timedInputOf(tap.player);
     elapseToNow();
     application_.submit(game_boundary::Submit{tap.player, tap.target});
   }
@@ -199,6 +236,50 @@ class Simulation : public LinkTransport {
   void elapseToNow() {
     application_.elapse(game_execution_interface::TimeElapsed{now() - elapsed_});
     elapsed_ = now();
+  }
+
+  // Whether the source is a host's link to a phone whose next message carries a handover prospect
+  bool deliversProspectFirst(const EventSource& source) const {
+    if (source.kind != EventSource::Kind::LINK_TO_PHONE) {
+      return false;
+    }
+    auto link = carries_prospect_.find(source.player);
+    return link != carries_prospect_.end() && !link->second.empty() && link->second.front();
+  }
+
+  // A device takes an input that comes with its reading of the host game clock, now, after which it may report a view
+  void timedInputOf(const PlayerId& phone) {
+    if (scheduled_) {
+      last_timed_input_[phone][pacing_policy::stepAt(now() - t0_)] = now();
+    }
+  }
+
+  // Steps that leave the device's last view of the given step unsettled: those of the devices' facts unsettled at the
+  // host's checkpoint of the step, and the next step if the device had then not yet learned the last prospect the host
+  // told before the next step, or already learned one told after it
+  std::vector<StepId> unsettledViewOf(const PlayerId& phone, StepId step) const {
+    std::vector<StepId> unsettled;
+    if (auto checkpoint = observations_.shared_screen.checkpoints.find(step);
+        checkpoint != observations_.shared_screen.checkpoints.end()) {
+      unsettled = checkpoint->second.unsettled;
+    }
+    const milliseconds last_input = last_timed_input_.at(phone).at(step);
+    std::optional<ProspectSent> last_told;
+    bool later_learned = false;
+    if (auto prospects = prospects_.find(phone); prospects != prospects_.end()) {
+      for (const ProspectSent& sent : prospects->second) {
+        if (sent.host_step <= step) {
+          last_told = sent;
+        } else if (sent.arrived_at && *sent.arrived_at <= last_input) {
+          later_learned = true;
+        }
+      }
+    }
+    const bool last_told_learned = !last_told || (last_told->arrived_at && *last_told->arrived_at <= last_input);
+    if (!last_told_learned || later_learned) {
+      unsettled.push_back(StepId{step.value + 1});
+    }
+    return unsettled;
   }
 
   // Steps of the facts in flight, and of those arrived although from a step after the given one
@@ -222,8 +303,20 @@ class Simulation : public LinkTransport {
   EventQueue events_;
   std::multiset<int> in_flight_;  // Steps of the devices' facts in flight
   std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
-  milliseconds elapsed_{0};       // Game time supplied to the Platform Application so far
-  bool scheduled_{false};         // Whether the game is timed from the host's start
+  milliseconds t0_{0};            // Host game clock when the host started the game
+  // A prospect the host told a device, with the start or later: the last step the host had run then, and when it
+  // reached the device
+  struct ProspectSent {
+    StepId host_step;
+    std::optional<milliseconds> arrived_at;
+  };
+  std::map<PlayerId, std::vector<ProspectSent>> prospects_;  // Per device, in the order told
+  // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover prospect
+  std::map<PlayerId, std::deque<bool>> carries_prospect_;
+  // Per device and step: the latest time in the step the device took an input with its clock reading
+  std::map<PlayerId, std::map<StepId, milliseconds>> last_timed_input_;
+  milliseconds elapsed_{0};  // Game time supplied to the Platform Application so far
+  bool scheduled_{false};    // Whether the game is timed from the host's start
 
   Observations observations_;
   std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each device's player's side

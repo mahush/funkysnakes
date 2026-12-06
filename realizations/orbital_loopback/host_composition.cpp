@@ -32,6 +32,8 @@ struct Observations {
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;           // Views after the input, once started
   std::optional<placement_link::GameStarted> started;  // For the devices, after the report
+  // Each living snake's player's handover prospect, once started
+  std::map<PlayerId, round_authority::HandoverProspect> prospects;
 };
 
 template <typename TItem>
@@ -123,6 +125,7 @@ Observations withViews(Observations observations, const State& state) {
   std::vector<OrderTransmitted> waiting = reception::waiting(state.reception);
   std::map<PlayerId, StepId> completions = completionsOf(*state.arena);
   std::map<PlayerId, round_authority::HandoverProspect> prospects = prospectsOf(state, completions, waiting);
+  observations.prospects = prospects;
   std::map<PlayerId, std::vector<Direction>> selected_routes = routesNowTo(*state.arena, targetsOf(state.selections));
   std::map<PlayerId, std::vector<Direction>> transmitted_routes = routesNowTo(*state.arena, targetsOf(waiting));
   observations.views = game_boundary::Views{arena_authority::view(*state.arena),
@@ -169,7 +172,7 @@ std::tuple<State, Observations> started(const RandomIntGeneratorFn& random_int_f
   state.reception = reception::startRound(std::move(state.reception));
   state.selections = order_selection_authority::View{};
   state.t0 = t0;
-  observations.started = placement_link::GameStarted{start.round, t0};
+  observations.started = placement_link::GameStarted{start.round, t0, std::nullopt};
   observations = withViews(std::move(observations), state);
   return {std::move(state), std::move(observations)};
 }
@@ -262,6 +265,32 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
   return {std::move(state), std::move(observations)};
 }
 
+// Tell each device its player's handover prospect, once the game started, if it differs from what the device was told
+// last, the start telling the first; return what each device was told last
+std::map<PlayerId, std::optional<round_authority::HandoverProspect>> toldProspects(
+    const Observations& observations,
+    const placement_link::HostToPhoneByPlayer& phones,
+    std::map<PlayerId, std::optional<round_authority::HandoverProspect>> told) {
+  if (!observations.views) {
+    return told;
+  }
+  for (const auto& [player, phone] : phones) {
+    auto prospect = observations.prospects.find(player);
+    const std::optional<round_authority::HandoverProspect> now =
+        prospect != observations.prospects.end() ? std::optional{prospect->second} : std::nullopt;
+    if (observations.started) {
+      told[player] = now;  // Told with the start
+      continue;
+    }
+    auto last = told.find(player);
+    if (last == told.end() || last->second != now) {
+      phone.get().handoverProspectUpdated(placement_link::HandoverProspectUpdated{now});
+      told[player] = now;
+    }
+  }
+  return told;
+}
+
 void deliver(const Observations& observations,
              game_boundary::SharedScreenEndOutbound& shared_screen,
              const placement_link::HostToPhoneByPlayer& phones) {
@@ -288,7 +317,11 @@ void deliver(const Observations& observations,
   }
   for (const auto& [player, phone] : phones) {
     if (observations.started) {
-      phone.get().gameStarted(*observations.started);
+      placement_link::GameStarted started = *observations.started;
+      if (auto prospect = observations.prospects.find(player); prospect != observations.prospects.end()) {
+        started.prospect = prospect->second;
+      }
+      phone.get().gameStarted(started);
     }
     if (observations.concluded) {
       phone.get().concluded(*observations.concluded);
@@ -345,6 +378,7 @@ void HostComposition::take(Input input) {
         next);
     state_ = std::move(state);
     deliver(observations, shared_screen_, phones_);
+    told_prospects_ = toldProspects(observations, phones_, std::move(told_prospects_));
   }
   reporting_ = false;
 }
