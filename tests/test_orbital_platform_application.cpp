@@ -77,6 +77,29 @@ TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
                std::invalid_argument);
 }
 
+/// @brief The players with a phone are the players of the game, so a phone of anyone else is refused
+TEST_F(PlatformApplicationTest, RejectsPhoneOfPlayerOutsideStartLayout) {
+  // When/Then: an application with a phone of player C, who has no snake, is refused
+  EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B, "Player C"},
+                                    game_boundary::PlayersEndOutboundByPlayer{
+                                        {PLAYER_A, players_}, {PLAYER_B, players_}, {"Player C", players_}},
+                                    shared_screen_,
+                                    transport_,
+                                    [](int /* min */, int max) { return max; }}),
+               std::invalid_argument);
+}
+
+/// @brief Every player of the game plays on a phone, so a game without one for a player is refused
+TEST_F(PlatformApplicationTest, RejectsPlayerOfStartLayoutWithoutPhone) {
+  // When/Then: an application with a phone of player A only is refused
+  EXPECT_THROW((PlatformApplication{{PLAYER_A},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
+                                    shared_screen_,
+                                    transport_,
+                                    [](int /* min */, int max) { return max; }}),
+               std::invalid_argument);
+}
+
 /// @brief A phone reports to its player's side, so it cannot exist without one
 TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
   // When/Then: an application whose phone of player B has no players' side is refused
@@ -119,6 +142,15 @@ TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
   ASSERT_EQ(players_.submissions.size(), 1U);
   EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
   EXPECT_EQ(transport_.sent.size(), 2U);
+}
+
+/// @brief A player without a phone is no player of the game
+TEST_F(PlatformApplicationTest, RefusesSubmissionOfPlayerWithoutPhone) {
+  // Given: the game started
+  startGame();
+
+  // When/Then: a player without a phone submits, and the call is refused
+  EXPECT_THROW(application_.submit(PlayerId{"Player C"}, Point{3, 4}, T0 + milliseconds{100}), std::invalid_argument);
 }
 
 TEST_F(PlatformApplicationTest, SendsSubmissionRecordToHost) {

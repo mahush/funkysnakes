@@ -7,6 +7,8 @@
 #include <utility>
 #include <variant>
 
+#include "domain/orbital/board_setup_policy.hpp"
+
 namespace snake {
 namespace orbital {
 namespace loopback {
@@ -70,6 +72,13 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
     downlinks.emplace_back(*downlinks_[player]);
   }
+  std::set<PlayerId> players_of_game;
+  for (const auto& [player, snake] : board_setup_policy::startLayout().snakes) {
+    players_of_game.insert(player);
+  }
+  if (composed != players_of_game) {
+    throw std::invalid_argument{"the players with a phone are the players of the game"};
+  }
   host_ = std::make_unique<HostComposition>(shared_screen, std::move(downlinks), std::move(random_int_fn));
 }
 
@@ -86,7 +95,15 @@ void PlatformApplication::transmitAtDueOpportunities(const PlayerId& player, std
 }
 
 void PlatformApplication::submit(const PlayerId& player, Point target, std::chrono::milliseconds host_time) {
-  phones_.at(player)->submit(target, host_time);
+  phoneOf(player).submit(target, host_time);
+}
+
+PhoneComposition& PlatformApplication::phoneOf(const PlayerId& player) const {
+  auto phone = phones_.find(player);
+  if (phone == phones_.end()) {
+    throw std::invalid_argument{"a player without a phone is no player of the game"};
+  }
+  return *phone->second;
 }
 
 void PlatformApplication::deliver(const LinkMessage& message) {

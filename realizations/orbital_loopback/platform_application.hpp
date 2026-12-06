@@ -44,15 +44,16 @@ class LinkTransport {
 class PlatformApplication {
  public:
   /**
-   * @param phones The players, one phone each; no player twice
+   * @param phones The players, one phone each: exactly the players of the Board Setup Policy's start layout, so the
+   *               players with a phone are the players of the game
    * @param players Each phone's player's side it reports to; must outlive the application, their callbacks must not
    *                throw
    * @param shared_screen The shared screen the host reports to; must outlive the application, its callbacks must not
    *                      throw
    * @param transport Carries the link messages; must outlive the application
    * @param random_int_fn Random number source the host's owners draw from
-   * @throws std::invalid_argument if a player is given twice or has no players' side, or the random number source is
-   *         empty
+   * @throws std::invalid_argument if a player is given twice or has no players' side, the phones are not exactly the
+   *         players of the start layout, or the random number source is empty
    */
   PlatformApplication(const std::vector<PlayerId>& phones,
                       const game_boundary::PlayersEndOutboundByPlayer& players,
@@ -91,6 +92,7 @@ class PlatformApplication {
    * @param player One of the phones
    * @param target Board position
    * @param host_time The phone's reading of the host game clock when the player submitted
+   * @throws std::invalid_argument if the player has no phone; nothing takes effect
    */
   void submit(const PlayerId& player, Point target, std::chrono::milliseconds host_time);
 
@@ -109,6 +111,9 @@ class PlatformApplication {
  private:
   class Uplink;
   class Downlink;
+
+  // The player's phone; refuses a player without one
+  PhoneComposition& phoneOf(const PlayerId& player) const;
 
   std::map<PlayerId, std::unique_ptr<Uplink>> uplinks_;
   std::map<PlayerId, std::unique_ptr<PhoneComposition>> phones_;
