@@ -112,7 +112,30 @@ struct FailingAfterSubmittingOnFirstStep : RecordingSharedScreen {
 };
 
 /**
- * @brief One game in a Domain Application with fixed randomness, and the players' side and shared screen that record
+ * @brief The players' sides of a game of players A and B
+ */
+game_boundary::PlayersEndOutboundByPlayer makePlayersSides(RecordingPlayers& player_a, RecordingPlayers& player_b) {
+  return {{PLAYER_A, player_a}, {PLAYER_B, player_b}};
+}
+
+/**
+ * @brief A player's side that submits an order for A as soon as it learns of a transmission
+ */
+struct SubmittingOnFirstTransmission : RecordingPlayers {
+  void orderTransmitted(const OrderTransmitted& record) override {
+    RecordingPlayers::orderTransmitted(record);
+    if (!has_submitted) {
+      has_submitted = true;
+      game->submit(app::Submit{PLAYER_A, Point{3, 3}});
+    }
+  }
+
+  app::DomainApplication* game{nullptr};
+  bool has_submitted{false};
+};
+
+/**
+ * @brief One game in a Domain Application with fixed randomness, and the players' sides and shared screen that record
  *        what it reports
  */
 class OrbitalGameDomainApplication : public ::testing::Test {
@@ -131,7 +154,7 @@ class OrbitalGameDomainApplication : public ::testing::Test {
    */
   OrderNumber submit(const PlayerId& player, Point target) {
     game_.submit(app::Submit{player, target});
-    return std::get<SubmissionAccepted>(players_.submissions.back()).order;
+    return std::get<SubmissionAccepted>(sideOf(player).submissions.back()).order;
   }
 
   /**
@@ -149,7 +172,7 @@ class OrbitalGameDomainApplication : public ::testing::Test {
    * @brief The selection an accepted submission replaced, as its OrderSubmitted names it
    */
   std::optional<OrderNumber> replacedBy(const PlayerId& player, OrderNumber id) const {
-    for (const OrderSubmitted& submitted : players_.submitted) {
+    for (const OrderSubmitted& submitted : sideOf(player).submitted) {
       if (submitted.player == player && submitted.order == id) {
         return submitted.replaced;
       }
@@ -162,7 +185,8 @@ class OrbitalGameDomainApplication : public ::testing::Test {
    * @brief Whether the order's transmission record was reported
    */
   bool isTransmitted(const PlayerId& player, OrderNumber id) const {
-    return std::any_of(players_.transmitted.begin(), players_.transmitted.end(), [&](const OrderTransmitted& sent) {
+    const RecordingPlayers& side = sideOf(player);
+    return std::any_of(side.transmitted.begin(), side.transmitted.end(), [&](const OrderTransmitted& sent) {
       return sent.player == player && sent.order == id;
     });
   }
@@ -216,9 +240,16 @@ class OrbitalGameDomainApplication : public ::testing::Test {
 
   const arena_authority::View& arena() const { return shared_screen_.views->arena; }
 
-  RecordingPlayers players_;
+  /**
+   * @brief The side of player A or B
+   */
+  RecordingPlayers& sideOf(const PlayerId& player) { return player == PLAYER_B ? player_b_ : player_a_; }
+  const RecordingPlayers& sideOf(const PlayerId& player) const { return player == PLAYER_B ? player_b_ : player_a_; }
+
+  RecordingPlayers player_a_;
+  RecordingPlayers player_b_;
   RecordingSharedScreen shared_screen_;
-  app::DomainApplication game_{players_, shared_screen_, makeCornerRandom()};
+  app::DomainApplication game_{makePlayersSides(player_a_, player_b_), shared_screen_, makeCornerRandom()};
 };
 
 }  // namespace
@@ -235,7 +266,8 @@ class OrbitalGameDomainApplication : public ::testing::Test {
 /// @brief The execution interface promises that no game exists without a random source
 TEST_F(OrbitalGameDomainApplication, RefusesEmptyRandomSource) {
   // When/Then: a Domain Application without a random number source is refused
-  EXPECT_THROW((app::DomainApplication{players_, shared_screen_, RandomIntGeneratorFn{}}), std::invalid_argument);
+  EXPECT_THROW((app::DomainApplication{makePlayersSides(player_a_, player_b_), shared_screen_, RandomIntGeneratorFn{}}),
+               std::invalid_argument);
 }
 
 /// @subsection start
@@ -262,7 +294,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   start(makeLanes({}));
   elapse(1300);
   OrderNumber order = submit(PLAYER_A, Point{3, 3});
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: a game is started again
@@ -271,7 +304,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   // Then: the shared screen shows the start refused and the running game unchanged; the players learn nothing
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
   EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
-  EXPECT_TRUE(players_.calls.empty());
+  EXPECT_TRUE(player_a_.calls.empty());
+  EXPECT_TRUE(player_b_.calls.empty());
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{6});
   EXPECT_EQ(selectedOrderOf(PLAYER_A), order);
 }
@@ -281,7 +315,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartAfterConclusion) {
   // Given: the game is over, and only what follows is observed
   start(makeLanes({}));
   elapse(120000);
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: a game is started again
@@ -546,9 +581,9 @@ TEST_F(OrbitalGameDomainApplication, TransmitsSelectedOrderAtOpportunity) {
 
   // Then: G is transmitted at the end of that step, with its submission time, and not yet tried
   EXPECT_FALSE(activationOf(PLAYER_A, g).has_value());
-  ASSERT_EQ(players_.transmitted.size(), 1U);
-  EXPECT_EQ(players_.transmitted.front().order, g);
-  EXPECT_EQ(players_.transmitted.front().submitted_at, StepId{0});
+  ASSERT_EQ(player_a_.transmitted.size(), 1U);
+  EXPECT_EQ(player_a_.transmitted.front().order, g);
+  EXPECT_EQ(player_a_.transmitted.front().submitted_at, StepId{0});
 }
 
 /// @brief The players learn of a transmission at the opportunity that made it (Transmission Schedule Policy)
@@ -556,17 +591,18 @@ TEST_F(OrbitalGameDomainApplication, ReportsTransmissionRecordAtOpportunity) {
   // Given: G is submitted at 0 ms, and only what follows is observed
   start(makeLanes({}));
   OrderNumber g = submit(PLAYER_A, Point{10, 6});
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: the step at 200 ms, an opportunity, runs
   elapse(200);
 
   // Then: G's transmission record of that step is reported
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"orderTransmitted"}));
-  ASSERT_EQ(players_.transmitted.size(), 1U);
-  EXPECT_EQ(players_.transmitted.front().order, g);
-  EXPECT_EQ(players_.transmitted.front().transmitted_at, StepId{1});
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"orderTransmitted"}));
+  ASSERT_EQ(player_a_.transmitted.size(), 1U);
+  EXPECT_EQ(player_a_.transmitted.front().order, g);
+  EXPECT_EQ(player_a_.transmitted.front().transmitted_at, StepId{1});
 }
 
 /// @brief An order transmitted at a step is tried at the next step, before that step's movement
@@ -685,8 +721,8 @@ TEST_F(OrbitalGameDomainApplication, BanksCompletionOnFinalStepBeforeConclusion)
   // Then: the order completed on the final step, its 10 points count and A wins
   EXPECT_EQ(endingOf(PLAYER_A, order), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10);
-  ASSERT_EQ(players_.conclusions.size(), 1U);
-  EXPECT_EQ(players_.conclusions.front().result, (round_authority::Result{PlayerId{PLAYER_A}}));
+  ASSERT_EQ(player_a_.conclusions.size(), 1U);
+  EXPECT_EQ(player_a_.conclusions.front().result, (round_authority::Result{PlayerId{PLAYER_A}}));
   EXPECT_EQ(shared_screen_.steps.back().step, StepId{600});
 }
 
@@ -701,8 +737,8 @@ TEST_F(OrbitalGameDomainApplication, ConcludesWithDrawWhenBothSnakesDie) {
   elapse(200);
 
   // Then: the game concluded at once as a draw
-  ASSERT_EQ(players_.conclusions.size(), 1U);
-  EXPECT_EQ(players_.conclusions.front().result, (round_authority::Result{std::nullopt}));
+  ASSERT_EQ(player_a_.conclusions.size(), 1U);
+  EXPECT_EQ(player_a_.conclusions.front().result, (round_authority::Result{std::nullopt}));
 }
 
 /// @brief Once the game is over, executing orders end with it and orders not yet executing are cancelled
@@ -730,9 +766,9 @@ TEST_F(OrbitalGameDomainApplication, RejectsSubmissionBeforeStart) {
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
   // Then: it is rejected because no game has started, and nothing is selected
-  ASSERT_EQ(players_.submissions.size(), 1U);
-  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
-  EXPECT_TRUE(players_.submitted.empty());
+  ASSERT_EQ(player_a_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(player_a_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
+  EXPECT_TRUE(player_a_.submitted.empty());
 }
 
 TEST_F(OrbitalGameDomainApplication, RejectsSubmissionAfterConclusion) {
@@ -744,8 +780,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsSubmissionAfterConclusion) {
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
   // Then: it is rejected because the game has concluded
-  ASSERT_EQ(players_.submissions.size(), 1U);
-  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::CONCLUDED);
+  ASSERT_EQ(player_a_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(player_a_.submissions.front()).reason, SubmissionRejectionReason::CONCLUDED);
 }
 
 /// @brief Both players share one end, so a refusal names whose submission it refuses
@@ -753,16 +789,17 @@ TEST_F(OrbitalGameDomainApplication, NamesPlayerOfRejectedSubmission) {
   // When: player B submits an order before a game has started
   game_.submit(app::Submit{PLAYER_B, Point{3, 3}});
 
-  // Then: the refusal names player B
-  ASSERT_EQ(players_.submissions.size(), 1U);
-  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).player, PLAYER_B);
+  // Then: B's side learns the refusal, which names player B
+  ASSERT_EQ(player_b_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(player_b_.submissions.front()).player, PLAYER_B);
 }
 
 TEST_F(OrbitalGameDomainApplication, RunsNoStepsAfterConclusion) {
   // Given: the game is over, and only what follows is observed
   start(makeLanes({}));
   elapse(120000);
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: more time passes
@@ -781,7 +818,7 @@ TEST_F(OrbitalGameDomainApplication, StopsGameTimeAtConcludingStepOfOneAdvance) 
   elapse(121000);
 
   // Then: the game concluded on step 600 at two minutes, which was the last to run, and the views stay there
-  ASSERT_EQ(players_.conclusions.size(), 1U);
+  ASSERT_EQ(player_a_.conclusions.size(), 1U);
   EXPECT_EQ(shared_screen_.steps.size(), 600U);
   EXPECT_EQ(shared_screen_.steps.back().step, StepId{600});
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{600});
@@ -827,11 +864,15 @@ TEST_F(OrbitalGameDomainApplication, ReportsSameStepsAndViewsForOneAdvanceAndIts
   // Given: in two games, A's order to (7,2) is selected; it is transmitted at 200 ms, activates at 400 ms and
   //        collects the food at (6,2) on its way
   RecordingPlayers at_once_players;
+  RecordingPlayers at_once_player_b;
   RecordingSharedScreen at_once_shared_screen;
-  app::DomainApplication at_once{at_once_players, at_once_shared_screen, makeCornerRandom()};
+  app::DomainApplication at_once{
+      makePlayersSides(at_once_players, at_once_player_b), at_once_shared_screen, makeCornerRandom()};
   RecordingPlayers in_parts_players;
+  RecordingPlayers in_parts_player_b;
   RecordingSharedScreen in_parts_shared_screen;
-  app::DomainApplication in_parts{in_parts_players, in_parts_shared_screen, makeCornerRandom()};
+  app::DomainApplication in_parts{
+      makePlayersSides(in_parts_players, in_parts_player_b), in_parts_shared_screen, makeCornerRandom()};
   for (app::DomainApplication* game : {&at_once, &in_parts}) {
     app::TestAccess::startWithSetup(*game, makeLanes({Point{6, 2}}));
     game->submit(app::Submit{PLAYER_A, Point{7, 2}});
@@ -871,8 +912,8 @@ TEST_F(OrbitalGameDomainApplication, SubmitsInCurrentStep) {
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
   // Then: it is submitted in step 6
-  ASSERT_EQ(players_.submissions.size(), 1U);
-  EXPECT_EQ(std::get<SubmissionAccepted>(players_.submissions.front()).submitted_at, StepId{6});
+  ASSERT_EQ(player_a_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionAccepted>(player_a_.submissions.front()).submitted_at, StepId{6});
 }
 
 /// @brief Both players share one end and number their orders apart, so the outcome names the order's player
@@ -884,9 +925,9 @@ TEST_F(OrbitalGameDomainApplication, NamesPlayerOfAcceptedSubmission) {
   // When: player B submits their first order
   game_.submit(app::Submit{PLAYER_B, Point{4, 4}});
 
-  // Then: the outcome identifies it as B's order 1
-  ASSERT_EQ(players_.submissions.size(), 2U);
-  const SubmissionAccepted& accepted = std::get<SubmissionAccepted>(players_.submissions.back());
+  // Then: B's side learns the outcome, which identifies it as B's order 1
+  ASSERT_EQ(player_b_.submissions.size(), 1U);
+  const SubmissionAccepted& accepted = std::get<SubmissionAccepted>(player_b_.submissions.front());
   EXPECT_EQ(accepted.player, PLAYER_B);
   EXPECT_EQ(accepted.order, OrderNumber{1});
 }
@@ -897,14 +938,15 @@ TEST_F(OrbitalGameDomainApplication, NamesPlayerOfAcceptedSubmission) {
 TEST_F(OrbitalGameDomainApplication, ReportsAcceptedSubmissionInOrderOfOccurrence) {
   // Given: a game started, and only what follows is observed
   start(makeLanes({}));
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: a player submits an order
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
   // Then: the outcome comes first, then the submission record
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted"}));
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted"}));
 }
 
 /// @brief The players learn that the game is over; how the orders still executing ended is the shared screen's
@@ -914,22 +956,24 @@ TEST_F(OrbitalGameDomainApplication, ReportsOnlyConclusionWhenGameEnds) {
   elapse(118000);
   submit(PLAYER_A, Point{12, 6});
   elapse(1800);
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: the game ends
   elapse(200);
 
   // Then: only the conclusion is reported
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"concluded"}));
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"concluded"}));
 }
 
 /// @brief A call from within a report is the next interaction, so the shared screen never ends on stale views
 TEST_F(OrbitalGameDomainApplication, TakesCallDuringReportAsNextInteraction) {
   // Given: a game whose shared screen lets an order be submitted as soon as it shows the first step
   RecordingPlayers players;
+  RecordingPlayers player_b;
   SubmittingOnFirstStep shared_screen;
-  app::DomainApplication game{players, shared_screen, makeCornerRandom()};
+  app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
   app::TestAccess::startWithSetup(game, makeLanes({}));
   shared_screen.clear();
@@ -950,8 +994,9 @@ TEST_F(OrbitalGameDomainApplication, TakesCallDuringReportAsNextInteraction) {
 TEST_F(OrbitalGameDomainApplication, DropsWaitingCallsWhenReportFails) {
   // Given: a game whose shared screen lets an order be submitted on the first step and then fails
   RecordingPlayers players;
+  RecordingPlayers player_b;
   FailingAfterSubmittingOnFirstStep shared_screen;
-  app::DomainApplication game{players, shared_screen, makeCornerRandom()};
+  app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
   app::TestAccess::startWithSetup(game, makeLanes({}));
   players.clear();
@@ -968,8 +1013,9 @@ TEST_F(OrbitalGameDomainApplication, DropsWaitingCallsWhenReportFails) {
 TEST_F(OrbitalGameDomainApplication, KeepsTakingCallsAfterReportFailed) {
   // Given: two steps' worth of time passed, and the shared screen failed while that was reported
   RecordingPlayers players;
+  RecordingPlayers player_b;
   FailingAfterSubmittingOnFirstStep shared_screen;
-  app::DomainApplication game{players, shared_screen, makeCornerRandom()};
+  app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
   app::TestAccess::startWithSetup(game, makeLanes({}));
   EXPECT_THROW(game.elapse(app::TimeElapsed{milliseconds{400}}), std::runtime_error);
@@ -988,8 +1034,9 @@ TEST_F(OrbitalGameDomainApplication, ReportsNothingOfAdvanceThatAnOwnerFailed) {
   //        random source fails, so the food cannot be replaced
   auto failing = std::make_shared<bool>(false);
   RecordingPlayers players;
+  RecordingPlayers player_b;
   RecordingSharedScreen shared_screen;
-  app::DomainApplication game{players, shared_screen, makeSwitchableRandom(failing)};
+  app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeSwitchableRandom(failing)};
   app::TestAccess::startWithSetup(game, makeLanes({Point{5, 2}}));
   game.elapse(app::TimeElapsed{milliseconds{200}});
   *failing = true;
@@ -1010,8 +1057,9 @@ TEST_F(OrbitalGameDomainApplication, ResumesFromBeforeAdvanceThatAnOwnerFailed) 
   //        random source works again
   auto failing = std::make_shared<bool>(false);
   RecordingPlayers players;
+  RecordingPlayers player_b;
   RecordingSharedScreen shared_screen;
-  app::DomainApplication game{players, shared_screen, makeSwitchableRandom(failing)};
+  app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeSwitchableRandom(failing)};
   app::TestAccess::startWithSetup(game, makeLanes({Point{5, 2}}));
   game.elapse(app::TimeElapsed{milliseconds{200}});
   *failing = true;
@@ -1112,11 +1160,74 @@ TEST_F(OrbitalGameDomainApplication, ShowsRecordsAndConclusionThePlayersLearn) {
   elapse(2000);
 
   // Then: the shared screen showed the same records and conclusion the players learned
-  ASSERT_EQ(players_.conclusions.size(), 1U);
-  EXPECT_EQ(shared_screen_.submitted, players_.submitted);
-  EXPECT_EQ(shared_screen_.transmitted, players_.transmitted);
+  ASSERT_EQ(player_a_.conclusions.size(), 1U);
+  EXPECT_EQ(shared_screen_.submitted, player_a_.submitted);
+  EXPECT_EQ(shared_screen_.transmitted, player_a_.transmitted);
   ASSERT_EQ(shared_screen_.conclusions.size(), 1U);
-  EXPECT_EQ(shared_screen_.conclusions.front().result, players_.conclusions.front().result);
+  EXPECT_EQ(shared_screen_.conclusions.front().result, player_a_.conclusions.front().result);
+}
+
+/// @subsection players' sides
+
+/// @brief A player's side learns the facts of its own player; others' records are the shared screen's to show
+TEST_F(OrbitalGameDomainApplication, ReportsFactsToTheSideOfTheirPlayerOnly) {
+  // Given: a game started, and only what follows is observed
+  start(makeLanes({}));
+  player_a_.clear();
+  player_b_.clear();
+
+  // When: A submits an order, which is transmitted at the opportunity at 200 ms
+  game_.submit(app::Submit{PLAYER_A, Point{10, 6}});
+  elapse(200);
+
+  // Then: A's side learns the outcome and both records, B's side nothing
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "orderTransmitted"}));
+  EXPECT_TRUE(player_b_.calls.empty());
+}
+
+/// @brief The conclusion concerns every player
+TEST_F(OrbitalGameDomainApplication, ReportsConclusionToEveryPlayersSide) {
+  // Given: a game started
+  start(makeLanes({}));
+
+  // When: the game runs to its end
+  elapse(120000);
+
+  // Then: each player's side learns the conclusion once
+  EXPECT_EQ(player_a_.conclusions.size(), 1U);
+  EXPECT_EQ(player_b_.conclusions.size(), 1U);
+}
+
+/// @brief Every player of the game learns from its side, so a game without one for a player cannot exist
+TEST_F(OrbitalGameDomainApplication, RefusesPlayerOfStartLayoutWithoutSide) {
+  // When/Then: a Domain Application with a side for player A only is refused
+  EXPECT_THROW(
+      (app::DomainApplication{
+          game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}}, shared_screen_, makeCornerRandom()}),
+      std::invalid_argument);
+}
+
+/// @brief A call from a player's side waits until the shared screen has seen the whole report
+TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSawTheReport) {
+  // Given: a game whose side of player A submits an order as soon as it learns of a transmission, A's order selected
+  SubmittingOnFirstTransmission player_a;
+  RecordingPlayers player_b;
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
+                              shared_screen,
+                              makeCornerRandom()};
+  player_a.game = &game;
+  app::TestAccess::startWithSetup(game, makeLanes({}));
+  game.submit(app::Submit{PLAYER_A, Point{10, 6}});
+  shared_screen.clear();
+
+  // When: the step at 200 ms, an opportunity, runs
+  game.elapse(app::TimeElapsed{milliseconds{200}});
+
+  // Then: the shared screen shows the step's whole report first, then the submission made from A's side
+  EXPECT_EQ(
+      shared_screen.calls,
+      (std::vector<std::string>{"stepReported", "orderTransmitted", "viewsUpdated", "orderSubmitted", "viewsUpdated"}));
 }
 
 /// @subsection views
@@ -1202,12 +1313,23 @@ TEST_F(OrbitalGameDomainApplication, ViewsRouteOfTransmittedOrderFromCurrentSnak
 
 /// @section TestAccess::startWithSetup
 
+/// @brief The test setup seam admits only games whose every player has a side
+TEST_F(OrbitalGameDomainApplication, RefusesSetupWithPlayerWithoutSide) {
+  // Given: a setup with a third snake, of player C, who has no side
+  RoundSetup setup = makeLanes({});
+  setup.layout.snakes.emplace(PlayerId{"Player C"}, SnakeSetup{Point{2, 4}, Direction::RIGHT, 2});
+
+  // When/Then: starting with it is refused
+  EXPECT_THROW(app::TestAccess::startWithSetup(game_, setup), std::invalid_argument);
+}
+
 /// @brief A start with a given setup is admitted like any start: only before a game has started
 TEST_F(OrbitalGameDomainApplication, RejectsStartWithSetupOnceAGameStarted) {
   // Given: the game is over, and only what follows is observed
   start(makeLanes({}));
   elapse(120000);
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
   shared_screen_.clear();
 
   // When: a game with another setup is started

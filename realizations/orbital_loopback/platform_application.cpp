@@ -49,12 +49,11 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
   LinkTransport& transport_;
 };
 
-PlatformApplication::PlatformApplication(
-    const std::vector<PlayerId>& phones,
-    const std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>>& players,
-    game_boundary::SharedScreenEndOutbound& shared_screen,
-    LinkTransport& transport,
-    RandomIntGeneratorFn random_int_fn) {
+PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
+                                         const game_boundary::PlayersEndOutboundByPlayer& players,
+                                         game_boundary::SharedScreenEndOutbound& shared_screen,
+                                         LinkTransport& transport,
+                                         RandomIntGeneratorFn random_int_fn) {
   std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
   std::set<PlayerId> composed;
   for (const PlayerId& player : phones) {

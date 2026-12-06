@@ -57,9 +57,13 @@ class OrbitalFrame : public ::testing::Test {
 
   const Views& views() const { return *shared_screen_.views; }
 
-  RecordingPlayers players_;
+  RecordingPlayers player_a_;
+  RecordingPlayers player_b_;
   RecordingSharedScreen shared_screen_;
-  app::DomainApplication game_{players_, shared_screen_, makeCornerRandom()};
+  app::DomainApplication game_{
+      orbital::game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}, {PLAYER_B, player_b_}},
+      shared_screen_,
+      makeCornerRandom()};
 };
 
 }  // namespace

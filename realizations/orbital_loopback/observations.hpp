@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -75,45 +76,44 @@ struct Observations {
 Observations makeObservations(const std::vector<PlayerId>& players);
 
 /**
- * @brief The players' side of a run: writes what the game reports into observations, by device
+ * @brief One player's side of a run: writes what the game reports to that player into observations, under the player
  *
- * A device's report is filed under that device, whichever player it names, so a report on the wrong device diverges.
- * One players' side reporting for every player files a fact under the player it names, and a conclusion, which
- * concerns every player, under each.
+ * A report is filed under the player whose side received it, whichever player it names, so a report to the wrong side
+ * diverges.
  */
 class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
  public:
-  // device: the player whose device reports here; empty when one players' side reports for every player
-  ObservationsRecorder(Observations& observations, std::optional<PlayerId> device)
-      : observations_{observations}, device_{std::move(device)} {}
+  // player: the player whose side this is
+  ObservationsRecorder(Observations& observations, PlayerId player)
+      : observations_{observations}, player_{std::move(player)} {}
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
 
-  void orderSubmitted(const OrderSubmitted& submitted) override {
-    deviceFor(submitted.player).submitted.push_back(submitted);
-  }
+  void orderSubmitted(const OrderSubmitted& submitted) override { side().submitted.push_back(submitted); }
 
-  void orderTransmitted(const OrderTransmitted& transmitted) override {
-    deviceFor(transmitted.player).transmitted.push_back(transmitted);
-  }
+  void orderTransmitted(const OrderTransmitted& transmitted) override { side().transmitted.push_back(transmitted); }
 
-  void concluded(const round_authority::RoundConcluded& concluded) override {
-    if (device_) {
-      observations_.devices[*device_].conclusions.push_back(concluded);
-      return;
-    }
-    for (auto& [player, device] : observations_.devices) {
-      device.conclusions.push_back(concluded);
-    }
-  }
+  void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
 
  private:
-  // Where a fact naming the player is filed: under the reporting device, if there is one
-  DeviceObservations& deviceFor(const PlayerId& player) { return observations_.devices[device_.value_or(player)]; }
+  // What this player's side received so far
+  DeviceObservations& side() { return observations_.devices[player_]; }
 
   Observations& observations_;
-  const std::optional<PlayerId> device_;
+  const PlayerId player_;
 };
+
+/**
+ * @brief One recorder per player of a run, each the side of its player
+ */
+std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> makePlayersRecorders(Observations& observations,
+                                                                               const std::vector<PlayerId>& players);
+
+/**
+ * @brief The recorders as the players' sides a game reports to
+ */
+game_boundary::PlayersEndOutboundByPlayer playersSidesOf(
+    const std::map<PlayerId, std::unique_ptr<ObservationsRecorder>>& recorders);
 
 /**
  * @brief The shared screen of a run: writes what the game shows into observations

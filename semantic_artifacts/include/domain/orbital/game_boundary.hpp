@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <optional>
 #include <variant>
@@ -29,9 +30,10 @@ namespace game_boundary {
  *
  * Its counterparts are the players and the shared screen that shows the game to everyone around it.
  * Each has an end: the players' end has an interface per direction, PlayersEndInbound, implemented by
- * the game, and PlayersEndOutbound, implemented by the players' side; the shared screen takes no part
- * in play, so its end is outbound only, SharedScreenEndOutbound, implemented by the shared screen. The
- * order of calls across the two ends carries no meaning: a realization may report to them in another
+ * the game, and PlayersEndOutbound, implemented by a side per player of the game
+ * (PlayersEndOutboundByPlayer); the shared screen takes no part in play, so its end is outbound only,
+ * SharedScreenEndOutbound, implemented by the shared screen. The order of calls across the two ends,
+ * and across the players' sides, carries no meaning: a realization may report to them in another
  * order. Time passing and randomness are no interactions: no counterpart controls them, so they reach
  * the game as execution inputs from whoever runs it. What they cause, such as steps, the conclusion and
  * the views, still goes out through the outbound interfaces.
@@ -171,11 +173,12 @@ class PlayersEndInbound {
 };
 
 /**
- * @brief The players' end, outbound: what the players learn from the game
+ * @brief The players' end, outbound: what a player learns from the game
  *
- * Implemented by the players' side. For each interaction or execution input, the game calls these
- * in order of occurrence: the submission outcome, the submission record, the orders transmitted at the
- * end of every step that ran (oldest first), and the conclusion. Steps, the orders that ended with the
+ * Implemented by a player's side, which learns the facts that name its player and the conclusion. For
+ * each interaction or execution input, the game calls these in order of occurrence: the submission
+ * outcome, the submission record, the orders transmitted at the end of every step that ran (oldest
+ * first), and the conclusion. Steps, the orders that ended with the
  * round, the views and, while the game is started where the shared screen is, a refused start are the
  * shared screen's.
  */
@@ -211,6 +214,14 @@ class PlayersEndOutbound {
    */
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 };
+
+/**
+ * @brief The players' end, outbound, as one side per player of the game
+ *
+ * A fact that names a player is reported to that player's side; the conclusion concerns every player and
+ * is reported to each side.
+ */
+using PlayersEndOutboundByPlayer = std::map<PlayerId, std::reference_wrapper<PlayersEndOutbound>>;
 
 // ============================================================================
 // Domain System Boundary - shared screen end

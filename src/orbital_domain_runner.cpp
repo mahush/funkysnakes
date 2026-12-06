@@ -94,7 +94,7 @@ struct TraceNames {
   OrderNames orders;
 };
 
-// The players' side of the runner: prints the refused submissions A learns of
+// The side of each player in the runner: prints the refused submissions it learns of; only A submits
 class PrintingPlayers : public game_boundary::PlayersEndOutbound {
  public:
   explicit PrintingPlayers(const TraceNames& names) : names_{names} {}
@@ -185,7 +185,9 @@ void runHistory(const std::string& title, const std::vector<PlannedSubmission>& 
   TraceNames names;
   PrintingPlayers players{names};
   PrintingSharedScreen shared_screen{names};
-  app::DomainApplication game{players, shared_screen, makeCornerRandom()};
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players}, {PLAYER_B, players}},
+                              shared_screen,
+                              makeCornerRandom()};
   app::TestAccess::startWithSetup(game, makeBoard());
   int now_ms = 0;
   for (const PlannedSubmission& submission : submissions) {

@@ -275,10 +275,20 @@ std::tuple<State, Observations> takeEffect(const RandomIntGeneratorFn& random_in
 
 }  // namespace
 
-DomainApplication::DomainApplication(game_boundary::PlayersEndOutbound& players,
+DomainApplication::DomainApplication(game_boundary::PlayersEndOutboundByPlayer players,
                                      game_boundary::SharedScreenEndOutbound& shared_screen,
                                      RandomIntGeneratorFn random_int_fn)
-    : ExecutionInterface{std::move(random_int_fn)}, players_{players}, shared_screen_{shared_screen} {}
+    : ExecutionInterface{std::move(random_int_fn)}, players_{std::move(players)}, shared_screen_{shared_screen} {
+  requireSideOfEveryPlayerOf(board_setup_policy::startLayout());
+}
+
+void DomainApplication::requireSideOfEveryPlayerOf(const StartLayout& layout) const {
+  for (const auto& [player, snake] : layout.snakes) {
+    if (players_.count(player) == 0) {
+      throw std::invalid_argument{"every player of the game needs a side"};
+    }
+  }
+}
 
 void DomainApplication::start(const Start& start) { take(start); }
 

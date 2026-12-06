@@ -23,8 +23,6 @@ using std::chrono::milliseconds;
 
 namespace {
 
-using SidesByPlayer = std::map<PlayerId, std::reference_wrapper<game_boundary::PlayersEndOutbound>>;
-
 constexpr RoundId ROUND{1};
 constexpr milliseconds T0{1000};  // Host game clock when the game starts
 
@@ -39,7 +37,7 @@ class PlatformApplicationTest : public ::testing::Test {
  protected:
   PlatformApplicationTest()
       : application_{{PLAYER_A, PLAYER_B},
-                     SidesByPlayer{{PLAYER_A, players_}, {PLAYER_B, players_}},
+                     game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}, {PLAYER_B, players_}},
                      shared_screen_,
                      transport_,
                      [](int /* min */, int max) { return max; }} {}
@@ -72,7 +70,7 @@ class PlatformApplicationTest : public ::testing::Test {
 TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
   // When/Then: an application with two phones of player A is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_A},
-                                    SidesByPlayer{{PLAYER_A, players_}},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
@@ -83,7 +81,7 @@ TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
 TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
   // When/Then: an application whose phone of player B has no players' side is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B},
-                                    SidesByPlayer{{PLAYER_A, players_}},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
