@@ -30,6 +30,10 @@ std::string describe(const placement_link::LinkMessage& message) {
     std::string operator()(const placement_link::GameStarted& started) const {
       return "game started, round " + std::to_string(started.round.value) + " at " + timeText(started.t0);
     }
+    std::string operator()(const game_boundary::Start& start) const {
+      return "start of " + start.player + ", round " + std::to_string(start.round.value);
+    }
+    std::string operator()(const game_boundary::StartRejected& rejected) const { return loopback::describe(rejected); }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
       return loopback::describe(concluded);
     }
@@ -76,30 +80,10 @@ class Simulation : public LinkTransport {
                      makeSeededRandom(inputs.random_seed)} {}
 
   std::pair<Observations, TieBreaker> run() {
-    const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
-    events_.add(step_loop, START_TIME, [this] { application_.start(game_boundary::Start{inputs_.round}, START_TIME); });
-    for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
-      const milliseconds at = pacing_policy::timeOfStep(StepId{step});
-      if (at > inputs_.until) {
-        break;
-      }
-      events_.add(
-          step_loop, START_TIME + at + draw(milliseconds{0}, timing_.max_step_lateness), [this] { runHostSteps(); });
-    }
-    for (const PlayerId& player : playersOfRun()) {
-      for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
-        const milliseconds at = pacing_policy::timeOfStep(opportunity);
-        if (at > inputs_.until) {
-          break;
-        }
-        events_.add(EventSource{EventSource::Kind::TIMER, player},
-                    START_TIME + at + draw(milliseconds{0}, timing_.max_timer_lateness),
-                    [this, player] { application_.transmitAtDueOpportunities(player, now()); });
-      }
-    }
-    for (const Tap& tap : tapsWithinRun(inputs_)) {
-      events_.add(EventSource{EventSource::Kind::TAPS, tap.player}, START_TIME + tap.at, [this, tap] { takeTap(tap); });
-    }
+    events_.add(EventSource{EventSource::Kind::TAPS, inputs_.starter}, START_TIME, [this] {
+      elapseToNow();
+      application_.start(game_boundary::Start{inputs_.starter, inputs_.round});
+    });
 
     // One event at a time: the queue names the candidates, the tie-breaker picks one
     while (!events_.empty()) {
@@ -119,6 +103,9 @@ class Simulation : public LinkTransport {
   milliseconds now() const { return events_.now(); }
 
   void send(const placement_link::LinkMessage& message) override {
+    if (const auto* started = std::get_if<placement_link::GameStarted>(&message.message); started && !scheduled_) {
+      scheduleGameFrom(started->t0);
+    }
     const bool to_host = message.direction == placement_link::LinkMessage::Direction::TO_HOST;
     const EventSource link{to_host ? EventSource::Kind::LINK_TO_HOST : EventSource::Kind::LINK_TO_PHONE, message.phone};
     const std::optional<StepId> step = deviceFactStepOf(message);
@@ -129,12 +116,40 @@ class Simulation : public LinkTransport {
       if (step) {
         arrived(*step);
       }
+      elapseToNow();
       application_.deliver(message);
     });
     logLinkMessage(message, arrival);
   }
 
  private:
+  // The host started the game at t0: the step loop, the phones' timers and the players' taps are timed from it
+  void scheduleGameFrom(milliseconds t0) {
+    scheduled_ = true;
+    const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
+    for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
+      const milliseconds at = pacing_policy::timeOfStep(StepId{step});
+      if (at > inputs_.until) {
+        break;
+      }
+      events_.add(step_loop, t0 + at + draw(milliseconds{0}, timing_.max_step_lateness), [this] { runHostSteps(); });
+    }
+    for (const PlayerId& player : playersOfRun()) {
+      for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
+        const milliseconds at = pacing_policy::timeOfStep(opportunity);
+        if (at > inputs_.until) {
+          break;
+        }
+        events_.add(EventSource{EventSource::Kind::TIMER, player},
+                    t0 + at + draw(milliseconds{0}, timing_.max_timer_lateness),
+                    [this, player] { application_.transmitAtDueOpportunities(player, now()); });
+      }
+    }
+    for (const Tap& tap : tapsWithinRun(inputs_)) {
+      events_.add(EventSource{EventSource::Kind::TAPS, tap.player}, t0 + tap.at, [this, tap] { takeTap(tap); });
+    }
+  }
+
   milliseconds delayOf(const placement_link::LinkMessage& message) {
     if (timing_.link_delay_fn) {
       if (std::optional<milliseconds> delay = timing_.link_delay_fn(message)) {
@@ -175,7 +190,16 @@ class Simulation : public LinkTransport {
     }
   }
 
-  void takeTap(const Tap& tap) { application_.submit(tap.player, tap.target, now()); }
+  void takeTap(const Tap& tap) {
+    elapseToNow();
+    application_.submit(game_boundary::Submit{tap.player, tap.target});
+  }
+
+  // Let the game time pass that the Platform Application's host game clock is behind the simulated time
+  void elapseToNow() {
+    application_.elapse(game_execution_interface::TimeElapsed{now() - elapsed_});
+    elapsed_ = now();
+  }
 
   // Steps of the facts in flight, and of those arrived although from a step after the given one
   std::vector<StepId> unsettledAfter(StepId step) const {
@@ -198,6 +222,8 @@ class Simulation : public LinkTransport {
   EventQueue events_;
   std::multiset<int> in_flight_;  // Steps of the devices' facts in flight
   std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
+  milliseconds elapsed_{0};       // Game time supplied to the Platform Application so far
+  bool scheduled_{false};         // Whether the game is timed from the host's start
 
   Observations observations_;
   std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each device's player's side

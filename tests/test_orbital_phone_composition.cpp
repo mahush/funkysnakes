@@ -31,10 +31,12 @@ using Forwarded = std::variant<OrderSubmitted, OrderTransmitted>;
 // The host's side of the placement link: keeps what the device forwards, in order
 class RecordingHost : public PhoneToHost {
  public:
+  void forward(const game_boundary::Start& start) override { starts.push_back(start); }
   void forward(const OrderSubmitted& submitted) override { forwarded.emplace_back(submitted); }
   void forward(const OrderTransmitted& transmitted) override { forwarded.emplace_back(transmitted); }
 
-  std::vector<Forwarded> forwarded;
+  std::vector<game_boundary::Start> starts;
+  std::vector<Forwarded> forwarded;  // Records, in order
 };
 
 // Host game clock at the time a step falls due, plus an offset into the step
@@ -317,6 +319,30 @@ TEST_F(PhoneCompositionTest, ReportsNoConclusionOfGameNotStarted) {
 
   // Then: the player's side learns nothing
   EXPECT_TRUE(players_.calls.empty());
+}
+
+/// @section PhoneComposition::start
+
+/// @brief Whether a start is admitted is the host's answer, so the device only forwards it
+TEST_F(PhoneCompositionTest, ForwardsStartToHost) {
+  // When: the player starts the game
+  phone_.start(game_boundary::Start{PLAYER_A, ROUND});
+
+  // Then: the start is forwarded to the host, and the player's side learns nothing yet
+  ASSERT_EQ(host_.starts.size(), 1U);
+  EXPECT_EQ(host_.starts.front().player, PLAYER_A);
+  EXPECT_TRUE(players_.calls.empty());
+}
+
+/// @section PhoneComposition::startRejected
+
+TEST_F(PhoneCompositionTest, ReportsRefusedStartToPlayersSide) {
+  // When: the host tells the device that its player's start was refused
+  phone_.startRejected(game_boundary::StartRejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED});
+
+  // Then: the player's side learns of it
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(players_.start_rejections.front().reason, game_boundary::StartRejectionReason::ALREADY_STARTED);
 }
 
 /// @section PhoneComposition::gameStarted

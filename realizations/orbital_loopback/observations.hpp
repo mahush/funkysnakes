@@ -30,9 +30,10 @@ namespace loopback {
  * @brief What one player's device reported; of the Domain Application, what it reported for that player
  */
 struct DeviceObservations {
-  std::vector<game_boundary::SubmissionOutcome> outcomes;  // One per tap, in the order of the player's taps
-  std::vector<OrderSubmitted> submitted;                   // Submission records, in order
-  std::vector<OrderTransmitted> transmitted;               // Transmission records, in order
+  std::vector<game_boundary::StartRejected> start_rejections;  // The player's refused starts, in order
+  std::vector<game_boundary::SubmissionOutcome> outcomes;      // One per tap, in the order of the player's taps
+  std::vector<OrderSubmitted> submitted;                       // Submission records, in order
+  std::vector<OrderTransmitted> transmitted;                   // Transmission records, in order
   std::vector<round_authority::RoundConcluded> conclusions;
 };
 
@@ -55,8 +56,7 @@ struct SharedScreenObservations {
   std::vector<game_boundary::StepReport> steps;
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::map<StepId, Checkpoint> checkpoints;                    // By the last step that had run
-  std::vector<game_boundary::StartRejected> start_rejections;  // Refused starts, in order
+  std::map<StepId, Checkpoint> checkpoints;  // By the last step that had run
 };
 
 /**
@@ -86,6 +86,10 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   // player: the player whose side this is
   ObservationsRecorder(Observations& observations, PlayerId player)
       : observations_{observations}, player_{std::move(player)} {}
+
+  void startRejected(const game_boundary::StartRejected& rejected) override {
+    side().start_rejections.push_back(rejected);
+  }
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
 
@@ -123,10 +127,6 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
   // checkpoints: whether every views report becomes the checkpoint of the last step that ran
   SharedScreenRecorder(SharedScreenObservations& observations, bool checkpoints)
       : observations_{observations}, checkpoints_{checkpoints} {}
-
-  void startRejected(const game_boundary::StartRejected& rejected) override {
-    observations_.start_rejections.push_back(rejected);
-  }
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
     observations_.submitted[submitted.player].push_back(submitted);

@@ -626,6 +626,28 @@ TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnDeviceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief A refused start is the starting player's outcome; reported to another player's side, it diverges for both
+TEST(OrbitalSimulatedLoopback, ReportsStartRefusalOnWrongDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain, in which the reference refused a start of A and the realization
+  //        reported that refusal on B's device
+  const Inputs inputs = makeHandoverChain(3);
+  Observations reference = playInDomainApplication(inputs);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  const game_boundary::StartRejected rejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED};
+  reference.devices.at(PLAYER_A).start_rejections.push_back(rejected);
+  realization.devices.at(PLAYER_B).start_rejections.push_back(rejected);
+
+  // When: they are compared
+  const Comparison comparison = compare(reference, realization);
+
+  // Then: the start refusals of A and of B diverge, and nothing else
+  EXPECT_EQ(comparison.divergences.size(), 2U) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start refusals, "} + PLAYER_A), 1U)
+      << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start refusals, "} + PLAYER_B), 1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief The shared screen is a counterpart of its own: what it shows is compared, not only what the players learn
 TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsDivergence) {
   // Given: an agreeing run of the handover chain whose host never showed A's first transmission record

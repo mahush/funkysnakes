@@ -10,6 +10,7 @@
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/arena_authority.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "domain/orbital/game_execution_interface.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/round_authority.hpp"
@@ -21,6 +22,10 @@ namespace orbital_game_domain_application {
 // The players' interactions, from the Domain System Boundary
 using game_boundary::Start;
 using game_boundary::Submit;
+
+// What whoever runs the game supplies, from the game's execution interface
+using game_execution_interface::ExecutionInterface;
+using game_execution_interface::TimeElapsed;
 
 /**
  * Orbital Game Domain Application - canonical single-process realization of Orbital Orders
@@ -61,56 +66,6 @@ using game_boundary::Submit;
  */
 
 // ============================================================================
-// Execution interface - supplied by whoever runs the Domain Application
-// ============================================================================
-
-/**
- * @brief Game time has passed
- */
-struct TimeElapsed {
-  std::chrono::milliseconds duration;  // Not negative
-};
-
-/**
- * @brief Execution interface: what whoever runs the game supplies
- *
- * Randomness is given at construction and drawn from whenever an owner needs it, at the start as
- * well as during steps; time passing is supplied through elapse. Unlike a pure interface, it holds
- * the random source: that the game cannot exist without one is part of the contract.
- */
-class ExecutionInterface {
- public:
-  virtual ~ExecutionInterface() = default;
-
-  /**
-   * @brief Let game time pass
-   *
-   * @param elapsed Elapsed game time, not negative
-   * @throws std::invalid_argument if the elapsed time is negative
-   */
-  virtual void elapse(const TimeElapsed& elapsed) = 0;
-
- protected:
-  /**
-   * @param random_int_fn Random number source the owners draw from
-   * @throws std::invalid_argument if the random number source is empty
-   */
-  explicit ExecutionInterface(RandomIntGeneratorFn random_int_fn) : random_int_fn_{std::move(random_int_fn)} {
-    if (!random_int_fn_) {
-      throw std::invalid_argument{"a random number source is required"};
-    }
-  }
-
-  /**
-   * @brief Random number source given at construction
-   */
-  const RandomIntGeneratorFn& randomIntFn() const { return random_int_fn_; }
-
- private:
-  RandomIntGeneratorFn random_int_fn_;
-};
-
-// ============================================================================
 // Domain Application
 // ============================================================================
 
@@ -144,17 +99,21 @@ struct State {
  * current report is complete, so a report never mixes two interactions and the last views reported are
  * always the current ones. If a callback throws, the exception propagates: the input being reported has
  * taken effect, the rest of its report and the calls still waiting are dropped, and later calls are
- * taken as usual. If an owner throws while an input takes effect, such as a random source that fails,
- * that input takes no effect and nothing of it is reported.
+ * taken as usual. A call that is refused, such as one of a player without a side, throws at the call,
+ * also from within a callback, where it ends the report under way like any exception of the callback.
+ * If an owner throws while an input takes effect, such as a random source that fails, that input takes
+ * no effect and nothing of it is reported.
  */
 class DomainApplication : public game_boundary::PlayersEndInbound, public ExecutionInterface {
  public:
   /**
-   * @param players Each player's side; every player of the Board Setup Policy's start layout needs one; the sides
+   * @param players Each player's side: one for every player of the Board Setup Policy's start layout and none for
+   *                anyone else, so the players with a side are the players of the game; the sides
    *                must outlive the Domain Application
    * @param shared_screen The shared screen; must outlive the Domain Application
    * @param random_int_fn Random number source the owners draw from
-   * @throws std::invalid_argument if a player of the start layout has no side or the random number source is empty
+   * @throws std::invalid_argument if the players with a side are not exactly the players of the start layout, or the
+   *         random number source is empty
    */
   DomainApplication(game_boundary::PlayersEndOutboundByPlayer players,
                     game_boundary::SharedScreenEndOutbound& shared_screen,
@@ -170,8 +129,10 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
    * Admitted as the Admission Policy decides: only before a game has started. A refused start
-   * leaves the game unchanged: the shared screen shows it as StartRejected, with the views of the game
-   * that already started.
+   * leaves the game unchanged: the starting player's side learns it as StartRejected, and the shared
+   * screen shows the views of the game that already started.
+   *
+   * @throws std::invalid_argument if the starting player has no side; nothing takes effect
    */
   void start(const Start& start) override;
 
@@ -180,6 +141,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
    *
    * Admitted as the Admission Policy decides: only while the game is running; otherwise it is
    * rejected with the Policy's reason and the game is unchanged.
+   *
+   * @throws std::invalid_argument if the submitting player has no side; nothing takes effect
    */
   void submit(const Submit& submit) override;
 
@@ -197,14 +160,23 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Test setup seam: starts the game in a hand-picked world
   friend struct TestAccess;
 
+  // A player's start through the test setup seam, in a given world
+  struct StartWithSetup {
+    PlayerId player;
+    arena_authority::RoundSetup setup;
+  };
+
   // An interaction, an execution input or a start through the test setup seam, waiting to take effect
-  using Input = std::variant<Start, Submit, TimeElapsed, arena_authority::RoundSetup>;
+  using Input = std::variant<Start, Submit, TimeElapsed, StartWithSetup>;
 
   // Let the input take effect and report it, after every earlier input has been reported
   void take(Input input);
 
-  // Refuse a layout with a player who has no side
-  void requireSideOfEveryPlayerOf(const StartLayout& layout) const;
+  // Refuse a layout whose players are not exactly the players with a side
+  void requireSidesOfExactlyPlayersOf(const StartLayout& layout) const;
+
+  // Refuse a call from a player who has no side, and so is no player of the game
+  void requireSideOf(const PlayerId& player) const;
 
   const game_boundary::PlayersEndOutboundByPlayer players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;

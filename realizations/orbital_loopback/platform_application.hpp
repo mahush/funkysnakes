@@ -9,6 +9,7 @@
 #include "domain/common/players.hpp"
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "domain/orbital/game_execution_interface.hpp"
 #include "orbital_loopback/host_composition.hpp"
 #include "orbital_loopback/phone_composition.hpp"
 #include "orbital_loopback/placement_link.hpp"
@@ -35,24 +36,35 @@ class LinkTransport {
  * with the placement links between them running over a transport the platform supplies
  *
  * A realization-specific composition, not the reference: the Domain Application stays the reference. Platform code
- * without meaning, free of clocks and transport, like the compositions it holds: every call carries the time its
- * placement reads, the platform carries every link message and delivers it back, and the randomness is given at
- * construction. It makes no decision of its own: it hands each call to the composition of its placement, each outgoing
- * link message to the transport, and each delivered message to the composition it is addressed to. Of the Domain System
- * Boundary, each phone reports the players' end to its player's side, and the host the shared screen's end.
+ * without meaning, free of transport, like the compositions it holds. It makes no decision of its own: it hands each
+ * call to the composition of its placement, each outgoing link message to the transport, and each delivered message to
+ * the composition it is addressed to.
+ *
+ * Like the Domain Application it has two interfaces, so one driver plays both. A realization on a real platform has no
+ * execution interface, as its platform supplies time at each placement; the loopback runs on a simulation of its
+ * platform, which supplies time and randomness as a test supplies them to the Domain Application. Of the Domain System
+ * Boundary it implements the players' end inbound; each phone reports the players' end to its player's side, and the
+ * host the shared screen's end. Through the execution interface whoever runs it supplies the randomness, given at
+ * construction, and time passing, which moves the host game clock every placement reads at a boundary interaction and
+ * the host reads when a start reaches it. Beside the two, the platform drives its placements: the host's step loop and
+ * the phones' opportunity timers, each with the time it reads itself, which need not agree with the host game clock (a
+ * platform whose timer misreads the clock is a faulty integration), and the transport, which carries every link
+ * message and delivers it back.
  */
-class PlatformApplication {
+class PlatformApplication : public game_boundary::PlayersEndInbound,
+                            public game_execution_interface::ExecutionInterface {
  public:
   /**
-   * @param phones The players, one phone each; no player twice
+   * @param phones The players, one phone each: exactly the players of the Board Setup Policy's start layout, so the
+   *               players with a phone are the players of the game
    * @param players Each phone's player's side it reports to; must outlive the application, their callbacks must not
    *                throw
    * @param shared_screen The shared screen the host reports to; must outlive the application, its callbacks must not
    *                      throw
    * @param transport Carries the link messages; must outlive the application
-   * @param random_int_fn Random number source the host's owners draw from
-   * @throws std::invalid_argument if a player is given twice or has no players' side, or the random number source is
-   *         empty
+   * @param random_int_fn Random number source the host's owners draw from; the host game clock starts at zero
+   * @throws std::invalid_argument if a player is given twice or has no players' side, the phones are not exactly the
+   *         players of the start layout, or the random number source is empty
    */
   PlatformApplication(const std::vector<PlayerId>& phones,
                       const game_boundary::PlayersEndOutboundByPlayer& players,
@@ -68,9 +80,26 @@ class PlatformApplication {
   PlatformApplication& operator=(PlatformApplication&&) = delete;
 
   /**
-   * @brief The host begins the game (HostComposition::start)
+   * @brief A player starts the game on their phone (PhoneComposition::start), which forwards the start to the host
+   *
+   * @throws std::invalid_argument if the starting player has no phone; nothing takes effect
    */
-  void start(const game_boundary::Start& start, std::chrono::milliseconds host_time);
+  void start(const game_boundary::Start& start) override;
+
+  /**
+   * @brief A player submits a target on their phone at the host game clock (PhoneComposition::submit)
+   *
+   * @throws std::invalid_argument if the player has no phone; nothing takes effect
+   */
+  void submit(const game_boundary::Submit& submit) override;
+
+  /**
+   * @brief Let game time pass: moves the host game clock, which runs no step and no opportunity by itself
+   *
+   * @param elapsed Elapsed game time, not negative
+   * @throws std::invalid_argument if the elapsed time is negative
+   */
+  void elapse(const game_execution_interface::TimeElapsed& elapsed) override;
 
   /**
    * @brief The host runs the steps due by its time (HostComposition::runDueSteps)
@@ -86,16 +115,10 @@ class PlatformApplication {
   void transmitAtDueOpportunities(const PlayerId& player, std::chrono::milliseconds host_time);
 
   /**
-   * @brief A player submits a target on their phone (PhoneComposition::submit)
+   * @brief A link message arrived at its end: the host for a device's start or record, the phone for the start of the
+   *        game, its player's refused start or the conclusion
    *
-   * @param player One of the phones
-   * @param target Board position
-   * @param host_time The phone's reading of the host game clock when the player submitted
-   */
-  void submit(const PlayerId& player, Point target, std::chrono::milliseconds host_time);
-
-  /**
-   * @brief A link message arrived at its end: the host for a device's record, the phone for the start or conclusion
+   * A start that reaches the host starts the game at the host game clock (HostComposition::start).
    *
    * @param message A message the application sent through the transport
    */
@@ -110,10 +133,14 @@ class PlatformApplication {
   class Uplink;
   class Downlink;
 
+  // The player's phone; refuses a player without one
+  PhoneComposition& phoneOf(const PlayerId& player) const;
+
   std::map<PlayerId, std::unique_ptr<Uplink>> uplinks_;
   std::map<PlayerId, std::unique_ptr<PhoneComposition>> phones_;
   std::map<PlayerId, std::unique_ptr<Downlink>> downlinks_;
   std::unique_ptr<HostComposition> host_;
+  std::chrono::milliseconds host_time_{0};  // Host game clock, moved by elapse
 };
 
 }  // namespace loopback

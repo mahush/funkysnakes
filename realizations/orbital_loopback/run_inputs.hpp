@@ -45,6 +45,7 @@ struct Inputs {
   std::vector<Tap> taps;
   std::chrono::milliseconds until{pacing_policy::GAME_DURATION};  // How long after the start the run lasts; a tap
                                                                   // after that is not played
+  PlayerId starter{PLAYER_A};                                     // The player of the run who starts the game
 };
 
 /**

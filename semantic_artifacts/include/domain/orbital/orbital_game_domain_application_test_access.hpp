@@ -29,16 +29,21 @@ struct TestAccess {
    * @brief Begin the game in a given world instead of the Board Setup Policy's start layout
    *
    * Admitted as the Admission Policy decides, like the players' start, and reported through the
-   * boundary like it: the views of the started game, or StartRejected with the views of the
-   * unchanged game, on the shared screen.
+   * boundary like it: the views of the started game on the shared screen, or StartRejected to the
+   * starting player's side with the views of the unchanged game on the shared screen.
    *
    * @param game The game to start
+   * @param player The player who starts it
    * @param setup World at round start; its round identity names the game
-   * @throws std::invalid_argument if a player of the setup has no side, before anything changes
+   * @throws std::invalid_argument if the starting player has no side or the setup's players are not exactly the players
+   *         with a side, before anything changes
    */
-  static void startWithSetup(DomainApplication& game, const arena_authority::RoundSetup& setup) {
-    game.requireSideOfEveryPlayerOf(setup.layout);
-    game.take(setup);
+  static void startWithSetup(DomainApplication& game,
+                             const PlayerId& player,
+                             const arena_authority::RoundSetup& setup) {
+    game.requireSideOf(player);
+    game.requireSidesOfExactlyPlayersOf(setup.layout);
+    game.take(DomainApplication::StartWithSetup{player, setup});
   }
 };
 

@@ -23,7 +23,7 @@ Observations simulateDomainExecution(const Inputs& inputs) {
   const auto players_sides = makePlayersRecorders(observations, playersOfRun());
   SharedScreenRecorder shared_screen{observations.shared_screen, true};
   app::DomainApplication reference{playersSidesOf(players_sides), shared_screen, makeSeededRandom(inputs.random_seed)};
-  reference.start(app::Start{inputs.round});
+  reference.start(app::Start{inputs.starter, inputs.round});
 
   // Time passes up to each step's time in turn, so every step has its checkpoint
   milliseconds now{0};

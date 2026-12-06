@@ -63,9 +63,9 @@ namespace loopback {
  */
 struct EventSource {
   enum class Kind {
-    STEP_LOOP,      // The host's step loop: the start and every step
+    STEP_LOOP,      // The host's step loop: every step
     TIMER,          // A phone's opportunity timer
-    TAPS,           // A player's taps
+    TAPS,           // A player's taps: the start, the starting player's, and every submission
     LINK_TO_HOST,   // A phone's link to the host
     LINK_TO_PHONE,  // The host's link to a phone
   };

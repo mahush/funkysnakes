@@ -27,8 +27,10 @@ namespace loopback {
  * clock: clock offsets between devices are not simulated.
  *
  * Everything happens as events of an EventQueue, each from a source (event_queue.hpp has the rule and its cases):
- * - Host's step loop: starts the game at START_TIME and calls runDueSteps at each step's time, up to the configured
- *   lateness later.
+ * - The starting player's taps: the player starts the game at START_TIME on their phone. The host starts the game when
+ *   the start reaches it, at t0, and the run's times count from there: the game's times as the Pacing Policy gives
+ *   them, the taps' times and how long the run lasts.
+ * - Host's step loop: calls runDueSteps at each step's time, up to the configured lateness later.
  * - Each phone's opportunity timer: calls transmitAtDueOpportunities at each opportunity's time, up to the configured
  *   lateness later.
  * - Each player's taps: a tap submits at its exact time.
@@ -40,7 +42,7 @@ namespace loopback {
  */
 
 /**
- * @brief Host game clock when the host starts the game
+ * @brief Host game clock when the starting player starts the game; the host starts it when the start reaches it
  */
 constexpr std::chrono::milliseconds START_TIME{1000};
 

@@ -17,12 +17,16 @@ namespace loopback {
  * semantics: it decides how the platform may behave, by what it compares, when, and what it sets aside. It is not
  * production code, but states the context in which production code runs.
  *
- * Declared correspondence, fixed before any run compares under it. Within a player the order counts, across players it
- * does not. The realization's game concludes in step C, the last step its shared screen shows; a phone learns of that
- * late, so its facts from step C on have no counterpart in the reference and are not compared but set aside.
+ * Declared correspondence, fixed before any run compares under it. The realization's game starts when its host starts
+ * it, as the starting player's start reaches the host, and the reference's at its start; a run's times count from that
+ * start in both, so the players tap at the same game times whatever delay the start took. Within a player the order
+ * counts, across players it does not. The realization's game concludes in step C, the last step its shared screen
+ * shows; a phone learns of that late, so its facts from step C on have no counterpart in the reference and are not
+ * compared but set aside.
  *
  * Players' end: a side per player in both runs; each player's side is compared with the same player's, whichever
  * player its facts name.
+ * - Start refusals: equal, in order.
  * - Submission outcomes: one per tap, equal; a tap the device accepted from step C on is set aside.
  * - Submission records: in order, equal; the device's from step C on are set aside. On the host, every record is
  *   received or refused as concluded; a refused one is set aside, whatever its step: a record has no step to arrive
@@ -33,7 +37,6 @@ namespace loopback {
  * - Conclusion: once, equal; a device reports the conclusion it learned from the host.
  *
  * Shared screen's end:
- * - Start refusals: equal, in order.
  * - Submission and transmission records: per player, in order, equal; the realization's from step C on are set aside.
  *   The host shows a record once received, so a submission record it refused as concluded is never shown, and the
  *   reference's counterpart is set aside.

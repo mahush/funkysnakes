@@ -44,6 +44,7 @@ class OrbitalFrame : public ::testing::Test {
   // Board 20x10: A at (4,2) heading right, B at (4,7) heading right, food at (10,5) and filler in row 9
   void start() {
     app::TestAccess::startWithSetup(game_,
+                                    PLAYER_A,
                                     RoundSetup{RoundId{1},
                                                StartLayout{Board{20, 10},
                                                            {{PLAYER_A, SnakeSetup{Point{4, 2}, Direction::RIGHT, 3}},
@@ -221,6 +222,7 @@ TEST_F(OrbitalFrame, ShowsSparseStartAndDenseEndInOverview) {
 TEST_F(OrbitalFrame, KeepsOverviewStretchesBetweenSteps) {
   // Given: a game on a board of 9 rows, whose 7 overview stretches do not end on step times
   app::TestAccess::startWithSetup(game_,
+                                  PLAYER_A,
                                   RoundSetup{RoundId{1},
                                              StartLayout{Board{20, 9},
                                                          {{PLAYER_A, SnakeSetup{Point{4, 2}, Direction::RIGHT, 3}},

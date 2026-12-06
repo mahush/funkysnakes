@@ -35,8 +35,9 @@ RandomIntGeneratorFn makeFixedRandom() {
   return [](int /* min */, int max) { return max; };
 }
 
-// The host's side of a device's link, wired directly
+// The host's side of a device's link, wired directly: a start reaches the host at T0
 struct DirectLink : placement_link::PhoneToHost {
+  void forward(const Start& start) override { host->start(start, T0); }
   void forward(const OrderSubmitted& submitted) override { host->forward(submitted); }
   void forward(const OrderTransmitted& transmitted) override { host->forward(transmitted); }
 
@@ -120,13 +121,13 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   DirectLink link_b;
   PhoneComposition phone_a{PLAYER_A, player_a, link_a};
   PhoneComposition phone_b{PLAYER_B, player_b, link_b};
-  HostComposition host{game.host_shared_screen, {phone_a, phone_b}, makeFixedRandom()};
+  HostComposition host{game.host_shared_screen, {{PLAYER_A, phone_a}, {PLAYER_B, phone_b}}, makeFixedRandom()};
   link_a.host = &host;
   link_b.host = &host;
   std::map<PlayerId, PhoneComposition*> phones{{PLAYER_A, &phone_a}, {PLAYER_B, &phone_b}};
 
-  reference.start(app::Start{ROUND});
-  host.start(Start{ROUND}, T0);
+  reference.start(app::Start{PLAYER_A, ROUND});
+  phone_a.start(Start{PLAYER_A, ROUND});
   for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
     const milliseconds host_time = T0 + pacing_policy::timeOfStep(StepId{step});
     reference.elapse(app::TimeElapsed{pacing_policy::STEP_INTERVAL});
