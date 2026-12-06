@@ -35,7 +35,8 @@ struct Observations {
   std::vector<StepObservations> steps;      // Every step that ran, oldest first
   ArenaEvents end_of_round_events;          // Orders ended because the game concluded
   std::optional<round_authority::RoundConcluded> concluded;
-  std::optional<game_boundary::Views> views;  // Views after the interaction, once started
+  std::optional<game_boundary::Views> views;            // Views after the interaction, once started
+  std::vector<game_boundary::PlayerView> player_views;  // Each living snake's player's view, once started
 };
 
 /**
@@ -120,6 +121,9 @@ inline void deliver(const Observations& observations, const game_boundary::Playe
     for (const auto& [player, side] : players) {
       side.get().concluded(*observations.concluded);
     }
+  }
+  for (const game_boundary::PlayerView& view : observations.player_views) {
+    players.at(view.player).get().viewUpdated(view);
   }
 }
 

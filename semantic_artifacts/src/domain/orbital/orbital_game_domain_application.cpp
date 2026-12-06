@@ -103,6 +103,30 @@ std::map<PlayerId, round_authority::HandoverProspect> handoverProspects(
   return prospects;
 }
 
+// The view of each player whose snake is alive (Arena Authority): the player's selection (Order Selection Authority),
+// handover prospect (Round Authority), the last step (Arena Authority) and the opportunity that sends a selection made
+// after it (Transmission Schedule Policy)
+std::vector<game_boundary::PlayerView> playerViewsOf(
+    const State& state,
+    const order_selection_authority::View& selections,
+    const std::map<PlayerId, round_authority::HandoverProspect>& prospects) {
+  const StepId step = arena_authority::lastCompletedStep(*state.arena);
+  std::vector<game_boundary::PlayerView> views;
+  for (const PlayerId& player : arena_authority::alivePlayers(*state.arena)) {
+    std::optional<order_selection_authority::Selection> selection;
+    if (auto selected = selections.selections.find(player); selected != selections.selections.end()) {
+      selection = selected->second;
+    }
+    views.push_back(game_boundary::PlayerView{player,
+                                              std::move(selection),
+                                              prospects.at(player),
+                                              step,
+                                              transmission_schedule_policy::opportunityOfSubmission(step),
+                                              pacing_policy::STEP_INTERVAL});
+  }
+  return views;
+}
+
 Observations withViews(Observations observations, const State& state) {
   if (isStarted(state)) {
     order_selection_authority::View selections = order_selection_authority::view(*state.selections);
@@ -112,6 +136,7 @@ Observations withViews(Observations observations, const State& state) {
         routesTo(*state.arena, mechanics::transmittedTargets(state.transmitted));
     std::map<PlayerId, StepId> completions = expectedCompletions(*state.arena);
     std::map<PlayerId, round_authority::HandoverProspect> prospects = handoverProspects(state, selections, completions);
+    observations.player_views = playerViewsOf(state, selections, prospects);
     observations.views = Views{arena_authority::view(*state.arena),
                                std::move(selections),
                                state.transmitted,

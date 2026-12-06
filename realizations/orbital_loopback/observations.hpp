@@ -27,6 +27,13 @@ namespace loopback {
  */
 
 /**
+ * @brief A player's view at the end of a step: the latest one the player's side was shown before a view of a later step
+ */
+struct PlayerViewCheckpoint {
+  game_boundary::PlayerView view;
+};
+
+/**
  * @brief What one player's device reported; of the Domain Application, what it reported for that player
  */
 struct DeviceObservations {
@@ -35,6 +42,7 @@ struct DeviceObservations {
   std::vector<OrderSubmitted> submitted;                       // Submission records, in order
   std::vector<OrderTransmitted> transmitted;                   // Transmission records, in order
   std::vector<round_authority::RoundConcluded> conclusions;
+  std::map<StepId, PlayerViewCheckpoint> checkpoints;  // The player's views, by the last step each shows
 };
 
 /**
@@ -98,6 +106,11 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void orderTransmitted(const OrderTransmitted& transmitted) override { side().transmitted.push_back(transmitted); }
 
   void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
+
+  // A view becomes the checkpoint of the step it shows
+  void viewUpdated(const game_boundary::PlayerView& view) override {
+    side().checkpoints.insert_or_assign(view.step, PlayerViewCheckpoint{view});
+  }
 
  private:
   // What this player's side received so far
