@@ -30,6 +30,7 @@ std::string describe(const placement_link::LinkMessage& message) {
     std::string operator()(const placement_link::GameStarted& started) const {
       return "game started, round " + std::to_string(started.round.value) + " at " + timeText(started.t0);
     }
+    std::string operator()(const game_boundary::StartRejected& rejected) const { return loopback::describe(rejected); }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
       return loopback::describe(concluded);
     }
@@ -79,7 +80,7 @@ class Simulation : public LinkTransport {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
     events_.add(step_loop, START_TIME, [this] {
       elapseToNow();
-      application_.start(game_boundary::Start{inputs_.round});
+      application_.start(game_boundary::Start{inputs_.starter, inputs_.round});
     });
     for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
       const milliseconds at = pacing_policy::timeOfStep(StepId{step});

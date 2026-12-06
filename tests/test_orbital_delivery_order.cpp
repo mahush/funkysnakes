@@ -42,7 +42,7 @@ TEST(OrbitalDeliveryOrder, ReachesCanonicalScoreWhenTransmissionReachesGameAutho
                                    shared_screen,
                                    makeCornerRandom()};
   const arena_authority::RoundSetup setup = makeLanes({Point{5, 2}, Point{7, 2}});
-  app::TestAccess::startWithSetup(canonical, setup);
+  app::TestAccess::startWithSetup(canonical, PLAYER_A, setup);
   canonical.submit(app::Submit{PLAYER_A, Point{19, 2}});
   canonical.elapse(app::TimeElapsed{milliseconds{3000}});
   canonical.submit(app::Submit{PLAYER_A, Point{4, 6}});

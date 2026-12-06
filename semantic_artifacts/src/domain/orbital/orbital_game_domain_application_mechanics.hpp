@@ -29,7 +29,7 @@ struct StepObservations {
  * @brief Everything one interaction or execution input caused, in order of occurrence
  */
 struct Observations {
-  std::optional<game_boundary::StartRejected> start_rejected;  // For a refused Start
+  std::optional<game_boundary::StartRejected> start_rejected;  // For a refused start
   std::optional<game_boundary::SubmissionOutcome> submission;  // For Submit
   std::optional<OrderSubmitted> submitted;  // For an accepted Submit: the Order Selection Authority's submission record
   std::vector<StepObservations> steps;      // Every step that ran, oldest first
@@ -102,6 +102,9 @@ inline PlayerId playerOf(const game_boundary::SubmissionOutcome& outcome) {
  * @param players Each player's side; one for every player the observations name
  */
 inline void deliver(const Observations& observations, const game_boundary::PlayersEndOutboundByPlayer& players) {
+  if (observations.start_rejected) {
+    players.at(observations.start_rejected->player).get().startRejected(*observations.start_rejected);
+  }
   if (observations.submission) {
     players.at(playerOf(*observations.submission)).get().submissionOutcome(*observations.submission);
   }
@@ -127,9 +130,6 @@ inline void deliver(const Observations& observations, const game_boundary::Playe
  * @param shared_screen The shared screen
  */
 inline void deliver(const Observations& observations, game_boundary::SharedScreenEndOutbound& shared_screen) {
-  if (observations.start_rejected) {
-    shared_screen.startRejected(*observations.start_rejected);
-  }
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);
   }

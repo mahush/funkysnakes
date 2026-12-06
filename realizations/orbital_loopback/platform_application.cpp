@@ -42,6 +42,10 @@ class PlatformApplication::Downlink : public placement_link::HostToPhone {
     transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, started});
   }
 
+  void startRejected(const game_boundary::StartRejected& rejected) override {
+    transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, rejected});
+  }
+
   void concluded(const round_authority::RoundConcluded& concluded) override {
     transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_PHONE, concluded});
   }
@@ -57,7 +61,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
                                          LinkTransport& transport,
                                          RandomIntGeneratorFn random_int_fn)
     : ExecutionInterface{std::move(random_int_fn)} {
-  std::vector<std::reference_wrapper<placement_link::HostToPhone>> downlinks;
+  placement_link::HostToPhoneByPlayer downlinks;
   std::set<PlayerId> composed;
   for (const PlayerId& player : phones) {
     // Checked before composing: a second phone would replace the first, whose links the host would still hold
@@ -71,7 +75,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     uplinks_[player] = std::make_unique<Uplink>(player, transport);
     phones_[player] = std::make_unique<PhoneComposition>(player, side->second.get(), *uplinks_[player]);
     downlinks_[player] = std::make_unique<Downlink>(player, transport);
-    downlinks.emplace_back(*downlinks_[player]);
+    downlinks.emplace(player, *downlinks_[player]);
   }
   std::set<PlayerId> players_of_game;
   for (const auto& [player, snake] : board_setup_policy::startLayout().snakes) {
@@ -85,7 +89,10 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
 
 PlatformApplication::~PlatformApplication() = default;
 
-void PlatformApplication::start(const game_boundary::Start& start) { host_->start(start, host_time_); }
+void PlatformApplication::start(const game_boundary::Start& start) {
+  phoneOf(start.player);  // Refuses a player without a phone
+  host_->start(start, host_time_);
+}
 
 void PlatformApplication::submit(const game_boundary::Submit& submit) {
   phoneOf(submit.player).submit(submit.target, host_time_);
@@ -118,6 +125,8 @@ void PlatformApplication::deliver(const LinkMessage& message) {
         using TFact = std::decay_t<decltype(fact)>;
         if constexpr (std::is_same_v<TFact, placement_link::GameStarted>) {
           phones_.at(message.phone)->gameStarted(fact);
+        } else if constexpr (std::is_same_v<TFact, game_boundary::StartRejected>) {
+          phones_.at(message.phone)->startRejected(fact);
         } else if constexpr (std::is_same_v<TFact, round_authority::RoundConcluded>) {
           phones_.at(message.phone)->concluded(fact);
         } else {

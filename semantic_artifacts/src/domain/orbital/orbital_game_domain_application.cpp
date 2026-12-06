@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <tuple>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -185,10 +186,11 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
 // Begin the game with a given world, as far as the Admission Policy admits a start
 std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int_fn,
                                           State state,
+                                          const PlayerId& player,
                                           const arena_authority::RoundSetup& setup) {
   if (std::optional<game_boundary::StartRejectionReason> reason = admission_policy::startRejectionIn(phaseOf(state))) {
     Observations observations;
-    observations.start_rejected = StartRejected{*reason};
+    observations.start_rejected = StartRejected{player, *reason};
     observations = withViews(std::move(observations), state);
     return {std::move(state), std::move(observations)};
   }
@@ -203,8 +205,10 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
 }
 
 std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn, State state, const Start& start) {
-  return startGame(
-      random_int_fn, std::move(state), arena_authority::RoundSetup{start.round, board_setup_policy::startLayout(), {}});
+  return startGame(random_int_fn,
+                   std::move(state),
+                   start.player,
+                   arena_authority::RoundSetup{start.round, board_setup_policy::startLayout(), {}});
 }
 
 std::tuple<State, Observations> apply(State state, const Submit& submit) {
@@ -269,8 +273,9 @@ std::tuple<State, Observations> takeEffect(const RandomIntGeneratorFn& random_in
 
 std::tuple<State, Observations> takeEffect(const RandomIntGeneratorFn& random_int_fn,
                                            State state,
+                                           const PlayerId& player,
                                            const arena_authority::RoundSetup& setup) {
-  return startGame(random_int_fn, std::move(state), setup);
+  return startGame(random_int_fn, std::move(state), player, setup);
 }
 
 }  // namespace
@@ -301,7 +306,10 @@ void DomainApplication::requireSideOf(const PlayerId& player) const {
   }
 }
 
-void DomainApplication::start(const Start& start) { take(start); }
+void DomainApplication::start(const Start& start) {
+  requireSideOf(start.player);
+  take(start);
+}
 
 void DomainApplication::submit(const Submit& submit) {
   requireSideOf(submit.player);
@@ -327,8 +335,15 @@ void DomainApplication::take(Input input) {
       const Input next = std::move(waiting_.front());
       waiting_.pop_front();
       // The transition gets a copy, so an owner that throws leaves the game as it was
-      auto [state, observations] =
-          std::visit([this](const auto& item) { return takeEffect(randomIntFn(), state_, item); }, next);
+      auto [state, observations] = std::visit(
+          [this](const auto& item) {
+            if constexpr (std::is_same_v<std::decay_t<decltype(item)>, StartWithSetup>) {
+              return takeEffect(randomIntFn(), state_, item.player, item.setup);
+            } else {
+              return takeEffect(randomIntFn(), state_, item);
+            }
+          },
+          next);
       state_ = std::move(state);
       mechanics::deliver(observations, players_);
       mechanics::deliver(observations, shared_screen_);

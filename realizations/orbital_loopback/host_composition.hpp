@@ -73,7 +73,7 @@ struct Record {
  * screen shows it once received.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
- *   started.
+ *   started; a refused start is told to the starting player's device.
  * - A forwarded record takes effect as the Phone Fact Reception Authority receives it; its receipt is recorded, and a
  *   received record is shown on the shared screen.
  * - A received submission record shows the order in the selection view.
@@ -91,19 +91,19 @@ struct Record {
  * not to be used after it.
  *
  * Admitted input: the devices' records as the Phone Fact Reception Authority admits them, and once the game started
- * only of the round the host started; a host plays one round.
+ * only of the round the host started; a host plays one round. A start names a player who has a device.
  */
 class HostComposition : public placement_link::PhoneToHost {
  public:
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
-   * @param phones The players' devices, told of the start and the conclusion; must outlive the composition, their
-   *               callbacks must not throw
+   * @param phones The players' devices, told of the start, their player's refused start and the conclusion; must
+   *               outlive the composition, their callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
   HostComposition(game_boundary::SharedScreenEndOutbound& shared_screen,
-                  std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
+                  placement_link::HostToPhoneByPlayer phones,
                   RandomIntGeneratorFn random_int_fn);
 
   // One game reporting to one shared screen: neither copied nor moved
@@ -116,8 +116,8 @@ class HostComposition : public placement_link::PhoneToHost {
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
    * Admitted as the Admission Policy decides: only before a game has started. A refused start leaves the game
-   * unchanged, is shown on the shared screen as StartRejected with the views of the game that already started, and no
-   * device is told.
+   * unchanged: the starting player's device is told of it as StartRejected, after the shared screen showed the views of
+   * the game that already started; no other device is told.
    *
    * @param start The start interaction
    * @param t0 Host game clock when the game started; the steps are timed from it
@@ -186,7 +186,7 @@ class HostComposition : public placement_link::PhoneToHost {
   void take(Input input);
 
   game_boundary::SharedScreenEndOutbound& shared_screen_;
-  const std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones_;
+  const placement_link::HostToPhoneByPlayer phones_;
   const RandomIntGeneratorFn random_int_fn_;
   State state_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first

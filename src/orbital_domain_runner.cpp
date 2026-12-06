@@ -94,10 +94,15 @@ struct TraceNames {
   OrderNames orders;
 };
 
-// The side of each player in the runner: prints the refused submissions it learns of; only A submits
+// The side of each player in the runner: prints the refused starts and submissions it learns of; only A starts and
+// submits
 class PrintingPlayers : public game_boundary::PlayersEndOutbound {
  public:
   explicit PrintingPlayers(const TraceNames& names) : names_{names} {}
+
+  void startRejected(const game_boundary::StartRejected& /* rejected */) override {
+    std::cout << "  A's start is rejected: a game already started\n";
+  }
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
     if (std::holds_alternative<game_boundary::SubmissionRejected>(outcome)) {
@@ -119,10 +124,6 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
 class PrintingSharedScreen : public game_boundary::SharedScreenEndOutbound {
  public:
   explicit PrintingSharedScreen(TraceNames& names) : names_{names} {}
-
-  void startRejected(const game_boundary::StartRejected& /* rejected */) override {
-    std::cout << "  start rejected: a game already started\n";
-  }
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
     std::cout << "  " << names_.at_ms << " ms  A selects " << names_.order_name << " to " << point(names_.target)
@@ -188,7 +189,7 @@ void runHistory(const std::string& title, const std::vector<PlannedSubmission>& 
   app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players}, {PLAYER_B, players}},
                               shared_screen,
                               makeCornerRandom()};
-  app::TestAccess::startWithSetup(game, makeBoard());
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeBoard());
   int now_ms = 0;
   for (const PlannedSubmission& submission : submissions) {
     game.elapse(app::TimeElapsed{milliseconds{submission.at_ms - now_ms}});

@@ -80,6 +80,8 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
 
   /**
    * @brief The host begins the game at the host game clock (HostComposition::start)
+   *
+   * @throws std::invalid_argument if the starting player has no phone; nothing takes effect
    */
   void start(const game_boundary::Start& start) override;
 
@@ -112,7 +114,8 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
   void transmitAtDueOpportunities(const PlayerId& player, std::chrono::milliseconds host_time);
 
   /**
-   * @brief A link message arrived at its end: the host for a device's record, the phone for the start or conclusion
+   * @brief A link message arrived at its end: the host for a device's record, the phone for the start, its player's
+   *        refused start or the conclusion
    *
    * @param message A message the application sent through the transport
    */
