@@ -1241,6 +1241,39 @@ TEST_F(OrbitalGameDomainApplication, RefusesPlayerOfStartLayoutWithoutSide) {
       std::invalid_argument);
 }
 
+/// @brief A player without a side is no player of the game
+TEST_F(OrbitalGameDomainApplication, RefusesSubmissionOfPlayerWithoutSide) {
+  // Given: a game started
+  start(makeLanes({}));
+
+  // When/Then: a player without a side submits, and the call is refused
+  EXPECT_THROW(game_.submit(app::Submit{PlayerId{"Player C"}, Point{3, 3}}), std::invalid_argument);
+}
+
+/// @brief A refused call takes no effect, so no order is selected for a player who has no side to learn of it
+TEST_F(OrbitalGameDomainApplication, SelectsNoOrderOnSubmissionOfPlayerWithoutSide) {
+  // Given: a game started, and a player without a side submitted, refused
+  start(makeLanes({}));
+  EXPECT_THROW(game_.submit(app::Submit{PlayerId{"Player C"}, Point{3, 3}}), std::invalid_argument);
+
+  // When: no time passes
+  elapse(0);
+
+  // Then: the views show no selected order
+  EXPECT_TRUE(shared_screen_.views->selections.selections.empty());
+}
+
+/// @brief The players with a side are the players of the game, so a side of anyone else is refused
+TEST_F(OrbitalGameDomainApplication, RefusesSideOfPlayerOutsideStartLayout) {
+  // When/Then: a Domain Application with a side for player C, who has no snake, is refused
+  RecordingPlayers player_c;
+  EXPECT_THROW((app::DomainApplication{game_boundary::PlayersEndOutboundByPlayer{
+                                           {PLAYER_A, player_a_}, {PLAYER_B, player_b_}, {"Player C", player_c}},
+                                       shared_screen_,
+                                       makeCornerRandom()}),
+               std::invalid_argument);
+}
+
 /// @brief A call from a player's side waits until the shared screen has seen the whole report
 TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSawTheReport) {
   // Given: a game whose side of player A submits an order as soon as it learns of a transmission, A's order selected
@@ -1352,6 +1385,16 @@ TEST_F(OrbitalGameDomainApplication, RefusesSetupWithPlayerWithoutSide) {
   // Given: a setup with a third snake, of player C, who has no side
   RoundSetup setup = makeLanes({});
   setup.layout.snakes.emplace(PlayerId{"Player C"}, SnakeSetup{Point{2, 4}, Direction::RIGHT, 2});
+
+  // When/Then: starting with it is refused
+  EXPECT_THROW(app::TestAccess::startWithSetup(game_, setup), std::invalid_argument);
+}
+
+/// @brief A player with a side is a player of the game, so a setup without them is refused
+TEST_F(OrbitalGameDomainApplication, RefusesSetupWithoutPlayerWhoHasSide) {
+  // Given: a setup with player A's snake only
+  RoundSetup setup = makeLanes({});
+  setup.layout.snakes.erase(PLAYER_B);
 
   // When/Then: starting with it is refused
   EXPECT_THROW(app::TestAccess::startWithSetup(game_, setup), std::invalid_argument);

@@ -144,17 +144,21 @@ struct State {
  * current report is complete, so a report never mixes two interactions and the last views reported are
  * always the current ones. If a callback throws, the exception propagates: the input being reported has
  * taken effect, the rest of its report and the calls still waiting are dropped, and later calls are
- * taken as usual. If an owner throws while an input takes effect, such as a random source that fails,
- * that input takes no effect and nothing of it is reported.
+ * taken as usual. A call that is refused, such as one of a player without a side, throws at the call,
+ * also from within a callback, where it ends the report under way like any exception of the callback.
+ * If an owner throws while an input takes effect, such as a random source that fails, that input takes
+ * no effect and nothing of it is reported.
  */
 class DomainApplication : public game_boundary::PlayersEndInbound, public ExecutionInterface {
  public:
   /**
-   * @param players Each player's side; every player of the Board Setup Policy's start layout needs one; the sides
+   * @param players Each player's side: one for every player of the Board Setup Policy's start layout and none for
+   *                anyone else, so the players with a side are the players of the game; the sides
    *                must outlive the Domain Application
    * @param shared_screen The shared screen; must outlive the Domain Application
    * @param random_int_fn Random number source the owners draw from
-   * @throws std::invalid_argument if a player of the start layout has no side or the random number source is empty
+   * @throws std::invalid_argument if the players with a side are not exactly the players of the start layout, or the
+   *         random number source is empty
    */
   DomainApplication(game_boundary::PlayersEndOutboundByPlayer players,
                     game_boundary::SharedScreenEndOutbound& shared_screen,
@@ -180,6 +184,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
    *
    * Admitted as the Admission Policy decides: only while the game is running; otherwise it is
    * rejected with the Policy's reason and the game is unchanged.
+   *
+   * @throws std::invalid_argument if the submitting player has no side; nothing takes effect
    */
   void submit(const Submit& submit) override;
 
@@ -203,8 +209,11 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Let the input take effect and report it, after every earlier input has been reported
   void take(Input input);
 
-  // Refuse a layout with a player who has no side
-  void requireSideOfEveryPlayerOf(const StartLayout& layout) const;
+  // Refuse a layout whose players are not exactly the players with a side
+  void requireSidesOfExactlyPlayersOf(const StartLayout& layout) const;
+
+  // Refuse a call from a player who has no side, and so is no player of the game
+  void requireSideOf(const PlayerId& player) const;
 
   const game_boundary::PlayersEndOutboundByPlayer players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;

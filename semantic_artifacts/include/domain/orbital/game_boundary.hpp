@@ -168,6 +168,7 @@ class PlayersEndInbound {
    * @brief Submit an order
    *
    * @param submit The submission
+   * @throws std::invalid_argument if the submitting player is no player of the game; nothing takes effect
    */
   virtual void submit(const Submit& submit) = 0;
 };

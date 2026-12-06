@@ -279,20 +279,34 @@ DomainApplication::DomainApplication(game_boundary::PlayersEndOutboundByPlayer p
                                      game_boundary::SharedScreenEndOutbound& shared_screen,
                                      RandomIntGeneratorFn random_int_fn)
     : ExecutionInterface{std::move(random_int_fn)}, players_{std::move(players)}, shared_screen_{shared_screen} {
-  requireSideOfEveryPlayerOf(board_setup_policy::startLayout());
+  requireSidesOfExactlyPlayersOf(board_setup_policy::startLayout());
 }
 
-void DomainApplication::requireSideOfEveryPlayerOf(const StartLayout& layout) const {
+void DomainApplication::requireSidesOfExactlyPlayersOf(const StartLayout& layout) const {
   for (const auto& [player, snake] : layout.snakes) {
     if (players_.count(player) == 0) {
       throw std::invalid_argument{"every player of the game needs a side"};
     }
   }
+  for (const auto& [player, side] : players_) {
+    if (layout.snakes.count(player) == 0) {
+      throw std::invalid_argument{"a side is for a player of the game"};
+    }
+  }
+}
+
+void DomainApplication::requireSideOf(const PlayerId& player) const {
+  if (players_.count(player) == 0) {
+    throw std::invalid_argument{"a player without a side is no player of the game"};
+  }
 }
 
 void DomainApplication::start(const Start& start) { take(start); }
 
-void DomainApplication::submit(const Submit& submit) { take(submit); }
+void DomainApplication::submit(const Submit& submit) {
+  requireSideOf(submit.player);
+  take(submit);
+}
 
 void DomainApplication::elapse(const TimeElapsed& elapsed) {
   if (elapsed.duration < std::chrono::milliseconds{0}) {
