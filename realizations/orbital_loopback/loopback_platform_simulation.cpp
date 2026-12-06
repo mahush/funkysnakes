@@ -77,7 +77,10 @@ class Simulation : public LinkTransport {
 
   std::pair<Observations, TieBreaker> run() {
     const EventSource step_loop{EventSource::Kind::STEP_LOOP, {}};
-    events_.add(step_loop, START_TIME, [this] { application_.start(game_boundary::Start{inputs_.round}, START_TIME); });
+    events_.add(step_loop, START_TIME, [this] {
+      elapseToNow();
+      application_.start(game_boundary::Start{inputs_.round});
+    });
     for (int step = 1; step <= pacing_policy::LAST_STEP.value; ++step) {
       const milliseconds at = pacing_policy::timeOfStep(StepId{step});
       if (at > inputs_.until) {
@@ -175,7 +178,16 @@ class Simulation : public LinkTransport {
     }
   }
 
-  void takeTap(const Tap& tap) { application_.submit(tap.player, tap.target, now()); }
+  void takeTap(const Tap& tap) {
+    elapseToNow();
+    application_.submit(game_boundary::Submit{tap.player, tap.target});
+  }
+
+  // Let the game time pass that the Platform Application's host game clock is behind the simulated time
+  void elapseToNow() {
+    application_.elapse(game_execution_interface::TimeElapsed{now() - elapsed_});
+    elapsed_ = now();
+  }
 
   // Steps of the facts in flight, and of those arrived although from a step after the given one
   std::vector<StepId> unsettledAfter(StepId step) const {
@@ -198,6 +210,7 @@ class Simulation : public LinkTransport {
   EventQueue events_;
   std::multiset<int> in_flight_;  // Steps of the devices' facts in flight
   std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
+  milliseconds elapsed_{0};       // Game time supplied to the Platform Application so far
 
   Observations observations_;
   std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each device's player's side

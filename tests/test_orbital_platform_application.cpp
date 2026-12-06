@@ -44,8 +44,26 @@ class PlatformApplicationTest : public ::testing::Test {
 
   // The host starts the game, and every phone learns of it
   void startGame() {
-    application_.start(game_boundary::Start{ROUND}, T0);
+    startAt(T0);
     deliverSent();
+  }
+
+  // Let game time pass up to the given host game clock, then the host begins the game
+  void startAt(milliseconds host_time) {
+    elapseTo(host_time);
+    application_.start(game_boundary::Start{ROUND});
+  }
+
+  // Let game time pass up to the given host game clock, then the player submits
+  void submitAt(milliseconds host_time, const game_boundary::Submit& submit) {
+    elapseTo(host_time);
+    application_.submit(submit);
+  }
+
+  // Let game time pass up to the given host game clock
+  void elapseTo(milliseconds host_time) {
+    application_.elapse(game_execution_interface::TimeElapsed{host_time - elapsed_});
+    elapsed_ = host_time;
   }
 
   // Deliver every message sent so far, in the order sent
@@ -60,6 +78,7 @@ class PlatformApplicationTest : public ::testing::Test {
   RecordingSharedScreen shared_screen_;
   RecordingTransport transport_;
   PlatformApplication application_;
+  milliseconds elapsed_{0};  // Game time supplied so far
 };
 
 }  // namespace
@@ -116,7 +135,7 @@ TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
 /// @brief The phones learn of the start only over their links
 TEST_F(PlatformApplicationTest, SendsGameStartToEveryPhone) {
   // When: the host starts the game
-  application_.start(game_boundary::Start{ROUND}, T0);
+  startAt(T0);
 
   // Then: one message to each phone carries the start
   ASSERT_EQ(transport_.sent.size(), 2U);
@@ -133,10 +152,10 @@ TEST_F(PlatformApplicationTest, SendsGameStartToEveryPhone) {
 /// @brief A phone admits by the phase its link told it of, not by the host's
 TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
   // Given: the host started the game, and the start has not reached the phones
-  application_.start(game_boundary::Start{ROUND}, T0);
+  startAt(T0);
 
   // When: player A submits
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
   // Then: the submission is rejected as before the start, and only the starts were sent
   ASSERT_EQ(players_.submissions.size(), 1U);
@@ -150,7 +169,8 @@ TEST_F(PlatformApplicationTest, RefusesSubmissionOfPlayerWithoutPhone) {
   startGame();
 
   // When/Then: a player without a phone submits, and the call is refused
-  EXPECT_THROW(application_.submit(PlayerId{"Player C"}, Point{3, 4}, T0 + milliseconds{100}), std::invalid_argument);
+  EXPECT_THROW(submitAt(T0 + milliseconds{100}, game_boundary::Submit{PlayerId{"Player C"}, Point{3, 4}}),
+               std::invalid_argument);
 }
 
 TEST_F(PlatformApplicationTest, SendsSubmissionRecordToHost) {
@@ -158,7 +178,7 @@ TEST_F(PlatformApplicationTest, SendsSubmissionRecordToHost) {
   startGame();
 
   // When: player A submits
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
   // Then: A's phone sends the submission record to the host
   ASSERT_EQ(transport_.sent.size(), 1U);
@@ -167,13 +187,33 @@ TEST_F(PlatformApplicationTest, SendsSubmissionRecordToHost) {
   EXPECT_EQ(std::get<OrderSubmitted>(transport_.sent.front().message).target, (Point{3, 4}));
 }
 
+/// @section PlatformApplication::elapse
+
+/// @brief Time passing moves the host game clock; the platform's step loop runs the steps
+TEST_F(PlatformApplicationTest, RunsNoStepOnElapse) {
+  // Given: the game started, and only what follows is observed
+  startGame();
+  shared_screen_.clear();
+
+  // When: a step interval of game time passes
+  application_.elapse(game_execution_interface::TimeElapsed{pacing_policy::STEP_INTERVAL});
+
+  // Then: the shared screen shows nothing
+  EXPECT_TRUE(shared_screen_.calls.empty());
+}
+
+TEST_F(PlatformApplicationTest, RefusesNegativeElapsedTime) {
+  // When/Then: negative game time passes, and the call is refused
+  EXPECT_THROW(application_.elapse(game_execution_interface::TimeElapsed{milliseconds{-1}}), std::invalid_argument);
+}
+
 /// @section PlatformApplication::deliver
 
 /// @brief The host shows a selection once the device's record reached it
 TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
   // Given: the game started, and player A submitted
   startGame();
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
   // When: the submission record reaches the host
   deliverSent();
@@ -187,7 +227,7 @@ TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
 TEST_F(PlatformApplicationTest, ReceivesTransmissionRecordThatReachesHost) {
   // Given: the game started, player A's submission reached the host, and A's phone transmitted it at step 1
   startGame();
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
   deliverSent();
   application_.transmitAtDueOpportunities(PLAYER_A, T0 + pacing_policy::timeOfStep(StepId{1}));
 
@@ -214,8 +254,8 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
 
   // When: the conclusion reaches player B's phone only, then both players submit
   application_.deliver(*to_b);
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + pacing_policy::GAME_DURATION + milliseconds{100});
-  application_.submit(PLAYER_B, Point{5, 6}, T0 + pacing_policy::GAME_DURATION + milliseconds{100});
+  submitAt(T0 + pacing_policy::GAME_DURATION + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
+  submitAt(T0 + pacing_policy::GAME_DURATION + milliseconds{100}, game_boundary::Submit{PLAYER_B, Point{5, 6}});
 
   // Then: A's phone, not yet told, admits the submission, B's phone rejects it as concluded
   ASSERT_EQ(players_.submissions.size(), 2U);
@@ -228,7 +268,7 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
 TEST_F(PlatformApplicationTest, SendsTransmissionRecordToHostAtOpportunity) {
   // Given: the game started, player A submitted in step 0, and only what follows is observed
   startGame();
-  application_.submit(PLAYER_A, Point{3, 4}, T0 + milliseconds{100});
+  submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
   transport_.sent.clear();
   players_.clear();
 
