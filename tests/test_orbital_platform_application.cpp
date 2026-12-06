@@ -37,7 +37,7 @@ class PlatformApplicationTest : public ::testing::Test {
  protected:
   PlatformApplicationTest()
       : application_{{PLAYER_A, PLAYER_B},
-                     game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}, {PLAYER_B, players_}},
+                     game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}, {PLAYER_B, player_b_}},
                      shared_screen_,
                      transport_,
                      [](int /* min */, int max) { return max; }} {}
@@ -75,7 +75,8 @@ class PlatformApplicationTest : public ::testing::Test {
     }
   }
 
-  RecordingPlayers players_;
+  RecordingPlayers player_a_;
+  RecordingPlayers player_b_;
   RecordingSharedScreen shared_screen_;
   RecordingTransport transport_;
   PlatformApplication application_;
@@ -90,7 +91,7 @@ class PlatformApplicationTest : public ::testing::Test {
 TEST_F(PlatformApplicationTest, RejectsPlayerGivenTwice) {
   // When/Then: an application with two phones of player A is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_A},
-                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
@@ -102,7 +103,7 @@ TEST_F(PlatformApplicationTest, RejectsPhoneOfPlayerOutsideStartLayout) {
   // When/Then: an application with a phone of player C, who has no snake, is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B, "Player C"},
                                     game_boundary::PlayersEndOutboundByPlayer{
-                                        {PLAYER_A, players_}, {PLAYER_B, players_}, {"Player C", players_}},
+                                        {PLAYER_A, player_a_}, {PLAYER_B, player_b_}, {"Player C", player_b_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
@@ -113,7 +114,7 @@ TEST_F(PlatformApplicationTest, RejectsPhoneOfPlayerOutsideStartLayout) {
 TEST_F(PlatformApplicationTest, RejectsPlayerOfStartLayoutWithoutPhone) {
   // When/Then: an application with a phone of player A only is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A},
-                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
@@ -124,7 +125,7 @@ TEST_F(PlatformApplicationTest, RejectsPlayerOfStartLayoutWithoutPhone) {
 TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
   // When/Then: an application whose phone of player B has no players' side is refused
   EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B},
-                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, players_}},
+                                    game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}},
                                     shared_screen_,
                                     transport_,
                                     [](int /* min */, int max) { return max; }}),
@@ -176,9 +177,10 @@ TEST_F(PlatformApplicationTest, ReportsRefusedStartAtStartingPlayersPhone) {
   deliverSent();
   deliverSent();
 
-  // Then: B's side learns that the start was refused
-  ASSERT_EQ(players_.start_rejections.size(), 1U);
-  EXPECT_EQ(players_.start_rejections.front().player, PLAYER_B);
+  // Then: B's side learns that the start was refused, and A's side learns nothing of it
+  ASSERT_EQ(player_b_.start_rejections.size(), 1U);
+  EXPECT_EQ(player_b_.start_rejections.front().player, PLAYER_B);
+  EXPECT_TRUE(player_a_.start_rejections.empty());
 }
 
 /// @brief A player without a phone is no player of the game
@@ -199,8 +201,8 @@ TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
   submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
   // Then: the submission is rejected as before the start, and only the game's starts were sent
-  ASSERT_EQ(players_.submissions.size(), 1U);
-  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
+  ASSERT_EQ(player_a_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(player_a_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
   EXPECT_EQ(transport_.sent.size(), 2U);
 }
 
@@ -291,7 +293,8 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
   const auto to_b = std::find_if(
       conclusions.begin(), conclusions.end(), [](const LinkMessage& message) { return message.phone == PLAYER_B; });
   ASSERT_NE(to_b, conclusions.end());
-  players_.clear();
+  player_a_.clear();
+  player_b_.clear();
 
   // When: the conclusion reaches player B's phone only, then both players submit
   application_.deliver(*to_b);
@@ -299,9 +302,10 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
   submitAt(T0 + pacing_policy::GAME_DURATION + milliseconds{100}, game_boundary::Submit{PLAYER_B, Point{5, 6}});
 
   // Then: A's phone, not yet told, admits the submission, B's phone rejects it as concluded
-  ASSERT_EQ(players_.submissions.size(), 2U);
-  EXPECT_TRUE(std::holds_alternative<game_boundary::SubmissionAccepted>(players_.submissions[0]));
-  EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions[1]).reason, SubmissionRejectionReason::CONCLUDED);
+  ASSERT_EQ(player_a_.submissions.size(), 1U);
+  EXPECT_TRUE(std::holds_alternative<game_boundary::SubmissionAccepted>(player_a_.submissions.front()));
+  ASSERT_EQ(player_b_.submissions.size(), 1U);
+  EXPECT_EQ(std::get<SubmissionRejected>(player_b_.submissions.front()).reason, SubmissionRejectionReason::CONCLUDED);
 }
 
 /// @section PlatformApplication::transmitAtDueOpportunities
@@ -311,14 +315,14 @@ TEST_F(PlatformApplicationTest, SendsTransmissionRecordToHostAtOpportunity) {
   startGame();
   submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
   transport_.sent.clear();
-  players_.clear();
+  player_a_.clear();
 
   // When: the time of the opportunity of step 1 comes on A's phone
   application_.transmitAtDueOpportunities(PLAYER_A, T0 + pacing_policy::timeOfStep(StepId{1}));
 
   // Then: A's phone reports the transmission record and sends it to the host
-  ASSERT_EQ(players_.transmitted.size(), 1U);
-  EXPECT_EQ(players_.transmitted.front().transmitted_at, StepId{1});
+  ASSERT_EQ(player_a_.transmitted.size(), 1U);
+  EXPECT_EQ(player_a_.transmitted.front().transmitted_at, StepId{1});
   ASSERT_EQ(transport_.sent.size(), 1U);
   EXPECT_EQ(transport_.sent.front().direction, LinkMessage::Direction::TO_HOST);
   EXPECT_EQ(std::get<OrderTransmitted>(transport_.sent.front().message).transmitted_at, StepId{1});
