@@ -121,6 +121,19 @@ TEST_F(PlatformApplicationTest, RejectsPlayerOfStartLayoutWithoutPhone) {
                std::invalid_argument);
 }
 
+/// @brief A players' side belongs to a player of the game, who plays on a phone
+TEST_F(PlatformApplicationTest, RejectsPlayersSideWithoutPhone) {
+  // When/Then: an application with phones of A and B and a players' side of C as well is refused
+  RecordingPlayers player_c;
+  EXPECT_THROW((PlatformApplication{{PLAYER_A, PLAYER_B},
+                                    game_boundary::PlayersEndOutboundByPlayer{
+                                        {PLAYER_A, player_a_}, {PLAYER_B, player_b_}, {"Player C", player_c}},
+                                    shared_screen_,
+                                    transport_,
+                                    [](int /* min */, int max) { return max; }}),
+               std::invalid_argument);
+}
+
 /// @brief A phone reports to its player's side, so it cannot exist without one
 TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
   // When/Then: an application whose phone of player B has no players' side is refused
