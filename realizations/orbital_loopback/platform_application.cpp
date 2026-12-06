@@ -88,6 +88,11 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
   if (composed != players_of_game) {
     throw std::invalid_argument{"the players with a phone are the players of the game"};
   }
+  for (const auto& [player, side] : players) {
+    if (composed.count(player) == 0) {
+      throw std::invalid_argument{"a players' side is for a player of the game"};
+    }
+  }
   host_ = std::make_unique<HostComposition>(shared_screen, std::move(downlinks), randomIntFn());
 }
 
