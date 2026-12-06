@@ -135,6 +135,21 @@ struct SubmittingOnFirstTransmission : RecordingPlayers {
 };
 
 /**
+ * @brief A player's side that fails when it learns its first submission outcome
+ */
+struct FailingOnFirstOutcome : RecordingPlayers {
+  void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override {
+    RecordingPlayers::submissionOutcome(outcome);
+    if (!failed) {
+      failed = true;
+      throw std::runtime_error{"player's side failed"};
+    }
+  }
+
+  bool failed{false};
+};
+
+/**
  * @brief One game in a Domain Application with fixed randomness, and the players' sides and shared screen that record
  *        what it reports
  */
@@ -1026,6 +1041,25 @@ TEST_F(OrbitalGameDomainApplication, KeepsTakingCallsAfterReportFailed) {
   // Then: it is submitted in the second step
   ASSERT_EQ(players.submitted.size(), 1U);
   EXPECT_EQ(players.submitted.front().submitted_at, StepId{2});
+}
+
+/// @brief The players' sides are reported to first, so a failing player's side leaves the rest of the report unshown
+TEST_F(OrbitalGameDomainApplication, DropsSharedScreenReportWhenPlayersSideFails) {
+  // Given: a started game whose side of player A fails on its first submission outcome
+  FailingOnFirstOutcome player_a;
+  RecordingPlayers player_b;
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
+                              shared_screen,
+                              makeCornerRandom()};
+  app::TestAccess::startWithSetup(game, makeLanes({}));
+  shared_screen.clear();
+
+  // When/Then: A submits an order, and the failure of A's side propagates
+  EXPECT_THROW(game.submit(app::Submit{PLAYER_A, Point{3, 3}}), std::runtime_error);
+
+  // Then: the shared screen shows nothing of the submission
+  EXPECT_TRUE(shared_screen.calls.empty());
 }
 
 /// @brief An advance that an owner cannot complete is reported not even in part
