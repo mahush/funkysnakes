@@ -19,10 +19,10 @@ namespace placement_link {
 /**
  * Placement link between the host and a player's device of the distributed Orbital realization
  *
- * A placement link connects two placements of one realization. It carries the owners' facts that the canonical
- * composition passes directly: the device forwards what its player's Order Selection Authority published, and the host
- * tells the device that the game started, that its player's start was refused and that the Round Authority concluded
- * it. It is not a system boundary: both
+ * A placement link connects two placements of one realization. It carries what the canonical composition passes
+ * directly: the device forwards its player's start and what its player's Order Selection Authority published, and the
+ * host tells the device that the game started, that its player's start was refused and that the Round Authority
+ * concluded it. It is not a system boundary: both
  * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
  *
  * Platform code without meaning. Every link delivers its messages as their receivers admit them; for the host that is
@@ -35,7 +35,7 @@ namespace placement_link {
  */
 struct GameStarted {
   RoundId round;
-  std::chrono::milliseconds t0;  // Host game clock when the game started
+  std::chrono::milliseconds t0;  // Host game clock when the game started: when the player's start reached the host
 };
 
 /**
@@ -46,7 +46,8 @@ struct LinkMessage {
 
   PlayerId phone;  // The phone at the link's other end
   Direction direction;
-  std::variant<OrderSubmitted,
+  std::variant<game_boundary::Start,
+               OrderSubmitted,
                OrderTransmitted,
                GameStarted,
                game_boundary::StartRejected,
@@ -55,11 +56,16 @@ struct LinkMessage {
 };
 
 /**
- * @brief What a player's device sends to the host; implemented by the host
+ * @brief What a player's device sends to the host; implemented by the device's end of its link
  */
 class PhoneToHost {
  public:
   virtual ~PhoneToHost() = default;
+
+  /**
+   * @brief The device's player starts the game
+   */
+  virtual void forward(const game_boundary::Start& start) = 0;
 
   /**
    * @brief A submission record of the device's Order Selection Authority

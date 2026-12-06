@@ -21,6 +21,8 @@ PhoneComposition::PhoneComposition(PlayerId player,
 
 void PhoneComposition::gameStarted(const placement_link::GameStarted& started) { take(started); }
 
+void PhoneComposition::start(const game_boundary::Start& start) { take(start); }
+
 void PhoneComposition::startRejected(const game_boundary::StartRejected& rejected) { take(rejected); }
 
 void PhoneComposition::concluded(const round_authority::RoundConcluded& concluded) { take(concluded); }
@@ -44,7 +46,9 @@ void PhoneComposition::take(Input input) {
     std::visit(
         [this](const auto& item) {
           using TInput = std::decay_t<decltype(item)>;
-          if constexpr (std::is_same_v<TInput, placement_link::GameStarted>) {
+          if constexpr (std::is_same_v<TInput, game_boundary::Start>) {
+            host_.forward(item);
+          } else if constexpr (std::is_same_v<TInput, placement_link::GameStarted>) {
             takeGameStarted(item);
           } else if constexpr (std::is_same_v<TInput, game_boundary::StartRejected>) {
             players_.startRejected(item);

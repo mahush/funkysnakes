@@ -20,6 +20,10 @@ class PlatformApplication::Uplink : public placement_link::PhoneToHost {
  public:
   Uplink(PlayerId phone, LinkTransport& transport) : phone_{std::move(phone)}, transport_{transport} {}
 
+  void forward(const game_boundary::Start& start) override {
+    transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, start});
+  }
+
   void forward(const OrderSubmitted& submitted) override {
     transport_.send(LinkMessage{phone_, LinkMessage::Direction::TO_HOST, submitted});
   }
@@ -89,10 +93,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
 
 PlatformApplication::~PlatformApplication() = default;
 
-void PlatformApplication::start(const game_boundary::Start& start) {
-  phoneOf(start.player);  // Refuses a player without a phone
-  host_->start(start, host_time_);
-}
+void PlatformApplication::start(const game_boundary::Start& start) { phoneOf(start.player).start(start); }
 
 void PlatformApplication::submit(const game_boundary::Submit& submit) {
   phoneOf(submit.player).submit(submit.target, host_time_);
@@ -123,7 +124,9 @@ void PlatformApplication::deliver(const LinkMessage& message) {
   std::visit(
       [this, &message](const auto& fact) {
         using TFact = std::decay_t<decltype(fact)>;
-        if constexpr (std::is_same_v<TFact, placement_link::GameStarted>) {
+        if constexpr (std::is_same_v<TFact, game_boundary::Start>) {
+          host_->start(fact, host_time_);
+        } else if constexpr (std::is_same_v<TFact, placement_link::GameStarted>) {
           phones_.at(message.phone)->gameStarted(fact);
         } else if constexpr (std::is_same_v<TFact, game_boundary::StartRejected>) {
           phones_.at(message.phone)->startRejected(fact);

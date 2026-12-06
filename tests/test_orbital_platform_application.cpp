@@ -42,9 +42,10 @@ class PlatformApplicationTest : public ::testing::Test {
                      transport_,
                      [](int /* min */, int max) { return max; }} {}
 
-  // The host starts the game, and every phone learns of it
+  // Player A starts the game, the start reaches the host at T0, and every phone learns of it
   void startGame() {
     startAt(T0);
+    deliverSent();
     deliverSent();
   }
 
@@ -132,19 +133,36 @@ TEST_F(PlatformApplicationTest, RejectsPhoneWithoutPlayersSide) {
 
 /// @section PlatformApplication::start
 
-/// @brief The phones learn of the start only over their links
-TEST_F(PlatformApplicationTest, SendsGameStartToEveryPhone) {
-  // When: the host starts the game
+/// @brief A player starts the game on their phone, and the host learns of it only over the link
+TEST_F(PlatformApplicationTest, SendsStartToHostOverLink) {
+  // When: player B starts the game
+  startAt(T0, PLAYER_B);
+
+  // Then: one message from B's phone carries the start to the host, and the shared screen shows nothing yet
+  ASSERT_EQ(transport_.sent.size(), 1U);
+  EXPECT_EQ(transport_.sent[0].phone, PLAYER_B);
+  EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_HOST);
+  EXPECT_EQ(std::get<game_boundary::Start>(transport_.sent[0].message).player, PLAYER_B);
+  EXPECT_TRUE(shared_screen_.calls.empty());
+}
+
+/// @brief The game starts when the host starts it, so its steps are timed from the start's arrival, not from the tap
+TEST_F(PlatformApplicationTest, StartsGameWhenStartReachesHost) {
+  // Given: player A started the game at T0
   startAt(T0);
 
-  // Then: one message to each phone carries the start
+  // When: the start reaches the host 30 ms later
+  elapseTo(T0 + milliseconds{30});
+  deliverSent();
+
+  // Then: one message to each phone carries the start, at the host game clock of its arrival
   ASSERT_EQ(transport_.sent.size(), 2U);
   EXPECT_EQ(transport_.sent[0].phone, PLAYER_A);
   EXPECT_EQ(transport_.sent[0].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_EQ(std::get<GameStarted>(transport_.sent[0].message).t0, T0);
+  EXPECT_EQ(std::get<GameStarted>(transport_.sent[0].message).t0, T0 + milliseconds{30});
   EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
   EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
-  EXPECT_EQ(std::get<GameStarted>(transport_.sent[1].message).t0, T0);
+  EXPECT_EQ(std::get<GameStarted>(transport_.sent[1].message).t0, T0 + milliseconds{30});
 }
 
 /// @brief A refused start is its player's outcome, which reaches the player's side over the link to its phone
@@ -153,8 +171,9 @@ TEST_F(PlatformApplicationTest, ReportsRefusedStartAtStartingPlayersPhone) {
   startGame();
   shared_screen_.clear();
 
-  // When: player B starts a game, and the host's answer reaches B's phone
+  // When: player B starts a game, the start reaches the host, and the host's answer reaches B's phone
   startAt(T0 + milliseconds{100}, PLAYER_B);
+  deliverSent();
   deliverSent();
 
   // Then: B's side learns that the start was refused
@@ -172,13 +191,14 @@ TEST_F(PlatformApplicationTest, RefusesStartOfPlayerWithoutPhone) {
 
 /// @brief A phone admits by the phase its link told it of, not by the host's
 TEST_F(PlatformApplicationTest, RejectsSubmissionOnPhoneNotYetToldOfStart) {
-  // Given: the host started the game, and the start has not reached the phones
+  // Given: A's start reached the host, which started the game, and the game's start has not reached the phones
   startAt(T0);
+  deliverSent();
 
   // When: player A submits
   submitAt(T0 + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
 
-  // Then: the submission is rejected as before the start, and only the starts were sent
+  // Then: the submission is rejected as before the start, and only the game's starts were sent
   ASSERT_EQ(players_.submissions.size(), 1U);
   EXPECT_EQ(std::get<SubmissionRejected>(players_.submissions.front()).reason, SubmissionRejectionReason::NOT_STARTED);
   EXPECT_EQ(transport_.sent.size(), 2U);

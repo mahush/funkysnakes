@@ -45,10 +45,11 @@ class LinkTransport {
  * platform, which supplies time and randomness as a test supplies them to the Domain Application. Of the Domain System
  * Boundary it implements the players' end inbound; each phone reports the players' end to its player's side, and the
  * host the shared screen's end. Through the execution interface whoever runs it supplies the randomness, given at
- * construction, and time passing, which moves the host game clock every placement reads at a boundary interaction.
- * Beside the two, the platform drives its placements: the host's step loop and the phones' opportunity timers, each
- * with the time it reads itself, which need not agree with the host game clock (a platform whose timer misreads the
- * clock is a faulty integration), and the transport, which carries every link message and delivers it back.
+ * construction, and time passing, which moves the host game clock every placement reads at a boundary interaction and
+ * the host reads when a start reaches it. Beside the two, the platform drives its placements: the host's step loop and
+ * the phones' opportunity timers, each with the time it reads itself, which need not agree with the host game clock (a
+ * platform whose timer misreads the clock is a faulty integration), and the transport, which carries every link
+ * message and delivers it back.
  */
 class PlatformApplication : public game_boundary::PlayersEndInbound,
                             public game_execution_interface::ExecutionInterface {
@@ -79,7 +80,7 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
   PlatformApplication& operator=(PlatformApplication&&) = delete;
 
   /**
-   * @brief The host begins the game at the host game clock (HostComposition::start)
+   * @brief A player starts the game on their phone (PhoneComposition::start), which forwards the start to the host
    *
    * @throws std::invalid_argument if the starting player has no phone; nothing takes effect
    */
@@ -114,8 +115,10 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
   void transmitAtDueOpportunities(const PlayerId& player, std::chrono::milliseconds host_time);
 
   /**
-   * @brief A link message arrived at its end: the host for a device's record, the phone for the start, its player's
-   *        refused start or the conclusion
+   * @brief A link message arrived at its end: the host for a device's start or record, the phone for the start of the
+   *        game, its player's refused start or the conclusion
+   *
+   * A start that reaches the host starts the game at the host game clock (HostComposition::start).
    *
    * @param message A message the application sent through the transport
    */

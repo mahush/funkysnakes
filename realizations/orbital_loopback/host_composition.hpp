@@ -93,7 +93,7 @@ struct Record {
  * Admitted input: the devices' records as the Phone Fact Reception Authority admits them, and once the game started
  * only of the round the host started; a host plays one round. A start names a player who has a device.
  */
-class HostComposition : public placement_link::PhoneToHost {
+class HostComposition {
  public:
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
@@ -119,8 +119,8 @@ class HostComposition : public placement_link::PhoneToHost {
    * unchanged: the starting player's device is told of it as StartRejected, after the shared screen showed the views of
    * the game that already started; no other device is told.
    *
-   * @param start The start interaction
-   * @param t0 Host game clock when the game started; the steps are timed from it
+   * @param start A player's start, as it reached the host
+   * @param t0 Host game clock when the start reached the host, so the game starts; the steps are timed from it
    */
   void start(const game_boundary::Start& start, std::chrono::milliseconds t0);
 
@@ -141,14 +141,14 @@ class HostComposition : public placement_link::PhoneToHost {
    *
    * Shown in the selection view as far as the Phone Fact Reception Authority receives it; its receipt is recorded.
    */
-  void forward(const OrderSubmitted& submitted) override;
+  void forward(const OrderSubmitted& submitted);
 
   /**
    * @brief A device forwarded its Order Selection Authority's transmission record
    *
    * Takes effect as far as the Phone Fact Reception Authority receives it; its receipt is recorded.
    */
-  void forward(const OrderTransmitted& transmitted) override;
+  void forward(const OrderTransmitted& transmitted);
 
   /**
    * @brief What the host recorded so far

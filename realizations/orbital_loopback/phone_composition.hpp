@@ -26,7 +26,8 @@ namespace loopback {
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
  * the device: its player's refused starts, submission outcomes, submission records, transmission records and the
  * conclusion; the rest is the host's.
- * - A refused start of the player, which the host tells the device, is reported.
+ * - The player's start is forwarded to the host, which decides whether it is admitted; a refused start, which the host
+ *   tells the device, is reported.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
  *   falls in (Pacing Policy) and becomes the player's selection; its outcome and OrderSubmitted are reported, and the
  *   OrderSubmitted is forwarded.
@@ -55,6 +56,13 @@ class PhoneComposition : public placement_link::HostToPhone {
    * @brief The host started the game; only the first start counts, a device plays one game
    */
   void gameStarted(const placement_link::GameStarted& started) override;
+
+  /**
+   * @brief The player starts the game; forwarded to the host
+   *
+   * @param start A start of the device's player
+   */
+  void start(const game_boundary::Start& start);
 
   /**
    * @brief The host refused the player's start; reported to the player's side
@@ -100,7 +108,8 @@ class PhoneComposition : public placement_link::HostToPhone {
   };
 
   // An input waiting to take effect
-  using Input = std::variant<placement_link::GameStarted,
+  using Input = std::variant<game_boundary::Start,
+                             placement_link::GameStarted,
                              game_boundary::StartRejected,
                              round_authority::RoundConcluded,
                              DueOpportunitiesAt,
