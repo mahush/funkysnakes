@@ -76,7 +76,9 @@ Observations makeObservations(const std::vector<PlayerId>& players);
 /**
  * @brief The players' side of a run: writes what the game reports into observations, by device
  *
- * A conclusion concerns every player: reported for one device, it is that device's, otherwise every device's.
+ * A device's report is filed under that device, whichever player it names, so a report on the wrong device diverges.
+ * One players' side reporting for every player files a fact under the player it names, and a conclusion, which
+ * concerns every player, under each.
  */
 class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
  public:
@@ -89,11 +91,11 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
-    observations_.devices[submitted.player].submitted.push_back(submitted);
+    deviceFor(submitted.player).submitted.push_back(submitted);
   }
 
   void orderTransmitted(const OrderTransmitted& transmitted) override {
-    observations_.devices[transmitted.player].transmitted.push_back(transmitted);
+    deviceFor(transmitted.player).transmitted.push_back(transmitted);
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
@@ -107,6 +109,9 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   }
 
  private:
+  // Where a fact naming the player is filed: under the reporting device, if there is one
+  DeviceObservations& deviceFor(const PlayerId& player) { return observations_.devices[device_.value_or(player)]; }
+
   Observations& observations_;
   const std::optional<PlayerId> device_;
 };

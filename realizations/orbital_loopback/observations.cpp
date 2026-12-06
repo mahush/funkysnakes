@@ -267,7 +267,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
 }
 
 void ObservationsRecorder::submissionOutcome(const game_boundary::SubmissionOutcome& outcome) {
-  observations_.devices[playerOf(outcome)].outcomes.push_back(outcome);
+  deviceFor(playerOf(outcome)).outcomes.push_back(outcome);
 }
 
 }  // namespace loopback
