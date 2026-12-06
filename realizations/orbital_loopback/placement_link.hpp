@@ -1,9 +1,12 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
+#include <map>
 #include <variant>
 
 #include "domain/common/players.hpp"
+#include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/round_authority.hpp"
@@ -18,7 +21,8 @@ namespace placement_link {
  *
  * A placement link connects two placements of one realization. It carries the owners' facts that the canonical
  * composition passes directly: the device forwards what its player's Order Selection Authority published, and the host
- * tells the device that the game started and that the Round Authority concluded it. It is not a system boundary: both
+ * tells the device that the game started, that its player's start was refused and that the Round Authority concluded
+ * it. It is not a system boundary: both
  * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
  *
  * Platform code without meaning. Every link delivers its messages as their receivers admit them; for the host that is
@@ -42,7 +46,12 @@ struct LinkMessage {
 
   PlayerId phone;  // The phone at the link's other end
   Direction direction;
-  std::variant<OrderSubmitted, OrderTransmitted, GameStarted, round_authority::RoundConcluded> message;
+  std::variant<OrderSubmitted,
+               OrderTransmitted,
+               GameStarted,
+               game_boundary::StartRejected,
+               round_authority::RoundConcluded>
+      message;
 };
 
 /**
@@ -76,10 +85,20 @@ class HostToPhone {
   virtual void gameStarted(const GameStarted& started) = 0;
 
   /**
+   * @brief The start of the device's player was refused
+   */
+  virtual void startRejected(const game_boundary::StartRejected& rejected) = 0;
+
+  /**
    * @brief The Round Authority concluded the round
    */
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 };
+
+/**
+ * @brief The host's links to the players' devices, one per player
+ */
+using HostToPhoneByPlayer = std::map<PlayerId, std::reference_wrapper<HostToPhone>>;
 
 }  // namespace placement_link
 }  // namespace loopback

@@ -158,7 +158,7 @@ std::tuple<State, Observations> started(const RandomIntGeneratorFn& random_int_f
                                         std::chrono::milliseconds t0) {
   Observations observations;
   if (std::optional<game_boundary::StartRejectionReason> reason = admission_policy::startRejectionIn(phaseOf(state))) {
-    observations.start_rejected = game_boundary::StartRejected{*reason};
+    observations.start_rejected = game_boundary::StartRejected{start.player, *reason};
     observations = withViews(std::move(observations), state);
     return {std::move(state), std::move(observations)};
   }
@@ -264,10 +264,7 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
 
 void deliver(const Observations& observations,
              game_boundary::SharedScreenEndOutbound& shared_screen,
-             const std::vector<std::reference_wrapper<placement_link::HostToPhone>>& phones) {
-  if (observations.start_rejected) {
-    shared_screen.startRejected(*observations.start_rejected);
-  }
+             const placement_link::HostToPhoneByPlayer& phones) {
   if (observations.submitted) {
     shared_screen.orderSubmitted(*observations.submitted);
   }
@@ -286,12 +283,15 @@ void deliver(const Observations& observations,
   if (observations.views) {
     shared_screen.viewsUpdated(*observations.views);
   }
-  for (placement_link::HostToPhone& phone : phones) {
+  if (observations.start_rejected) {
+    phones.at(observations.start_rejected->player).get().startRejected(*observations.start_rejected);
+  }
+  for (const auto& [player, phone] : phones) {
     if (observations.started) {
-      phone.gameStarted(*observations.started);
+      phone.get().gameStarted(*observations.started);
     }
     if (observations.concluded) {
-      phone.concluded(*observations.concluded);
+      phone.get().concluded(*observations.concluded);
     }
   }
 }
@@ -299,7 +299,7 @@ void deliver(const Observations& observations,
 }  // namespace
 
 HostComposition::HostComposition(game_boundary::SharedScreenEndOutbound& shared_screen,
-                                 std::vector<std::reference_wrapper<placement_link::HostToPhone>> phones,
+                                 placement_link::HostToPhoneByPlayer phones,
                                  RandomIntGeneratorFn random_int_fn)
     : shared_screen_{shared_screen}, phones_{std::move(phones)}, random_int_fn_{std::move(random_int_fn)} {
   if (!random_int_fn_) {

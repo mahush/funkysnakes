@@ -59,6 +59,11 @@ struct RecordingPhone : placement_link::HostToPhone {
     starts.push_back(started);
   }
 
+  void startRejected(const game_boundary::StartRejected& rejected) override {
+    calls.push_back(name + ".startRejected");
+    start_rejections.push_back(rejected);
+  }
+
   void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back(name + ".concluded");
     conclusions.push_back(concluded);
@@ -67,6 +72,7 @@ struct RecordingPhone : placement_link::HostToPhone {
   std::string name;
   std::vector<std::string>& calls;  // Shared with the shared screen
   std::vector<GameStarted> starts;
+  std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
 };
 
@@ -92,10 +98,10 @@ class HostCompositionTest : public ::testing::Test {
   HostCompositionTest()
       : phone_a_{"phoneA", shared_screen_.calls},
         phone_b_{"phoneB", shared_screen_.calls},
-        host_{shared_screen_, {phone_a_, phone_b_}, makeFixedRandom()},
+        host_{shared_screen_, {{PLAYER_A, phone_a_}, {PLAYER_B, phone_b_}}, makeFixedRandom()},
         steps_reached_{0} {}
 
-  void startGame() { host_.start(Start{ROUND}, T0); }
+  void startGame() { host_.start(Start{PLAYER_A, ROUND}, T0); }
 
   // Let the host time reach the time of the next step
   void runNextStep() {
@@ -140,19 +146,22 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfStartAfterItsViews) {
   EXPECT_EQ(phone_b_.starts.size(), 1U);
 }
 
-TEST_F(HostCompositionTest, RejectsSecondStartWithoutTellingDevices) {
-  // Given: the game started
+/// @brief A refused start is its player's outcome; the shared screen keeps showing the running game
+TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRefusedStart) {
+  // Given: the game started, and only what follows is observed
   startGame();
   shared_screen_.clear();
 
-  // When: the host is started again
-  host_.start(Start{RoundId{2}}, T0 + milliseconds{500});
+  // When: player B starts a game
+  host_.start(Start{PLAYER_B, RoundId{2}}, T0 + milliseconds{500});
 
-  // Then: the shared screen shows the start rejected with the views of the running game, and no device is told again
-  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
-  EXPECT_EQ(shared_screen_.start_rejections.front().reason, game_boundary::StartRejectionReason::ALREADY_STARTED);
+  // Then: the shared screen shows the views of the running game, then only B's device learns that its start was
+  // refused
+  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated", "phoneB.startRejected"}));
+  ASSERT_EQ(phone_b_.start_rejections.size(), 1U);
+  EXPECT_EQ(phone_b_.start_rejections.front().player, PLAYER_B);
+  EXPECT_EQ(phone_b_.start_rejections.front().reason, game_boundary::StartRejectionReason::ALREADY_STARTED);
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{0});
-  EXPECT_EQ(phone_a_.starts.size(), 1U);
 }
 
 /// @section HostComposition::runDueSteps
@@ -329,9 +338,9 @@ TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
   std::vector<std::string> calls;
   RecordingPhone phone{"phone", calls};
   ForwardingOnFirstStep shared_screen;
-  HostComposition host{shared_screen, {phone}, makeFixedRandom()};
+  HostComposition host{shared_screen, {{PLAYER_A, phone}}, makeFixedRandom()};
   shared_screen.host = &host;
-  host.start(Start{ROUND}, T0);
+  host.start(Start{PLAYER_A, ROUND}, T0);
   shared_screen.clear();
 
   // When: step 1 runs

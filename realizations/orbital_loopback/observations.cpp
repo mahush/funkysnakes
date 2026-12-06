@@ -166,9 +166,9 @@ std::string describe(const round_authority::HandoverGranted& handover) {
 std::string describe(const game_boundary::StartRejected& rejected) {
   switch (rejected.reason) {
     case game_boundary::StartRejectionReason::ALREADY_STARTED:
-      return "start rejected, already started";
+      return "start of " + rejected.player + " rejected, already started";
   }
-  return "start rejected";
+  return "start of " + rejected.player + " rejected";
 }
 
 std::string describe(const round_authority::RoundConcluded& concluded) {
@@ -205,6 +205,9 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
   std::vector<std::string> lines;
   for (const auto& [player, device] : observations.devices) {
     lines.push_back("device of " + player);
+    for (const game_boundary::StartRejected& rejected : device.start_rejections) {
+      lines.push_back(indented(describe(rejected)));
+    }
     for (const game_boundary::SubmissionOutcome& outcome : device.outcomes) {
       lines.push_back(indented(describe(outcome)));
     }

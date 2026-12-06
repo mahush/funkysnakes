@@ -101,6 +101,7 @@ class NulDroppingCout {
 // The side of each player in the terminal: both players watch the shared screen, which shows every outcome in its views
 class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
  public:
+  void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
@@ -110,7 +111,6 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
 // The shared screen in the terminal: it shows the game through its views and lights up granted handovers
 class TerminalSharedScreen : public orbital::game_boundary::SharedScreenEndOutbound {
  public:
-  void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void orderSubmitted(const orbital::OrderSubmitted& /* submitted */) override {}
   void stepReported(const orbital::game_boundary::StepReport& step) override {
     for (const orbital::round_authority::HandoverGranted& handover : step.handovers) {
@@ -180,7 +180,8 @@ int main() {
         orbital::game_boundary::PlayersEndOutboundByPlayer{{snake::PLAYER_A, players}, {snake::PLAYER_B, players}},
         shared_screen,
         random_int_fn);
-    game->start(app::Start{orbital::RoundId{++round}});
+    // The players share one keyboard and its new-game key, which starts the game as player A
+    game->start(app::Start{snake::PLAYER_A, orbital::RoundId{++round}});
   };
   start_new_game();
   orbital_controls::Cursors cursors = orbital_controls::makeCursors(shared_screen.views());

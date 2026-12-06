@@ -319,6 +319,17 @@ TEST_F(PhoneCompositionTest, ReportsNoConclusionOfGameNotStarted) {
   EXPECT_TRUE(players_.calls.empty());
 }
 
+/// @section PhoneComposition::startRejected
+
+TEST_F(PhoneCompositionTest, ReportsRefusedStartToPlayersSide) {
+  // When: the host tells the device that its player's start was refused
+  phone_.startRejected(game_boundary::StartRejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED});
+
+  // Then: the player's side learns of it
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(players_.start_rejections.front().reason, game_boundary::StartRejectionReason::ALREADY_STARTED);
+}
+
 /// @section PhoneComposition::gameStarted
 
 TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {

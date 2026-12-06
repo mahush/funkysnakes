@@ -129,8 +129,10 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
    * Admitted as the Admission Policy decides: only before a game has started. A refused start
-   * leaves the game unchanged: the shared screen shows it as StartRejected, with the views of the game
-   * that already started.
+   * leaves the game unchanged: the starting player's side learns it as StartRejected, and the shared
+   * screen shows the views of the game that already started.
+   *
+   * @throws std::invalid_argument if the starting player has no side; nothing takes effect
    */
   void start(const Start& start) override;
 
@@ -158,8 +160,14 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Test setup seam: starts the game in a hand-picked world
   friend struct TestAccess;
 
+  // A player's start through the test setup seam, in a given world
+  struct StartWithSetup {
+    PlayerId player;
+    arena_authority::RoundSetup setup;
+  };
+
   // An interaction, an execution input or a start through the test setup seam, waiting to take effect
-  using Input = std::variant<Start, Submit, TimeElapsed, arena_authority::RoundSetup>;
+  using Input = std::variant<Start, Submit, TimeElapsed, StartWithSetup>;
 
   // Let the input take effect and report it, after every earlier input has been reported
   void take(Input input);

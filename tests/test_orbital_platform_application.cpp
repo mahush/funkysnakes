@@ -48,10 +48,10 @@ class PlatformApplicationTest : public ::testing::Test {
     deliverSent();
   }
 
-  // Let game time pass up to the given host game clock, then the host begins the game
-  void startAt(milliseconds host_time) {
+  // Let game time pass up to the given host game clock, then the player begins the game
+  void startAt(milliseconds host_time, const PlayerId& player = PLAYER_A) {
     elapseTo(host_time);
-    application_.start(game_boundary::Start{ROUND});
+    application_.start(game_boundary::Start{player, ROUND});
   }
 
   // Let game time pass up to the given host game clock, then the player submits
@@ -145,6 +145,27 @@ TEST_F(PlatformApplicationTest, SendsGameStartToEveryPhone) {
   EXPECT_EQ(transport_.sent[1].phone, PLAYER_B);
   EXPECT_EQ(transport_.sent[1].direction, LinkMessage::Direction::TO_PHONE);
   EXPECT_EQ(std::get<GameStarted>(transport_.sent[1].message).t0, T0);
+}
+
+/// @brief A refused start is its player's outcome, which reaches the player's side over the link to its phone
+TEST_F(PlatformApplicationTest, ReportsRefusedStartAtStartingPlayersPhone) {
+  // Given: the game started, and only what follows is observed
+  startGame();
+  shared_screen_.clear();
+
+  // When: player B starts a game, and the host's answer reaches B's phone
+  startAt(T0 + milliseconds{100}, PLAYER_B);
+  deliverSent();
+
+  // Then: B's side learns that the start was refused
+  ASSERT_EQ(players_.start_rejections.size(), 1U);
+  EXPECT_EQ(players_.start_rejections.front().player, PLAYER_B);
+}
+
+/// @brief A player without a phone is no player of the game
+TEST_F(PlatformApplicationTest, RefusesStartOfPlayerWithoutPhone) {
+  // When/Then: a player without a phone starts a game, and the call is refused
+  EXPECT_THROW(application_.start(game_boundary::Start{PlayerId{"Player C"}, ROUND}), std::invalid_argument);
 }
 
 /// @section PlatformApplication::submit

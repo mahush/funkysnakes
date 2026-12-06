@@ -44,9 +44,10 @@ namespace game_boundary {
 // ============================================================================
 
 /**
- * @brief Begin a new game (one round)
+ * @brief A player begins a new game (one round)
  */
 struct Start {
+  PlayerId player;
   RoundId round;
 };
 
@@ -70,9 +71,10 @@ enum class StartRejectionReason {
 };
 
 /**
- * @brief A start was refused; the game that already started is unchanged
+ * @brief A player's start was refused; the game that already started is unchanged
  */
 struct StartRejected {
+  PlayerId player;
   StartRejectionReason reason;
 };
 
@@ -161,6 +163,7 @@ class PlayersEndInbound {
    * @brief Begin the game
    *
    * @param start The start interaction
+   * @throws std::invalid_argument if the starting player is no player of the game; nothing takes effect
    */
   virtual void start(const Start& start) = 0;
 
@@ -177,15 +180,21 @@ class PlayersEndInbound {
  * @brief The players' end, outbound: what a player learns from the game
  *
  * Implemented by a player's side, which learns the facts that name its player and the conclusion. For
- * each interaction or execution input, the game calls these in order of occurrence: the submission
- * outcome, the submission record, the orders transmitted at the end of every step that ran (oldest
- * first), and the conclusion. Steps, the orders that ended with the
- * round, the views and, while the game is started where the shared screen is, a refused start are the
+ * each interaction or execution input, the game calls these in order of occurrence: a refused start, the
+ * submission outcome, the submission record, the orders transmitted at the end of every step that ran
+ * (oldest first), and the conclusion. Steps, the orders that ended with the round and the views are the
  * shared screen's.
  */
 class PlayersEndOutbound {
  public:
   virtual ~PlayersEndOutbound() = default;
+
+  /**
+   * @brief The player's start was refused
+   *
+   * @param rejected Why
+   */
+  virtual void startRejected(const StartRejected& rejected) = 0;
 
   /**
    * @brief Outcome of a submission: selected as an order, or refused
@@ -232,21 +241,13 @@ using PlayersEndOutboundByPlayer = std::map<PlayerId, std::reference_wrapper<Pla
  * @brief The shared screen's end, outbound: what the game shows to everyone around it
  *
  * Implemented by the shared screen. For each interaction or execution input, the game calls these in
- * order of occurrence: a refused start, the submission record, every step that ran (oldest first, each
- * followed by the orders transmitted at its end), the orders that ended with the round, the conclusion,
- * and finally the views. Outcomes of submissions are the players' alone. A refused start is shown here
- * while the game is started where the shared screen is, not by a player.
+ * order of occurrence: the submission record, every step that ran (oldest first, each followed by the
+ * orders transmitted at its end), the orders that ended with the round, the conclusion, and finally the
+ * views. Outcomes of the players' starts and submissions are the players' alone.
  */
 class SharedScreenEndOutbound {
  public:
   virtual ~SharedScreenEndOutbound() = default;
-
-  /**
-   * @brief A start was refused
-   *
-   * @param rejected Why
-   */
-  virtual void startRejected(const StartRejected& rejected) = 0;
 
   /**
    * @brief The Order Selection Authority's submission record of an accepted submission

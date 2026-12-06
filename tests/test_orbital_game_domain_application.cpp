@@ -155,7 +155,7 @@ struct FailingOnFirstOutcome : RecordingPlayers {
  */
 class OrbitalGameDomainApplication : public ::testing::Test {
  protected:
-  void start(const RoundSetup& setup) { app::TestAccess::startWithSetup(game_, setup); }
+  void start(const RoundSetup& setup) { app::TestAccess::startWithSetup(game_, PLAYER_A, setup); }
 
   /**
    * @brief Let the given game time pass, supplied through the execution interface
@@ -290,7 +290,7 @@ TEST_F(OrbitalGameDomainApplication, RefusesEmptyRandomSource) {
 /// @brief A square board looks square in the terminal, where each cell is drawn two columns wide
 TEST_F(OrbitalGameDomainApplication, StartsOnSquareBoardWithSnakesSideBySide) {
   // When: a game starts with the default setup
-  game_.start(app::Start{RoundId{1}});
+  game_.start(app::Start{PLAYER_A, RoundId{1}});
 
   // Then: the board is 28x28 and both snakes start with seven segments heading right, five rows apart
   EXPECT_EQ(arena().board.width, 28);
@@ -313,14 +313,13 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   player_b_.clear();
   shared_screen_.clear();
 
-  // When: a game is started again
-  game_.start(app::Start{RoundId{2}});
+  // When: player B starts a game
+  game_.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: the shared screen shows the start refused and the running game unchanged; the players learn nothing
-  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
-  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
-  EXPECT_TRUE(player_a_.calls.empty());
-  EXPECT_TRUE(player_b_.calls.empty());
+  // Then: B learns that the start was refused, and the shared screen shows the running game unchanged
+  ASSERT_EQ(player_b_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(player_b_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{6});
   EXPECT_EQ(selectedOrderOf(PLAYER_A), order);
 }
@@ -334,12 +333,13 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartAfterConclusion) {
   player_b_.clear();
   shared_screen_.clear();
 
-  // When: a game is started again
-  game_.start(app::Start{RoundId{2}});
+  // When: player A starts a game
+  game_.start(app::Start{PLAYER_A, RoundId{2}});
 
-  // Then: the shared screen shows the start refused and the concluded game with its result
-  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
-  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  // Then: A learns that the start was refused, and the shared screen shows the concluded game with its result
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_TRUE(shared_screen_.views->game.result.has_value());
 }
 
@@ -889,7 +889,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsSameStepsAndViewsForOneAdvanceAndIts
   app::DomainApplication in_parts{
       makePlayersSides(in_parts_players, in_parts_player_b), in_parts_shared_screen, makeCornerRandom()};
   for (app::DomainApplication* game : {&at_once, &in_parts}) {
-    app::TestAccess::startWithSetup(*game, makeLanes({Point{6, 2}}));
+    app::TestAccess::startWithSetup(*game, PLAYER_A, makeLanes({Point{6, 2}}));
     game->submit(app::Submit{PLAYER_A, Point{7, 2}});
   }
 
@@ -990,7 +990,7 @@ TEST_F(OrbitalGameDomainApplication, TakesCallDuringReportAsNextInteraction) {
   SubmittingOnFirstStep shared_screen;
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
-  app::TestAccess::startWithSetup(game, makeLanes({}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
   shared_screen.clear();
 
   // When: two steps' worth of time passes
@@ -1013,7 +1013,7 @@ TEST_F(OrbitalGameDomainApplication, DropsWaitingCallsWhenReportFails) {
   FailingAfterSubmittingOnFirstStep shared_screen;
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
-  app::TestAccess::startWithSetup(game, makeLanes({}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
   players.clear();
 
   // When/Then: the failure of the shared screen propagates
@@ -1032,7 +1032,7 @@ TEST_F(OrbitalGameDomainApplication, KeepsTakingCallsAfterReportFailed) {
   FailingAfterSubmittingOnFirstStep shared_screen;
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
-  app::TestAccess::startWithSetup(game, makeLanes({}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
   EXPECT_THROW(game.elapse(app::TimeElapsed{milliseconds{400}}), std::runtime_error);
 
   // When: a player submits an order
@@ -1052,7 +1052,7 @@ TEST_F(OrbitalGameDomainApplication, DropsSharedScreenReportWhenPlayersSideFails
   app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
                               shared_screen,
                               makeCornerRandom()};
-  app::TestAccess::startWithSetup(game, makeLanes({}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
   shared_screen.clear();
 
   // When/Then: A submits an order, and the failure of A's side propagates
@@ -1071,7 +1071,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsNothingOfAdvanceThatAnOwnerFailed) {
   RecordingPlayers player_b;
   RecordingSharedScreen shared_screen;
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeSwitchableRandom(failing)};
-  app::TestAccess::startWithSetup(game, makeLanes({Point{5, 2}}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({Point{5, 2}}));
   game.elapse(app::TimeElapsed{milliseconds{200}});
   *failing = true;
   players.clear();
@@ -1094,7 +1094,7 @@ TEST_F(OrbitalGameDomainApplication, ResumesFromBeforeAdvanceThatAnOwnerFailed) 
   RecordingPlayers player_b;
   RecordingSharedScreen shared_screen;
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeSwitchableRandom(failing)};
-  app::TestAccess::startWithSetup(game, makeLanes({Point{5, 2}}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({Point{5, 2}}));
   game.elapse(app::TimeElapsed{milliseconds{200}});
   *failing = true;
   EXPECT_THROW(game.elapse(app::TimeElapsed{milliseconds{400}}), std::runtime_error);
@@ -1169,19 +1169,6 @@ TEST_F(OrbitalGameDomainApplication, ShowsNothingOfSubmissionBeforeStart) {
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
-/// @brief The game is started where the shared screen is, so a refused start is shown there, with the unchanged views
-TEST_F(OrbitalGameDomainApplication, ShowsRefusedStartBeforeItsViews) {
-  // Given: a game started, and only what follows is observed
-  start(makeLanes({}));
-  shared_screen_.clear();
-
-  // When: a game is started again
-  game_.start(app::Start{RoundId{2}});
-
-  // Then: the shared screen shows the refusal, then the views
-  EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
-}
-
 /// @brief The shared screen shows the game the players play, not a game of its own
 TEST_F(OrbitalGameDomainApplication, ShowsRecordsAndConclusionThePlayersLearn) {
   // Given: A's order to (7,2) collects the food at (6,2), and A's successor to (12,6) executes when the game ends
@@ -1202,6 +1189,21 @@ TEST_F(OrbitalGameDomainApplication, ShowsRecordsAndConclusionThePlayersLearn) {
 }
 
 /// @subsection players' sides
+
+/// @brief A refused start is the starting player's outcome, which the shared screen does not show
+TEST_F(OrbitalGameDomainApplication, ReportsRefusedStartToStartingPlayersSideOnly) {
+  // Given: a game started, and only what follows is observed
+  start(makeLanes({}));
+  player_a_.clear();
+  player_b_.clear();
+
+  // When: player B starts a game
+  game_.start(app::Start{PLAYER_B, RoundId{2}});
+
+  // Then: only B's side learns of the refusal
+  EXPECT_EQ(player_b_.start_rejections.size(), 1U);
+  EXPECT_TRUE(player_a_.calls.empty());
+}
 
 /// @brief A player's side learns the facts of its own player; others' records are the shared screen's to show
 TEST_F(OrbitalGameDomainApplication, ReportsFactsToTheSideOfTheirPlayerOnly) {
@@ -1239,6 +1241,12 @@ TEST_F(OrbitalGameDomainApplication, RefusesPlayerOfStartLayoutWithoutSide) {
       (app::DomainApplication{
           game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a_}}, shared_screen_, makeCornerRandom()}),
       std::invalid_argument);
+}
+
+/// @brief A player without a side is no player of the game
+TEST_F(OrbitalGameDomainApplication, RefusesStartOfPlayerWithoutSide) {
+  // When/Then: a player without a side starts a game, and the call is refused
+  EXPECT_THROW(game_.start(app::Start{PlayerId{"Player C"}, RoundId{1}}), std::invalid_argument);
 }
 
 /// @brief A player without a side is no player of the game
@@ -1284,7 +1292,7 @@ TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSa
                               shared_screen,
                               makeCornerRandom()};
   player_a.game = &game;
-  app::TestAccess::startWithSetup(game, makeLanes({}));
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
   game.submit(app::Submit{PLAYER_A, Point{10, 6}});
   shared_screen.clear();
 
@@ -1302,7 +1310,7 @@ TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSa
 /// @brief Players see the whole schedule, so they can time a submission around a predecessor's arrival
 TEST_F(OrbitalGameDomainApplication, ViewsTransmissionScheduleOfGame) {
   // When: a game starts
-  game_.start(app::Start{RoundId{1}});
+  game_.start(app::Start{PLAYER_A, RoundId{1}});
 
   // Then: the views carry every opportunity of the 600 steps: 20 steps apart after the first, 3 apart at the end
   ASSERT_TRUE(shared_screen_.views.has_value());
@@ -1318,7 +1326,7 @@ TEST_F(OrbitalGameDomainApplication, ViewsTransmissionScheduleOfGame) {
 /// @brief Presentation places steps on the timeline without asking the Pacing Policy itself
 TEST_F(OrbitalGameDomainApplication, ViewsStepInterval) {
   // When: a game starts
-  game_.start(app::Start{RoundId{1}});
+  game_.start(app::Start{PLAYER_A, RoundId{1}});
 
   // Then: the views show the step interval of 200 ms
   ASSERT_TRUE(shared_screen_.views.has_value());
@@ -1328,7 +1336,7 @@ TEST_F(OrbitalGameDomainApplication, ViewsStepInterval) {
 /// @brief Presentation spans the timeline of the game without asking the Pacing Policy itself
 TEST_F(OrbitalGameDomainApplication, ViewsLastStepOfGame) {
   // When: a game starts
-  game_.start(app::Start{RoundId{1}});
+  game_.start(app::Start{PLAYER_A, RoundId{1}});
 
   // Then: the views show step 600 as the last step of the game
   ASSERT_TRUE(shared_screen_.views.has_value());
@@ -1387,7 +1395,7 @@ TEST_F(OrbitalGameDomainApplication, RefusesSetupWithPlayerWithoutSide) {
   setup.layout.snakes.emplace(PlayerId{"Player C"}, SnakeSetup{Point{2, 4}, Direction::RIGHT, 2});
 
   // When/Then: starting with it is refused
-  EXPECT_THROW(app::TestAccess::startWithSetup(game_, setup), std::invalid_argument);
+  EXPECT_THROW(app::TestAccess::startWithSetup(game_, PLAYER_A, setup), std::invalid_argument);
 }
 
 /// @brief A player with a side is a player of the game, so a setup without them is refused
@@ -1397,7 +1405,7 @@ TEST_F(OrbitalGameDomainApplication, RefusesSetupWithoutPlayerWhoHasSide) {
   setup.layout.snakes.erase(PLAYER_B);
 
   // When/Then: starting with it is refused
-  EXPECT_THROW(app::TestAccess::startWithSetup(game_, setup), std::invalid_argument);
+  EXPECT_THROW(app::TestAccess::startWithSetup(game_, PLAYER_A, setup), std::invalid_argument);
 }
 
 /// @brief A start with a given setup is admitted like any start: only before a game has started
@@ -1410,11 +1418,13 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWithSetupOnceAGameStarted) {
   shared_screen_.clear();
 
   // When: a game with another setup is started
-  app::TestAccess::startWithSetup(game_, RoundSetup{RoundId{2}, makeLanes({}).layout, {}});
+  app::TestAccess::startWithSetup(game_, PLAYER_A, RoundSetup{RoundId{2}, makeLanes({}).layout, {}});
 
-  // Then: the shared screen shows the start refused and the concluded game where it ended
-  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"startRejected", "viewsUpdated"}));
-  EXPECT_EQ(shared_screen_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  // Then: the starting player A learns that the start was refused, and the shared screen shows the concluded game
+  // where it ended
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
+  EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
+  ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{600});
 }
 

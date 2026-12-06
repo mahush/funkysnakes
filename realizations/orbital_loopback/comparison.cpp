@@ -295,6 +295,10 @@ Comparison compareDevices(const Observations& reference,
         reference.devices.count(player) != 0 ? reference.devices.at(player) : DeviceObservations{};
     const DeviceObservations realization_device =
         realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
+    comparison.divergences = appended(std::move(comparison.divergences),
+                                      compareLines("start refusals, " + player,
+                                                   describedAll(reference_device.start_rejections),
+                                                   describedAll(realization_device.start_rejections)));
     comparison =
         combined(std::move(comparison), compareOutcomes(player, reference_device, realization_device, concluding));
 
@@ -665,10 +669,6 @@ Comparison compareSharedScreen(const Observations& reference,
   comparison.divergences =
       appended(std::move(comparison.divergences),
                prefixed("shared screen, ", compareEndings(reference.shared_screen, realization.shared_screen)));
-  comparison.divergences = appended(std::move(comparison.divergences),
-                                    compareLines("shared screen, start refusals",
-                                                 describedAll(reference.shared_screen.start_rejections),
-                                                 describedAll(realization.shared_screen.start_rejections)));
   comparison.divergences = appended(
       std::move(comparison.divergences),
       prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, concluding)));
