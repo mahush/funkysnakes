@@ -10,5 +10,6 @@
       "Bash(cmake:*)",
       "Bash(cat:*)"
     ]
-  }
+  },
+  "worktree": {"bgIsolation": "none"}
 }
