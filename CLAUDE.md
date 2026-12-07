@@ -18,7 +18,8 @@ cmake --build build
 ### Run
 ```bash
 ./build/snake_actors      # Run main application
-./build/test_snake        # Run tests
+./build/test_snake        # Run tests (about 1 s)
+./build/test_orbital_conformance  # Run Orbital conformance runs (about 30 s)
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
@@ -30,10 +31,21 @@ cmake --build build
 cmake -S . -B build -DSNAKE_BUILD_TESTS=ON
 cmake --build build
 ./build/test_snake
+./build/test_orbital_conformance
 
 # Run specific test
 ./build/test_snake --gtest_filter=TestName.*
+
+# Full output with every test, instead of only the summary and failures
+GTEST_BRIEF=0 ./build/test_snake
 ```
+
+- `test_snake` holds every test except the conformance runs; run it after each change.
+- `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
+  Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR;
+  CI runs both.
+- Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
+  If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
 
 ### Code Quality
 ```bash
