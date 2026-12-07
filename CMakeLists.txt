@@ -14,6 +14,13 @@ message(STATUS "C++ Compiler: ${CMAKE_CXX_COMPILER}")
 message(STATUS "C++ Compiler Version: ${CMAKE_CXX_COMPILER_VERSION}")
 message(STATUS "C++ Standard: C++${CMAKE_CXX_STANDARD}")
 
+# Give downloaded archives the time of extraction as timestamp, here and in fetched projects; silences CMake's CMP0135
+# warning
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+set(CMAKE_POLICY_DEFAULT_CMP0135 NEW)
+
 # Fetch funkyactors via FetchContent
 include(FetchContent)
 message(STATUS "Downloading funkyactors via FetchContent")
