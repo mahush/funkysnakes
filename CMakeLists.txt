@@ -109,10 +109,8 @@ target_compile_options(orbital_domain_runner PRIVATE
   $<$<CONFIG:Release>:-O3>
 )
 
-# Orbital Orders loopback runner: one game over the loopback realization in simulated time, compared with the Domain
-# Application
-add_executable(orbital_loopback_runner
-  src/orbital_loopback_runner.cpp
+# Sources of a game over the loopback realization, shared by the loopback runner and the conformance tests
+set(ORBITAL_LOOPBACK_SOURCES
   realizations/orbital_loopback/comparison.cpp
   realizations/orbital_loopback/observations.cpp
   realizations/orbital_loopback/host_composition.cpp
@@ -134,6 +132,13 @@ add_executable(orbital_loopback_runner
   semantic_artifacts/src/domain/common/game_logic.cpp
   semantic_artifacts/src/domain/common/snake_model.cpp
   semantic_artifacts/src/domain/common/snake_predicates.cpp
+)
+
+# Orbital Orders loopback runner: one game over the loopback realization in simulated time, compared with the Domain
+# Application
+add_executable(orbital_loopback_runner
+  src/orbital_loopback_runner.cpp
+  ${ORBITAL_LOOPBACK_SOURCES}
 )
 
 target_include_directories(orbital_loopback_runner PRIVATE
@@ -216,7 +221,6 @@ if(SNAKE_BUILD_TESTS)
     realizations/orbital_loopback/phone_composition.cpp
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
-    tests/test_orbital_conformance_runs.cpp
     tests/test_orbital_loopback_event_queue.cpp
     realizations/orbital_loopback/host_composition.cpp
     realizations/orbital_loopback/observations.cpp
@@ -272,8 +276,23 @@ if(SNAKE_BUILD_TESTS)
   )
   target_compile_options(test_snake PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+  # Conformance runs play whole games in simulated time and take far longer than the other tests
+  add_executable(test_orbital_conformance
+    tests/test_orbital_conformance_runs.cpp
+    ${ORBITAL_LOOPBACK_SOURCES}
+  )
+
+  target_link_libraries(test_orbital_conformance PRIVATE gtest_main funkypipes)
+  target_include_directories(test_orbital_conformance PRIVATE
+    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/semantic_artifacts/include
+    ${PROJECT_SOURCE_DIR}/realizations
+  )
+  target_compile_options(test_orbital_conformance PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
   include(GoogleTest)
   gtest_discover_tests(test_snake)
+  gtest_discover_tests(test_orbital_conformance)
 endif()
 
 # Every build, also of a single executable, checks that no domain artifact depends on a platform artifact
@@ -287,6 +306,7 @@ add_dependencies(orbital_loopback_runner check_domain_includes)
 add_dependencies(orbital_snake check_domain_includes)
 if(SNAKE_BUILD_TESTS)
   add_dependencies(test_snake check_domain_includes)
+  add_dependencies(test_orbital_conformance check_domain_includes)
 endif()
 
 # Install target (optional)
