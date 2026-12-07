@@ -62,6 +62,8 @@ matches the work; several usually apply. Don't load them for pure exploration or
 | `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
 
+To check a change against all of these at once, run the `convention-reviewer` agent.
+
 ## Commits and History
 
 - **Commit message: one line only**: a lowercase imperative headline, no body, e.g.
