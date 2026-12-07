@@ -15,6 +15,9 @@ cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
 cmake --build build
 ```
 
+Claude sessions configure with `-DCMAKE_RULE_MESSAGES=OFF`: a build then prints only compiler output and one line per
+target instead of a progress line per file (a full build drops from ~25 KB to ~0.5 KB).
+
 ### Run
 ```bash
 ./build/snake_actors      # Run main application
