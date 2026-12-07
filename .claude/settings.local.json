@@ -3,6 +3,7 @@
     "allow": [
       "Bash(cmake --build build)",
       "Bash(./build/test_snake)",
+      "Bash(./build/test_orbital_conformance)",
       "Bash(git mv:*)",
       "Bash(clang-format:*)",
       "Bash(find:*)",
