@@ -86,6 +86,10 @@ A test exercises exactly one path with one expected outcome, so there is no `if`
 When several inputs share the same structure and outcome, write a parameterized test (`TEST_P`);
 when outcomes differ, write separate tests.
 
+## Test through public transitions
+
+Test an owner through its public transitions, not through its internal helpers.
+
 ## Literal values
 
 Arbitrary test values that carry no meaning are written inline rather than stored in helper variables.
