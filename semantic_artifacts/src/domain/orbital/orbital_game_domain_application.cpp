@@ -135,22 +135,6 @@ std::vector<game_boundary::SelectionView> selectionViewsOf(const State& state,
   return views;
 }
 
-// Each player's handover prospect that differs from the one last reported, from the last step on (Arena Authority),
-// together with the prospects reported then
-std::tuple<std::map<PlayerId, round_authority::HandoverProspect>, std::vector<game_boundary::HandoverProspectView>>
-changedProspects(std::map<PlayerId, round_authority::HandoverProspect> reported,
-                 const std::map<PlayerId, round_authority::HandoverProspect>& prospects,
-                 StepId step) {
-  std::vector<game_boundary::HandoverProspectView> views;
-  for (const auto& [player, prospect] : prospects) {
-    if (auto last = reported.find(player); last == reported.end() || last->second != prospect) {
-      reported[player] = prospect;
-      views.push_back(game_boundary::HandoverProspectView{player, step, prospect});
-    }
-  }
-  return {std::move(reported), std::move(views)};
-}
-
 std::tuple<State, Observations> withViews(State state, Observations observations) {
   if (isStarted(state)) {
     const std::set<PlayerId> players = playersOf(*state.game);
@@ -163,11 +147,10 @@ std::tuple<State, Observations> withViews(State state, Observations observations
     std::map<PlayerId, round_authority::HandoverProspect> prospects =
         handoverProspects(state, arena_authority::alivePlayers(*state.arena), selections, completions);
     observations.selection_views = selectionViewsOf(state, players, selections);
-    auto [reported, prospect_views] = changedProspects(std::move(state.reported_prospects),
-                                                       handoverProspects(state, players, selections, completions),
-                                                       arena_authority::lastCompletedStep(*state.arena));
-    state.reported_prospects = std::move(reported);
-    observations.prospect_views = std::move(prospect_views);
+    const StepId step = arena_authority::lastCompletedStep(*state.arena);
+    for (const auto& [player, prospect] : handoverProspects(state, players, selections, completions)) {
+      observations.prospect_views.push_back(game_boundary::HandoverProspectView{player, step, prospect});
+    }
     observations.views = Views{arena_authority::view(*state.arena),
                                std::move(selections),
                                state.transmitted,
@@ -255,7 +238,6 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
   state.transmitted.clear();
   state.game = round_authority::startRound(setup.round, playersOf(setup));
   state.clock = VirtualClock{};
-  state.reported_prospects.clear();
   return withViews(std::move(state), {});
 }
 
@@ -352,6 +334,16 @@ void DomainApplication::requireSidesOfExactlyPlayersOf(const StartLayout& layout
   }
 }
 
+void DomainApplication::reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views) {
+  for (const game_boundary::HandoverProspectView& view : views) {
+    auto last = reported_prospects_.find(view.player);
+    if (last == reported_prospects_.end() || last->second != view.prospect) {
+      players_.at(view.player).get().handoverProspectUpdated(view);
+      reported_prospects_[view.player] = view.prospect;  // Only once its report returned
+    }
+  }
+}
+
 void DomainApplication::requireSideOf(const PlayerId& player) const {
   if (players_.count(player) == 0) {
     throw std::invalid_argument{"a player without a side is no player of the game"};
@@ -398,6 +390,7 @@ void DomainApplication::take(Input input) {
           next);
       state_ = std::move(state);
       mechanics::deliver(observations, players_);
+      reportChangedProspects(observations.prospect_views);
       mechanics::deliver(observations, shared_screen_);
     }
   } catch (...) {

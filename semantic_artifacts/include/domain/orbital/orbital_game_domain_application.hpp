@@ -89,7 +89,6 @@ struct State {
   std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
   std::optional<round_authority::State> game;
   VirtualClock clock;
-  std::map<PlayerId, round_authority::HandoverProspect> reported_prospects;  // Prospect last reported to each player
 };
 
 /**
@@ -180,11 +179,16 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Refuse a call from a player who has no side, and so is no player of the game
   void requireSideOf(const PlayerId& player) const;
 
+  // Report each prospect that differs from the one last reported to its player
+  void reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views);
+
   const game_boundary::PlayersEndOutboundByPlayer players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;
   State state_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first
   bool reporting_{false};      // Whether inputs are being taken and reported
+  // Prospect last reported to each player; a report that failed leaves it as it was, so the next input reports again
+  std::map<PlayerId, round_authority::HandoverProspect> reported_prospects_;
 };
 
 }  // namespace orbital_game_domain_application
