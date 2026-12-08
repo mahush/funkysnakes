@@ -179,6 +179,9 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Refuse a call from a player who has no side, and so is no player of the game
   void requireSideOf(const PlayerId& player) const;
 
+  // Report each view of a selection whose selection or opportunity differs from the one last reported to its player
+  void reportChangedSelectionViews(const std::vector<game_boundary::SelectionView>& views);
+
   // Report each prospect that differs from the one last reported to its player
   void reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views);
 
@@ -187,6 +190,9 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   State state_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first
   bool reporting_{false};      // Whether inputs are being taken and reported
+  // View of the selection last reported to each player; a report that failed leaves it as it was, so the next input
+  // reports again
+  std::map<PlayerId, game_boundary::SelectionView> reported_selection_views_;
   // Prospect last reported to each player; a report that failed leaves it as it was, so the next input reports again
   std::map<PlayerId, round_authority::HandoverProspect> reported_prospects_;
 };

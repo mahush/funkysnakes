@@ -36,10 +36,10 @@ namespace loopback {
  *   that time.
  * - At the conclusion the selection is cancelled, no opportunity takes place any more, and the conclusion is reported.
  *   Only the first conclusion of a game that started counts.
- * - The view of the player's selection is reported after every input that comes with the device's reading of the host
- *   game clock, once the game started: the player's selection (the device's Order Selection Authority), the step the
- *   reading falls in (Pacing Policy) and the opportunity that sends a selection made then (Transmission Schedule
- *   Policy).
+ * - The view of the player's selection is reported with the start and whenever its selection (the device's Order
+ *   Selection Authority) or the opportunity that sends a selection made then (Transmission Schedule Policy) changes,
+ *   until the conclusion: from step 0 with the start, from each opportunity's step on that takes place, from the
+ *   submission's step on, and with the conclusion from the latest step the device's clock readings reached.
  * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
  *   change, once the game started.
  *
@@ -140,8 +140,11 @@ class PhoneComposition {
 
   void takeProspect(const game_boundary::HandoverProspectView& view);
 
-  // Report the view of the player's selection at a host time, once the game started
-  void reportSelectionViewAt(std::chrono::milliseconds host_time);
+  // The view of the player's selection from a step on, as the device's Order Selection Authority shows it now
+  game_boundary::SelectionView selectionViewAt(StepId step) const;
+
+  // Report the view if its selection or opportunity differs from the view reported last
+  void reportSelectionViewIfChanged(const game_boundary::SelectionView& view);
 
   PlayerId player_;
   game_boundary::PlayersEndOutbound& players_;
@@ -150,8 +153,10 @@ class PhoneComposition {
   std::optional<placement_link::GameStarted> game_;
   std::optional<order_selection_authority::State> selections_;
   std::size_t next_opportunity_{0};  // Index in the game's opportunities of the next one to take place
-  std::deque<Input> waiting_;        // Inputs that arrived during a report or forwarding, oldest first
-  bool reporting_{false};            // Whether inputs are being taken, reported and forwarded
+  StepId last_step_{0};              // Latest step the device's clock readings reached
+  std::optional<game_boundary::SelectionView> reported_selection_view_;  // The view reported last, if any
+  std::deque<Input> waiting_;  // Inputs that arrived during a report or forwarding, oldest first
+  bool reporting_{false};      // Whether inputs are being taken, reported and forwarded
 };
 
 }  // namespace loopback

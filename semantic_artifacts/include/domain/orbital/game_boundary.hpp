@@ -146,8 +146,8 @@ struct Views {
 };
 
 /**
- * @brief Current view of one player's selection: the selection and when the next opportunity sends a selection made
- *        now
+ * @brief View of one player's selection from a step on, until a later view of the player: the selection and when the
+ *        next opportunity sends a selection made then
  *
  * Each field is one owner's answer for the player. A presentation, such as a countdown to the opportunity, is a
  * projection of this view; it owns no meaning of its own and does not ask the Authorities or Policies itself.
@@ -155,8 +155,8 @@ struct Views {
 struct SelectionView {
   PlayerId player;
   std::optional<order_selection_authority::Selection> selection;  // The player's selection, if any
-  StepId step;                                                    // Last step that ran (Arena Authority)
-  StepId opportunity_of_submission;  // Opportunity that sends a selection made now (Transmission Schedule Policy)
+  StepId step;                       // Last step that ran when the view began to hold (Arena Authority)
+  StepId opportunity_of_submission;  // Opportunity that sends a selection made then (Transmission Schedule Policy)
   std::chrono::milliseconds step_interval;  // Interval between arena steps (Pacing Policy)
 
   bool operator==(const SelectionView& other) const {
@@ -215,11 +215,11 @@ class PlayersEndInbound {
 /**
  * @brief The players' end, outbound: what a player learns from the game
  *
- * Implemented by a player's side, which learns the facts that name its player, the conclusion and the
- * player's views. For each interaction or execution input, the game calls these in order of occurrence: a
- * refused start, the submission outcome, the submission record, the orders transmitted at the end of every
- * step that ran (oldest first), the conclusion, the view of the selection and finally a changed handover
- * prospect. Steps, the orders that ended with the round and the views of the whole game are the shared screen's.
+ * Implemented by a player's side, which learns the facts that name its player, the conclusion and the player's views.
+ * For each interaction or execution input, the game calls these in order of occurrence: a refused start, the
+ * submission outcome, the submission record, the orders transmitted at the end of every step that ran (oldest first),
+ * the conclusion, the changed views of the selection (oldest first) and finally a changed handover prospect. Steps, the
+ * orders that ended with the round and the views of the whole game are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
@@ -261,9 +261,10 @@ class PlayersEndOutbound {
   virtual void concluded(const round_authority::RoundConcluded& concluded) = 0;
 
   /**
-   * @brief The view of the player's selection after an interaction or execution input, once the game started
+   * @brief The view of the player's selection, once the game started: the first with the start, then each one whose
+   *        selection or opportunity changed, also within the steps one input runs
    *
-   * @param view The current view of the player's selection
+   * @param view The view and the step from which it holds
    */
   virtual void selectionViewUpdated(const SelectionView& view) = 0;
 

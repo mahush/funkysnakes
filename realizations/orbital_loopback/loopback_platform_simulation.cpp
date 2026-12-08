@@ -104,8 +104,8 @@ class Simulation : public LinkTransport {
           last, Checkpoint{*shared_screen_.latest(), unsettledAfter(last)});
     }
     for (auto& [player, device] : observations_.devices) {
-      for (auto& [step, checkpoint] : device.selection_checkpoints) {
-        checkpoint.unsettled = unsettledViewOf(step);
+      for (ShownSelectionView& shown : device.selection_views) {
+        shown.unsettled = unsettledViewOf(shown.view.step);
       }
     }
     observations_.host = application_.record();
