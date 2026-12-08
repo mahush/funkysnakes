@@ -620,6 +620,8 @@ TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationInEveryOrderOfSimultaneo
   // Then: every order was played, there were several, and none diverged
   EXPECT_TRUE(complete);
   EXPECT_GT(runs, 1U);
+  // The number of orders tried, in the XML report: --gtest_output=xml:<file>, property "runs"
+  ::testing::Test::RecordProperty("runs", static_cast<int>(runs));
   EXPECT_TRUE(divergences.empty()) << joinedLines(divergences);
 }
 
