@@ -208,14 +208,20 @@ StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observa
       observations, [](const game_boundary::Views& views) { return views.handover_prospects.count(PLAYER_A) != 0; });
 }
 
-// The first of A's selection view checkpoints that was settled and shows a selection
-StepId firstSettledSelectionOfA(const Observations& observations) {
-  for (const auto& [step, checkpoint] : observations.devices.at(PLAYER_A).selection_checkpoints) {
-    if (checkpoint.unsettled.empty() && checkpoint.view.selection) {
-      return step;
+// The first view of A's selection that was settled and shows a selection
+ShownSelectionView& firstSettledSelectionOfA(Observations& observations) {
+  for (ShownSelectionView& shown : observations.devices.at(PLAYER_A).selection_views) {
+    if (shown.unsettled.empty() && shown.view.selection) {
+      return shown;
     }
   }
-  return StepId{-1};
+  throw std::logic_error{"no settled view of A's selection"};
+}
+
+// The number by which a view of A's selection is compared: its position among the views A was shown, from 1
+std::string numberOfSelectionViewOfA(const Observations& observations, const ShownSelectionView& shown) {
+  const std::vector<ShownSelectionView>& views = observations.devices.at(PLAYER_A).selection_views;
+  return std::to_string(&shown - views.data() + 1);
 }
 
 // The first prospect A was told after the one told with the start that holds at the end of a step whose devices' facts
@@ -845,15 +851,15 @@ TEST(OrbitalConformanceRuns, ReportsOtherSelectionInSettledSelectionViewAsDiverg
   // Given: an agreeing run of the handover chain whose first settled selection of A is missing from A's view
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledSelectionOfA(realization);
-  realization.devices.at(PLAYER_A).selection_checkpoints.at(step).view.selection.reset();
+  ShownSelectionView& shown = firstSettledSelectionOfA(realization);
+  shown.view.selection.reset();
+  const std::string number = numberOfSelectionViewOfA(realization, shown);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the selection of A's view at that checkpoint diverges
-  EXPECT_EQ(countStartingWith(comparison.divergences,
-                              "selection view of Player A, checkpoint " + std::to_string(step.value) + ", selection"),
+  // Then: the selection of that view of A diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "selection view of Player A, number " + number + ", selection"),
             1U)
       << joinedLines(comparison.divergences);
 }
@@ -863,10 +869,9 @@ TEST(OrbitalConformanceRuns, IgnoresOtherSelectionInUnsettledSelectionView) {
   // Given: an agreeing run of the handover chain whose view of A misses the selection while unsettled
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledSelectionOfA(realization);
-  SelectionViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.at(step);
-  checkpoint.view.selection.reset();
-  checkpoint.unsettled = {step};
+  ShownSelectionView& shown = firstSettledSelectionOfA(realization);
+  shown.view.selection.reset();
+  shown.unsettled = {shown.view.step};
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -875,23 +880,54 @@ TEST(OrbitalConformanceRuns, IgnoresOtherSelectionInUnsettledSelectionView) {
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
 }
 
-/// @brief The opportunity counts on the device's clock and the schedule alone, so it never waits to settle
+/// @brief The opportunity counts on the schedule alone, so it never waits to settle
 TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDivergence) {
   // Given: an agreeing run of the handover chain whose unsettled view of A shows another opportunity
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledSelectionOfA(realization);
-  SelectionViewCheckpoint& checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.at(step);
-  checkpoint.view.opportunity_of_submission = StepId{checkpoint.view.opportunity_of_submission.value + 1};
-  checkpoint.unsettled = {step};
+  ShownSelectionView& shown = firstSettledSelectionOfA(realization);
+  shown.view.opportunity_of_submission = StepId{shown.view.opportunity_of_submission.value + 1};
+  shown.unsettled = {shown.view.step};
+  const std::string number = numberOfSelectionViewOfA(realization, shown);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: A's view at that checkpoint diverges
-  EXPECT_EQ(
-      countStartingWith(comparison.divergences, "selection view of Player A, checkpoint " + std::to_string(step.value)),
-      1U)
+  // Then: that view of A diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "selection view of Player A, number " + number), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A view names the step from which it holds, so a device whose clock is off shows another step
+TEST(OrbitalConformanceRuns, ReportsSelectionViewOfOtherStepAsDivergence) {
+  // Given: an agreeing run of the handover chain whose first settled view of A with a selection names the next step
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  ShownSelectionView& shown = firstSettledSelectionOfA(realization);
+  shown.view.step = StepId{shown.view.step.value + 1};
+  const std::string number = numberOfSelectionViewOfA(realization, shown);
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: that view of A diverges
+  EXPECT_GT(countStartingWith(comparison.divergences, "selection view of Player A, number " + number), 0U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief Each change is shown, so a view the device never showed diverges
+TEST(OrbitalConformanceRuns, ReportsMissingSelectionViewAsDivergence) {
+  // Given: an agreeing run of the handover chain whose device of A did not show its first settled view with a selection
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  std::vector<ShownSelectionView>& views = realization.devices.at(PLAYER_A).selection_views;
+  views.erase(views.begin() + (&firstSettledSelectionOfA(realization) - views.data()));
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the number of A's views diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "selection views of Player A, count"), 1U)
       << joinedLines(comparison.divergences);
 }
 
@@ -900,24 +936,25 @@ TEST(OrbitalConformanceRuns, ReportsSelectionViewsShownToPlayerWithoutReferenceD
   // Given: an agreeing run of the handover chain in which a Player C is also shown A's selection views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices["Player C"].selection_checkpoints = realization.devices.at(PLAYER_A).selection_checkpoints;
+  realization.devices["Player C"].selection_views = realization.devices.at(PLAYER_A).selection_views;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: C's selection views diverge
-  EXPECT_GT(countStartingWith(comparison.divergences, "selection view of Player C"), 0U)
+  // Then: the number of C's views diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "selection views of Player C, count"), 1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A device shows a view after its own inputs, so it may show one of a step the reference shows none of
-TEST(OrbitalConformanceRuns, IgnoresSelectionViewOfStepWithoutReferenceView) {
-  // Given: an agreeing run of the handover chain whose device of A also shows a view of a step long after the run
+/// @brief A device learns the conclusion late and labels its view of it with its own clock, so that view is set aside
+TEST(OrbitalConformanceRuns, SetsAsideSelectionViewShownAfterDeviceLearnedConclusion) {
+  // Given: an agreeing run of the handover chain whose device of A shows a further view after it learned the
+  // conclusion, labeled with an early step
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  SelectionViewCheckpoint checkpoint = realization.devices.at(PLAYER_A).selection_checkpoints.begin()->second;
-  checkpoint.view.step = StepId{10000};
-  realization.devices.at(PLAYER_A).selection_checkpoints.emplace(StepId{10000}, checkpoint);
+  ShownSelectionView late = realization.devices.at(PLAYER_A).selection_views.front();
+  late.after_conclusion = true;
+  realization.devices.at(PLAYER_A).selection_views.push_back(late);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);

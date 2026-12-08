@@ -36,6 +36,7 @@ namespace {
 namespace app = orbital_game_domain_application;
 using arena_authority::RoundSetup;
 using game_boundary::HandoverProspectView;
+using game_boundary::SelectionView;
 using game_boundary::StartRejectionReason;
 using game_boundary::SubmissionAccepted;
 using game_boundary::SubmissionRejected;
@@ -145,6 +146,19 @@ struct FailingOnFirstOutcome : RecordingPlayers {
       failed = true;
       throw std::runtime_error{"player's side failed"};
     }
+  }
+
+  bool failed{false};
+};
+
+// A player's side that fails on the first view of the selection reported to it, before it records it
+struct FailingOnFirstSelectionView : RecordingPlayers {
+  void selectionViewUpdated(const game_boundary::SelectionView& view) override {
+    if (!failed) {
+      failed = true;
+      throw std::runtime_error{"player's side failed"};
+    }
+    RecordingPlayers::selectionViewUpdated(view);
   }
 
   bool failed{false};
@@ -330,9 +344,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   // When: player B starts a game
   game_.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: B learns that the start was refused, followed by B's view, and the shared screen shows the running game
-  // unchanged
-  ASSERT_EQ(player_b_.calls, (std::vector<std::string>{"startRejected", "selectionViewUpdated"}));
+  // Then: B learns that the start was refused, and the shared screen shows the running game unchanged
+  ASSERT_EQ(player_b_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_b_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{6});
@@ -351,9 +364,8 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartAfterConclusion) {
   // When: player A starts a game
   game_.start(app::Start{PLAYER_A, RoundId{2}});
 
-  // Then: A learns that the start was refused, followed by A's view, and the shared screen shows the concluded game
-  // with its result
-  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected", "selectionViewUpdated"}));
+  // Then: A learns that the start was refused, and the shared screen shows the concluded game with its result
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_TRUE(shared_screen_.views->game.result.has_value());
@@ -981,7 +993,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsAcceptedSubmissionInOrderOfOccurrenc
 }
 
 /// @brief The players learn that the game is over; how the orders still executing ended is the shared screen's
-TEST_F(OrbitalGameDomainApplication, ReportsConclusionAndViewButNoEndedOrdersWhenGameEnds) {
+TEST_F(OrbitalGameDomainApplication, ReportsOnlyConclusionWhenGameEnds) {
   // Given: F executes since 118400 ms and is still executing when the game ends, and only what follows is observed
   start(makeLanes({}));
   elapse(118000);
@@ -994,8 +1006,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsConclusionAndViewButNoEndedOrdersWhe
   // When: the game ends
   elapse(200);
 
-  // Then: only the conclusion is reported, followed by A's view
-  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"concluded", "selectionViewUpdated"}));
+  // Then: only the conclusion is reported, as A's view of the selection does not change
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"concluded"}));
 }
 
 /// @brief A call from within a report is the next interaction, so the shared screen never ends on stale views
@@ -1076,6 +1088,27 @@ TEST_F(OrbitalGameDomainApplication, DropsSharedScreenReportWhenPlayersSideFails
 
   // Then: the shared screen shows nothing of the submission
   EXPECT_TRUE(shared_screen.calls.empty());
+}
+
+/// @brief A view is reported only when it changes, so one whose report failed is reported with the next input
+TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAgainAfterItsReportFailed) {
+  // Given: a game whose start's report failed at A's view of the selection, and only what follows is observed
+  FailingOnFirstSelectionView player_a;
+  RecordingPlayers player_b;
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
+                              shared_screen,
+                              makeCornerRandom()};
+  EXPECT_THROW(app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({})), std::runtime_error);
+  player_a.clear();
+
+  // When: B's start is refused, which changes nothing of A's
+  game.start(app::Start{PLAYER_B, RoundId{2}});
+
+  // Then: A is shown the view from step 0 on, followed by the prospect the failed report did not reach
+  EXPECT_EQ(player_a.calls, (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated"}));
+  EXPECT_EQ(player_a.selection_view,
+            (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 
 /// @brief A prospect is reported only when it changes, so one whose report failed is reported with the next input
@@ -1236,9 +1269,9 @@ TEST_F(OrbitalGameDomainApplication, ReportsRefusedStartToStartingPlayersSideOnl
   // When: player B starts a game
   game_.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: only B's side learns of the refusal; A's side is shown A's view
+  // Then: only B's side learns of the refusal
   EXPECT_EQ(player_b_.start_rejections.size(), 1U);
-  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
+  EXPECT_TRUE(player_a_.calls.empty());
 }
 
 /// @brief A player's side learns the facts of its own player; others' records are the shared screen's to show
@@ -1252,13 +1285,13 @@ TEST_F(OrbitalGameDomainApplication, ReportsFactsToTheSideOfTheirPlayerOnly) {
   game_.submit(app::Submit{PLAYER_A, Point{10, 6}});
   elapse(200);
 
-  // Then: A's side learns the outcome and both records, each input followed by A's view; B's side is shown only B's
-  // view
+  // Then: A's side learns the outcome and both records, each followed by A's changed view; B's side is shown only B's
+  // view, whose opportunity moved
   EXPECT_EQ(
       player_a_.calls,
       (std::vector<std::string>{
           "submissionOutcome", "orderSubmitted", "selectionViewUpdated", "orderTransmitted", "selectionViewUpdated"}));
-  EXPECT_EQ(player_b_.calls, (std::vector<std::string>{"selectionViewUpdated", "selectionViewUpdated"}));
+  EXPECT_EQ(player_b_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
   EXPECT_EQ(player_b_.selection_view->player, PLAYER_B);
 }
 
@@ -1348,8 +1381,8 @@ TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSa
 
 /// @subsection player views
 ///
-/// What a player's phone shows reaches it at the players' end: the view of the player's selection after every input
-/// once the game started, and the player's handover prospect with the start and on each change.
+/// What a player's phone shows reaches it at the players' end, once the game started: the view of the player's
+/// selection and the player's handover prospect, each with the start and on each change.
 
 /// @brief Before the game there is nothing a view could show
 TEST_F(OrbitalGameDomainApplication, ReportsNoViewBeforeGameStarted) {
@@ -1378,19 +1411,65 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionInSelectionViewOfItsPlayerO
   EXPECT_FALSE(player_b_.selection_view->selection.has_value());
 }
 
-/// @brief A phone counts down to the opportunity from the step that ran last and the step interval
+/// @brief A phone counts down to the opportunity from the step the view holds from and the step interval
 TEST_F(OrbitalGameDomainApplication, ReportsStepAndOpportunityThatSendsSelectionMadeNowInSelectionView) {
   // Given: a game started
   start(makeLanes({}));
 
-  // When: time passes until step 6 ran, at 1300 ms
+  // When: time passes until step 6 ran, at 1300 ms; the opportunity of step 1 was the last change
   elapse(1300);
 
-  // Then: A's view shows step 6, the opportunity in step 21 and 200 ms steps
+  // Then: A's view holds from step 1, with the opportunity in step 21 and 200 ms steps
   ASSERT_TRUE(player_a_.selection_view.has_value());
-  EXPECT_EQ(player_a_.selection_view->step, StepId{6});
+  EXPECT_EQ(player_a_.selection_view->step, StepId{1});
   EXPECT_EQ(player_a_.selection_view->opportunity_of_submission, StepId{21});
   EXPECT_EQ(player_a_.selection_view->step_interval, milliseconds{200});
+}
+
+/// @brief A view holds until its selection or opportunity changes, so each opportunity of one advance moves it
+TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAtEachOpportunityOfOneElapse) {
+  // Given: a game started, and only what follows is observed
+  start(makeLanes({}));
+  player_a_.clear();
+
+  // When: time passes until step 22 ran, past the opportunities of steps 1 and 21
+  elapse(4400);
+
+  // Then: A is shown two views, from step 1 and from step 21 on
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"selectionViewUpdated", "selectionViewUpdated"}));
+  EXPECT_EQ(player_a_.selection_view,
+            (SelectionView{PLAYER_A, std::nullopt, StepId{21}, StepId{40}, milliseconds{200}}));
+}
+
+/// @brief A refused submission changes no selection, so the view stays as last reported
+TEST_F(OrbitalGameDomainApplication, ReportsNoSelectionViewForRefusedSubmission) {
+  // Given: the game is over, and only what follows is observed
+  start(makeLanes({}));
+  elapse(120000);
+  player_a_.clear();
+
+  // When: A submits an order
+  game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
+
+  // Then: A learns only the refusal
+  EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome"}));
+}
+
+/// @brief The conclusion cancels the selection, which the view then no longer shows
+TEST_F(OrbitalGameDomainApplication, ReportsCancelledSelectionWithConclusion) {
+  // Given: A selected an order in step 599, which no opportunity sends before the game ends, and only what follows is
+  // observed
+  start(makeLanes({}));
+  elapse(119900);
+  submit(PLAYER_A, Point{3, 3});
+  player_a_.clear();
+
+  // When: the game ends
+  elapse(100);
+
+  // Then: the conclusion is followed by A's view without a selection
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"concluded", "selectionViewUpdated"}));
+  EXPECT_FALSE(player_a_.selection_view->selection.has_value());
 }
 
 /// @brief The prospect is the Round Authority's answer for that player, as on the shared screen
@@ -1575,9 +1654,9 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWithSetupOnceAGameStarted) {
   // When: a game with another setup is started
   app::TestAccess::startWithSetup(game_, PLAYER_A, RoundSetup{RoundId{2}, makeLanes({}).layout, {}});
 
-  // Then: the starting player A learns that the start was refused, followed by A's view, and the shared screen shows
-  // the concluded game where it ended
-  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected", "selectionViewUpdated"}));
+  // Then: the starting player A learns that the start was refused, and the shared screen shows the concluded game
+  // where it ended
+  ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(shared_screen_.views->arena.step, StepId{600});

@@ -105,14 +105,18 @@ TEST_F(PhoneCompositionTest, SelectsSubmissionInStepOfItsTime) {
 
 /// @brief The device reports its part of the players' end in the order of the Domain Application
 TEST_F(PhoneCompositionTest, ReportsSubmissionRecordAfterItsOutcome) {
-  // Given: the game started
+  // Given: the game started, and only what follows is observed
   startGame();
+  players_.clear();
 
   // When: the player submits in step 3
   phone_.submit(Point{3, 4}, atStep(3, milliseconds{100}));
 
-  // Then: the outcome and then the submission record are reported, followed by the selection view
-  EXPECT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
+  // Then: the view moved by the opportunity of step 1, then the outcome and the submission record, followed by the
+  // view with the selection
+  EXPECT_EQ(players_.calls,
+            (std::vector<std::string>{
+                "selectionViewUpdated", "submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
   EXPECT_EQ(players_.submitted,
             (std::vector<OrderSubmitted>{
                 OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{3}, std::nullopt}}));
@@ -130,9 +134,10 @@ TEST(PhoneComposition, TakesCallDuringReportAsNextInput) {
   // When: the player submits
   phone.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
-  // Then: the first submission is reported and forwarded completely before the second one
+  // Then: after the start's view, the first submission is reported and forwarded completely before the second one
   EXPECT_EQ(players.calls,
-            (std::vector<std::string>{"submissionOutcome",
+            (std::vector<std::string>{"selectionViewUpdated",
+                                      "submissionOutcome",
                                       "orderSubmitted",
                                       "selectionViewUpdated",
                                       "submissionOutcome",
@@ -308,8 +313,9 @@ TEST_F(PhoneCompositionTest, TransmitsNothingAfterConclusion) {
 
 /// @brief The players learn the conclusion on their devices, which hear of it from the host
 TEST_F(PhoneCompositionTest, ReportsConclusionOnce) {
-  // Given: the game started
+  // Given: the game started, and only what follows is observed
   startGame();
+  players_.clear();
   const round_authority::RoundConcluded concluded{ROUND, round_authority::Result{PlayerId{PLAYER_A}}};
 
   // When: the host reports the conclusion twice
@@ -374,8 +380,8 @@ TEST_F(PhoneCompositionTest, ReportsProspectToldWithStart) {
   // When: the host starts the game with the player's prospect from step 0 on
   phone_.gameStarted(GameStarted{ROUND, T0, HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}});
 
-  // Then: the player's side is shown that prospect
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"handoverProspectUpdated"}));
+  // Then: the player's side is shown the first view of the selection and that prospect
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated"}));
   EXPECT_EQ(players_.prospect_views,
             (std::vector<HandoverProspectView>{{PLAYER_A, StepId{0}, HandoverProspect::NONE}}));
 }
@@ -393,8 +399,9 @@ TEST_F(PhoneCompositionTest, ReportsNoProspectBeforeGameStarted) {
 
 /// @brief The prospect is the host's answer, from the step it names on, whenever it arrives
 TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
-  // Given: the game started
+  // Given: the game started, and only what follows is observed
   startGame();
+  players_.clear();
 
   // When: the host tells that a successor chosen from step 6 on hands over
   phone_.handoverProspectUpdated(HandoverProspectView{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW});
@@ -405,36 +412,65 @@ TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
             (std::vector<HandoverProspectView>{{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW}}));
 }
 
-/// @section PhoneComposition::transmitAtDueOpportunities and PhoneComposition::submit
+/// @section PhoneComposition::transmitAtDueOpportunities, PhoneComposition::submit and PhoneComposition::concluded
 /// @subsection selection views
 ///
-/// The device shows the view of its player's selection after every input that comes with its clock reading.
+/// The device shows the view of its player's selection with the start and whenever its selection or opportunity
+/// changes, until the conclusion.
 
-/// @brief The device counts the steps and opportunities on its own clock
-TEST_F(PhoneCompositionTest, ReportsSelectionViewAtStepOfItsClock) {
-  // Given: the game started
+/// @brief The device shows a view from the start on, as the Domain Application's players' end does
+TEST_F(PhoneCompositionTest, ReportsSelectionViewWithStart) {
+  // When: the host starts the game
   startGame();
 
-  // When: the device's timer fires halfway through step 6
-  phone_.transmitAtDueOpportunities(atStep(6, milliseconds{100}));
-
-  // Then: the view shows no selection, step 6, the opportunity in step 21 and 200 ms steps
+  // Then: the view shows no selection from step 0 on, the opportunity in step 1 and 200 ms steps
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
-  EXPECT_EQ(players_.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{6}, StepId{21}, milliseconds{200}}));
+  EXPECT_EQ(players_.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
+}
+
+/// @brief The opportunity moves at each opportunity's step, whenever the device's timer fires
+TEST_F(PhoneCompositionTest, ReportsSelectionViewFromStepOfEachOpportunity) {
+  // Given: the game started, and only what follows is observed
+  startGame();
+  players_.clear();
+
+  // When: the device's timer fires late, halfway through step 22, past the opportunities of steps 1 and 21
+  phone_.transmitAtDueOpportunities(atStep(22, milliseconds{100}));
+
+  // Then: the views from step 1 and from step 21 on are shown, the latter with the opportunity in step 40
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated", "selectionViewUpdated"}));
+  EXPECT_EQ(players_.selection_view,
+            (SelectionView{PLAYER_A, std::nullopt, StepId{21}, StepId{40}, milliseconds{200}}));
+}
+
+/// @brief A view holds until its selection or opportunity changes
+TEST_F(PhoneCompositionTest, ReportsNoSelectionViewWithoutChange) {
+  // Given: the game started and the opportunity of step 1 took place, and only what follows is observed
+  startGame();
+  phone_.transmitAtDueOpportunities(atStep(1));
+  players_.clear();
+
+  // When: the device's timer fires again in step 6, with no opportunity due
+  phone_.transmitAtDueOpportunities(atStep(6));
+
+  // Then: nothing is reported
+  EXPECT_TRUE(players_.calls.empty());
 }
 
 /// @brief The device shows its own selection at once, while the host still learns of it
 TEST_F(PhoneCompositionTest, ReportsOwnSelectionInSelectionView) {
-  // Given: the game started
+  // Given: the game started, and only what follows is observed
   startGame();
+  players_.clear();
 
   // When: the player submits in step 0
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
-  // Then: the outcome and the record are followed by the view with the device's selection
+  // Then: the outcome and the record are followed by the view with the device's selection from step 0 on
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
   ASSERT_TRUE(players_.selection_view->selection.has_value());
   EXPECT_EQ(players_.selection_view->selection->order, (Order{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}}));
+  EXPECT_EQ(players_.selection_view->step, StepId{0});
 }
 
 /// @brief An opportunity's transmission ends the selection, which the view then no longer shows
@@ -453,21 +489,34 @@ TEST_F(PhoneCompositionTest, ReportsSelectionViewWithoutSelectionAfterItsTransmi
   EXPECT_FALSE(players_.selection_view->selection.has_value());
 }
 
-/// @brief The conclusion cancels the selection, so the next view shows none
-TEST_F(PhoneCompositionTest, ReportsSelectionViewWithoutSelectionAfterConclusion) {
-  // Given: the game started, the player selected an order, the host concluded the game, and only what follows is
-  // observed
+/// @brief The conclusion cancels the selection; the device labels the view with the latest step its clock reached
+TEST_F(PhoneCompositionTest, ReportsCancelledSelectionWithConclusion) {
+  // Given: the game started and the player selected an order in step 0, and only what follows is observed
   startGame();
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
+  players_.clear();
+
+  // When: the host concludes the game
+  phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
+
+  // Then: the conclusion is followed by the view without a selection from step 0 on
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"concluded", "selectionViewUpdated"}));
+  EXPECT_FALSE(players_.selection_view->selection.has_value());
+  EXPECT_EQ(players_.selection_view->step, StepId{0});
+}
+
+/// @brief After the conclusion no opportunity takes place, so the view no longer moves
+TEST_F(PhoneCompositionTest, ReportsNoSelectionViewAfterConclusion) {
+  // Given: the game started and the host concluded it, and only what follows is observed
+  startGame();
   phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
   players_.clear();
 
   // When: the device's timer fires in step 1
   phone_.transmitAtDueOpportunities(atStep(1));
 
-  // Then: the view shows no selection
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
-  EXPECT_FALSE(players_.selection_view->selection.has_value());
+  // Then: nothing is reported
+  EXPECT_TRUE(players_.calls.empty());
 }
 
 }  // namespace loopback

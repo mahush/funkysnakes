@@ -36,7 +36,8 @@ struct Observations {
   ArenaEvents end_of_round_events;          // Orders ended because the game concluded
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;                        // Views after the interaction, once started
-  std::vector<game_boundary::SelectionView> selection_views;        // Each player's view of the selection, once started
+  // Each player's view of the selection after every step that ran and after the input, once started, oldest first
+  std::vector<game_boundary::SelectionView> selection_views;
   std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each player's prospect, once started
 };
 
@@ -86,6 +87,9 @@ inline Observations appendObservations(Observations observations, Observations l
   if (later.concluded) {
     observations.concluded = later.concluded;
   }
+  observations.selection_views.insert(observations.selection_views.end(),
+                                      std::make_move_iterator(later.selection_views.begin()),
+                                      std::make_move_iterator(later.selection_views.end()));
   return observations;
 }
 
@@ -122,9 +126,6 @@ inline void deliver(const Observations& observations, const game_boundary::Playe
     for (const auto& [player, side] : players) {
       side.get().concluded(*observations.concluded);
     }
-  }
-  for (const game_boundary::SelectionView& view : observations.selection_views) {
-    players.at(view.player).get().selectionViewUpdated(view);
   }
 }
 

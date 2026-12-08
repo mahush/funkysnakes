@@ -146,7 +146,8 @@ std::tuple<State, Observations> withViews(State state, Observations observations
     std::map<PlayerId, StepId> completions = expectedCompletions(*state.arena);
     std::map<PlayerId, round_authority::HandoverProspect> prospects =
         handoverProspects(state, arena_authority::alivePlayers(*state.arena), selections, completions);
-    observations.selection_views = selectionViewsOf(state, players, selections);
+    std::vector<game_boundary::SelectionView> views = selectionViewsOf(state, players, selections);
+    observations.selection_views.insert(observations.selection_views.end(), views.begin(), views.end());
     const StepId step = arena_authority::lastCompletedStep(*state.arena);
     for (const auto& [player, prospect] : handoverProspects(state, players, selections, completions)) {
       observations.prospect_views.push_back(game_boundary::HandoverProspectView{player, step, prospect});
@@ -219,6 +220,8 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
     }
     observations.steps.back().transmitted = std::move(transmissions);
   }
+  observations.selection_views =
+      selectionViewsOf(state, playersOf(*state.game), order_selection_authority::view(*state.selections));
   return {std::move(state), std::move(observations)};
 }
 
@@ -334,6 +337,17 @@ void DomainApplication::requireSidesOfExactlyPlayersOf(const StartLayout& layout
   }
 }
 
+void DomainApplication::reportChangedSelectionViews(const std::vector<game_boundary::SelectionView>& views) {
+  for (const game_boundary::SelectionView& view : views) {
+    auto last = reported_selection_views_.find(view.player);
+    if (last == reported_selection_views_.end() || !(last->second.selection == view.selection) ||
+        last->second.opportunity_of_submission != view.opportunity_of_submission) {
+      players_.at(view.player).get().selectionViewUpdated(view);
+      reported_selection_views_.insert_or_assign(view.player, view);  // Only once its report returned
+    }
+  }
+}
+
 void DomainApplication::reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views) {
   for (const game_boundary::HandoverProspectView& view : views) {
     auto last = reported_prospects_.find(view.player);
@@ -390,6 +404,7 @@ void DomainApplication::take(Input input) {
           next);
       state_ = std::move(state);
       mechanics::deliver(observations, players_);
+      reportChangedSelectionViews(observations.selection_views);
       reportChangedProspects(observations.prospect_views);
       mechanics::deliver(observations, shared_screen_);
     }

@@ -27,12 +27,13 @@ namespace loopback {
  */
 
 /**
- * @brief The view of a player's selection at the end of a step: the latest one the player's side was shown of the step
+ * @brief A view of a player's selection that the player's side was shown
  */
-struct SelectionViewCheckpoint {
+struct ShownSelectionView {
   game_boundary::SelectionView view;
-  // Steps of the devices' facts unsettled at the host's checkpoint of the step; none in the Domain Application, where
-  // nothing is in flight
+  bool after_conclusion{false};  // Whether the side had learned the conclusion when it was shown the view
+  // Steps of the devices' facts unsettled at the host's checkpoint of the view's step; none in the Domain Application,
+  // where nothing is in flight
   std::vector<StepId> unsettled;
 };
 
@@ -45,8 +46,8 @@ struct DeviceObservations {
   std::vector<OrderSubmitted> submitted;                       // Submission records, in order
   std::vector<OrderTransmitted> transmitted;                   // Transmission records, in order
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::map<StepId, SelectionViewCheckpoint> selection_checkpoints;  // Views of the selection, by the step each shows
-  std::vector<game_boundary::HandoverProspectView> prospects;       // The player's handover prospects, in order
+  std::vector<ShownSelectionView> selection_views;             // Views of the player's selection, in order
+  std::vector<game_boundary::HandoverProspectView> prospects;  // The player's handover prospects, in order
 };
 
 /**
@@ -111,9 +112,8 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
 
   void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
 
-  // A view becomes the checkpoint of the step it shows
   void selectionViewUpdated(const game_boundary::SelectionView& view) override {
-    side().selection_checkpoints.insert_or_assign(view.step, SelectionViewCheckpoint{view, {}});
+    side().selection_views.push_back(ShownSelectionView{view, !side().conclusions.empty(), {}});
   }
 
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {

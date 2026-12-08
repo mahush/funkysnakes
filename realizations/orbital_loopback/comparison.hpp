@@ -35,11 +35,10 @@ namespace loopback {
  *   as concluded or discarded at the conclusion. On the host, a record before step C is received, with no handover
  *   counted on its arrival.
  * - Conclusion: once, equal; a device reports the conclusion it learned from the host.
- * - Views of the player's selection at each step's checkpoint (the last view of the step), at the steps before C of
- *   which both runs show one: a device shows a view after each of its inputs that come with its clock reading, so it
- *   may show none of a step. The step, the opportunity and the step interval: equal. The selection: equal once the
- *   devices' facts were settled at the shared screen's checkpoint of the step. A player the reference has no device of
- *   is shown none before C.
+ * - Views of the player's selection before step C, one to one in order: as many in both runs; the step, the
+ *   opportunity and the step interval equal; the selection equal once the devices' facts were settled at the shared
+ *   screen's checkpoint of the view's step. A device's views after it learned the conclusion are set aside: it learns
+ *   the conclusion late and labels its view of the conclusion with the latest step its clock reached.
  * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
  *   told from that step or earlier: its player and prospect equal once the devices' facts were settled at the shared
  *   screen's checkpoint of the step. A prospect names the step from which it holds, so when it reached the device
