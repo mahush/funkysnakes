@@ -895,6 +895,21 @@ TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDi
       << joinedLines(comparison.divergences);
 }
 
+/// @brief Only the players of the reference are shown selection views, so a further recipient diverges
+TEST(OrbitalConformanceRuns, ReportsSelectionViewsShownToPlayerWithoutReferenceDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain in which a Player C is also shown A's selection views
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.devices["Player C"].selection_checkpoints = realization.devices.at(PLAYER_A).selection_checkpoints;
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: C's selection views diverge
+  EXPECT_GT(countStartingWith(comparison.divergences, "selection view of Player C"), 0U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief A device shows a view after its own inputs, so it may show one of a step the reference shows none of
 TEST(OrbitalConformanceRuns, IgnoresSelectionViewOfStepWithoutReferenceView) {
   // Given: an agreeing run of the handover chain whose device of A also shows a view of a step long after the run
