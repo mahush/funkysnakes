@@ -567,6 +567,13 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
 // Players' views
 // ----------------------------------------------------------------------------
 
+// What a player's device reported in a run; nothing for a player without a device there
+const DeviceObservations& deviceOf(const Observations& observations, const PlayerId& player) {
+  static const DeviceObservations NO_DEVICE;
+  auto device = observations.devices.find(player);
+  return device != observations.devices.end() ? device->second : NO_DEVICE;
+}
+
 // The parts of a view of a player's selection that do not depend on the devices' facts
 Lines selectionViewTimingLines(const game_boundary::SelectionView& view) {
   return {"player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
@@ -763,9 +770,7 @@ Comparison compare(const Observations& reference, const Observations& realizatio
   const ConcludingStep concluding{realization.shared_screen};
   Comparison comparison = compareDevices(reference, realization, concluding);
   for (const auto& [player, device] : reference.devices) {
-    auto in_realization = realization.devices.find(player);
-    const DeviceObservations shown =
-        in_realization != realization.devices.end() ? in_realization->second : DeviceObservations{};
+    const DeviceObservations& shown = deviceOf(realization, player);
     comparison.divergences =
         appended(std::move(comparison.divergences), compareSelectionViews(player, device, shown, concluding));
     comparison.divergences = appended(std::move(comparison.divergences),
