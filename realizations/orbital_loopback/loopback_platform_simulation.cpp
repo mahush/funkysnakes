@@ -13,6 +13,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/platform_application.hpp"
+#include "orbital_loopback/uniform_int.hpp"
 
 namespace snake {
 namespace orbital {
@@ -197,7 +198,7 @@ class Simulation : public LinkTransport {
     if (max <= min) {
       return min;
     }
-    return milliseconds{std::uniform_int_distribution<long long>{min.count(), max.count()}(variation_)};
+    return milliseconds{uniformInt(variation_, min.count(), max.count())};
   }
 
   void runHostSteps() {
