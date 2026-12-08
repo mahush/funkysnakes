@@ -218,9 +218,19 @@ StepId firstSettledSelectionOfA(const Observations& observations) {
   return StepId{-1};
 }
 
-// The first prospect A was told after the one told with the start
-game_boundary::HandoverProspectView& firstChangedProspectOfA(Observations& observations) {
-  return observations.devices.at(PLAYER_A).prospects.at(1);
+// The first prospect A was told after the one told with the start that holds at the end of a step whose devices' facts
+// were settled at the shared screen's checkpoint: the last one told from that step
+game_boundary::HandoverProspectView& firstSettledChangedProspectOfA(Observations& observations) {
+  std::vector<game_boundary::HandoverProspectView>& prospects = observations.devices.at(PLAYER_A).prospects;
+  for (std::size_t i = 1; i < prospects.size(); ++i) {
+    const bool last_of_step = i + 1 == prospects.size() || prospects[i + 1].step != prospects[i].step;
+    auto checkpoint = observations.shared_screen.checkpoints.find(prospects[i].step);
+    if (last_of_step && checkpoint != observations.shared_screen.checkpoints.end() &&
+        checkpoint->second.unsettled.empty()) {
+      return prospects[i];
+    }
+  }
+  throw std::logic_error{"no settled change of A's prospect"};
 }
 
 // Every handover prospect the host tells a phone arrives the given time late, every other message keeps its drawn delay
@@ -905,10 +915,10 @@ TEST(OrbitalConformanceRuns, IgnoresSelectionViewOfStepWithoutReferenceView) {
 
 /// @brief A phone shows its player's prospect from the step the host names, as the reference's players' end does
 TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAsDivergence) {
-  // Given: an agreeing run of the handover chain in which A is told another prospect at its first change
+  // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  game_boundary::HandoverProspectView& view = firstChangedProspectOfA(realization);
+  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
   view.prospect = makeOtherProspect(view.prospect);
   const StepId step = view.step;
 
@@ -924,11 +934,11 @@ TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAsDivergence) {
 
 /// @brief While a device's fact is on its way, the host's prospect may differ
 TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
-  // Given: an agreeing run of the handover chain in which A is told another prospect at its first change, whose step
-  // the shared screen's checkpoint leaves unsettled
+  // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change,
+  // whose step the shared screen's checkpoint is made to leave unsettled
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  game_boundary::HandoverProspectView& view = firstChangedProspectOfA(realization);
+  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
   view.prospect = makeOtherProspect(view.prospect);
   realization.shared_screen.checkpoints.at(view.step).unsettled = {view.step};
 
