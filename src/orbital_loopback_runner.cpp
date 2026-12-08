@@ -1,7 +1,6 @@
 // Orbital Orders loopback runner: plays one whole game of predefined taps in the Platform Application over the loopback
 // platform simulation, plays the same taps in the Domain Application, and prints the realization's timeline, its link
-// log and the comparison. A run is reproduced exactly by its seed and timing on the same standard library, whose
-// std::uniform_int_distribution draws the variation and the randomness.
+// log and the comparison. A run is reproduced exactly by its seed and timing, alike with every standard library.
 //
 // Usage: orbital_loopback_runner [seed] [timing]
 //   seed    Seed of the owners' randomness and of the timing variation (default 1)

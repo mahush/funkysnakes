@@ -6,6 +6,8 @@
 #include <random>
 #include <stdexcept>
 
+#include "orbital_loopback/uniform_int.hpp"
+
 namespace snake {
 namespace orbital {
 namespace loopback {
@@ -17,7 +19,7 @@ const std::vector<PlayerId>& playersOfRun() {
 
 RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
   auto engine = std::make_shared<std::mt19937>(seed);
-  return [engine](int min, int max) { return std::uniform_int_distribution<int>{min, max}(*engine); };
+  return [engine](int min, int max) { return static_cast<int>(uniformInt(*engine, min, max)); };
 }
 
 std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
