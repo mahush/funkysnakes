@@ -38,7 +38,8 @@ namespace loopback {
  * - Views of the player's selection at each step's checkpoint (the last view of the step), at the steps before C of
  *   which both runs show one: a device shows a view after each of its inputs that come with its clock reading, so it
  *   may show none of a step. The step, the opportunity and the step interval: equal. The selection: equal once the
- *   devices' facts were settled at the shared screen's checkpoint of the step.
+ *   devices' facts were settled at the shared screen's checkpoint of the step. A player the reference has no device of
+ *   is shown none before C.
  * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
  *   told from that step or earlier: its player and prospect equal once the devices' facts were settled at the shared
  *   screen's checkpoint of the step. A prospect names the step from which it holds, so when it reached the device

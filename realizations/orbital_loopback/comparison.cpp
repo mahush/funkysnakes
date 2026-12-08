@@ -606,18 +606,27 @@ Lines selectionViewSelectionLines(const game_boundary::SelectionView& view) {
 }
 
 // A player's views of the selection at the checkpoints of the steps both runs show, before the concluding step; the
-// selection only where the devices' facts were settled
+// selection only where the devices' facts were settled. A player the reference has no device of is shown none before
+// the concluding step.
 Lines compareSelectionViews(const PlayerId& player,
+                            bool player_in_reference,
                             const DeviceObservations& reference,
                             const DeviceObservations& realization,
                             const ConcludingStep& concluding) {
   Lines divergences;
   for (const auto& [step, checkpoint] : realization.selection_checkpoints) {
-    auto in_reference = reference.selection_checkpoints.find(step);
-    if (concluding.includes(step) || in_reference == reference.selection_checkpoints.end()) {
+    if (concluding.includes(step)) {
       continue;
     }
     const std::string label = "selection view of " + player + ", checkpoint " + std::to_string(step.value);
+    auto in_reference = reference.selection_checkpoints.find(step);
+    if (in_reference == reference.selection_checkpoints.end()) {
+      if (!player_in_reference) {
+        divergences =
+            appended(std::move(divergences), compareLines(label, {}, selectionViewTimingLines(checkpoint.view)));
+      }
+      continue;
+    }
     const game_boundary::SelectionView& expected = in_reference->second.view;
     divergences =
         appended(std::move(divergences),
@@ -784,7 +793,8 @@ Comparison compare(const Observations& reference, const Observations& realizatio
     const DeviceObservations& expected = deviceOf(reference, player);
     const DeviceObservations& shown = deviceOf(realization, player);
     comparison.divergences =
-        appended(std::move(comparison.divergences), compareSelectionViews(player, expected, shown, concluding));
+        appended(std::move(comparison.divergences),
+                 compareSelectionViews(player, reference.devices.count(player) != 0, expected, shown, concluding));
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareProspects(player, expected, shown, realization.shared_screen, concluding));
   }
