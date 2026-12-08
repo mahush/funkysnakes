@@ -567,6 +567,17 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
 // Players' views
 // ----------------------------------------------------------------------------
 
+// The players with a device in either run
+std::set<PlayerId> playersWithDevice(const Observations& reference, const Observations& realization) {
+  std::set<PlayerId> players;
+  for (const Observations* observations : {&reference, &realization}) {
+    for (const auto& [player, device] : observations->devices) {
+      players.insert(player);
+    }
+  }
+  return players;
+}
+
 // What a player's device reported in a run; nothing for a player without a device there
 const DeviceObservations& deviceOf(const Observations& observations, const PlayerId& player) {
   static const DeviceObservations NO_DEVICE;
@@ -769,12 +780,13 @@ Comparison compareSharedScreen(const Observations& reference,
 Comparison compare(const Observations& reference, const Observations& realization) {
   const ConcludingStep concluding{realization.shared_screen};
   Comparison comparison = compareDevices(reference, realization, concluding);
-  for (const auto& [player, device] : reference.devices) {
+  for (const PlayerId& player : playersWithDevice(reference, realization)) {
+    const DeviceObservations& expected = deviceOf(reference, player);
     const DeviceObservations& shown = deviceOf(realization, player);
     comparison.divergences =
-        appended(std::move(comparison.divergences), compareSelectionViews(player, device, shown, concluding));
+        appended(std::move(comparison.divergences), compareSelectionViews(player, expected, shown, concluding));
     comparison.divergences = appended(std::move(comparison.divergences),
-                                      compareProspects(player, device, shown, realization.shared_screen, concluding));
+                                      compareProspects(player, expected, shown, realization.shared_screen, concluding));
   }
   comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));

@@ -951,6 +951,21 @@ TEST(OrbitalConformanceRuns, ReportsProspectOfOtherPlayerAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief Only the players of the reference are shown prospects, so a further recipient diverges
+TEST(OrbitalConformanceRuns, ReportsProspectsShownToPlayerWithoutReferenceDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain in which a Player C is also shown A's prospects
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.devices["Player C"].prospects = realization.devices.at(PLAYER_A).prospects;
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: C's prospects diverge
+  EXPECT_GT(countStartingWith(comparison.divergences, "handover prospect of Player C"), 0U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief While a device's fact is on its way, the host's prospect may differ
 TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
   // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change,
