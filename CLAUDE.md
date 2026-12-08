@@ -66,7 +66,8 @@ clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I inc
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
-matches the work; several usually apply. Don't load them for pure exploration or unrelated work.
+matches the work; several usually apply. Apart from `esa-explore`, which serves exploration, don't load them for pure
+exploration or unrelated work.
 
 | Skill | Load before |
 |---|---|
@@ -74,6 +75,7 @@ matches the work; several usually apply. Don't load them for pure exploration or
 | `functional-programming` | state transformations, lenses, views, decorators, pipes or functional helpers |
 | `unit-tests` | writing, changing or reviewing tests in `tests/` |
 | `actor-patterns` | actors and messages of the classic snake (`include/snake`, `src/`) |
+| `esa-explore` | answering how, when or why the game behaves as it does, or where a behavior is decided, before any broad search |
 | `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
 
