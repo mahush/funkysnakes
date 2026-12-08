@@ -37,7 +37,7 @@ struct Observations {
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;                        // Views after the interaction, once started
   std::vector<game_boundary::SelectionView> selection_views;        // Each player's view of the selection, once started
-  std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each changed handover prospect
+  std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each player's prospect, once started
 };
 
 /**
@@ -125,9 +125,6 @@ inline void deliver(const Observations& observations, const game_boundary::Playe
   }
   for (const game_boundary::SelectionView& view : observations.selection_views) {
     players.at(view.player).get().selectionViewUpdated(view);
-  }
-  for (const game_boundary::HandoverProspectView& view : observations.prospect_views) {
-    players.at(view.player).get().handoverProspectUpdated(view);
   }
 }
 

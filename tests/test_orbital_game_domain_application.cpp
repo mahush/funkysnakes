@@ -150,6 +150,19 @@ struct FailingOnFirstOutcome : RecordingPlayers {
   bool failed{false};
 };
 
+// A player's side that fails on the first handover prospect reported to it, before it records it
+struct FailingOnFirstProspect : RecordingPlayers {
+  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
+    if (!failed) {
+      failed = true;
+      throw std::runtime_error{"player's side failed"};
+    }
+    RecordingPlayers::handoverProspectUpdated(view);
+  }
+
+  bool failed{false};
+};
+
 /**
  * @brief One game in a Domain Application with fixed randomness, and the players' sides and shared screen that record
  *        what it reports
@@ -1063,6 +1076,26 @@ TEST_F(OrbitalGameDomainApplication, DropsSharedScreenReportWhenPlayersSideFails
 
   // Then: the shared screen shows nothing of the submission
   EXPECT_TRUE(shared_screen.calls.empty());
+}
+
+/// @brief A prospect is reported only when it changes, so one whose report failed is reported with the next input
+TEST_F(OrbitalGameDomainApplication, ReportsProspectAgainAfterItsReportFailed) {
+  // Given: a game whose start's report failed at A's prospect, and only what follows is observed
+  FailingOnFirstProspect player_a;
+  RecordingPlayers player_b;
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
+                              shared_screen,
+                              makeCornerRandom()};
+  EXPECT_THROW(app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({})), std::runtime_error);
+  player_a.clear();
+
+  // When: step 1 runs, which leaves A's prospect unchanged
+  game.elapse(app::TimeElapsed{milliseconds{200}});
+
+  // Then: A is shown the prospect from step 1 on
+  EXPECT_EQ(player_a.prospect_views,
+            (std::vector<HandoverProspectView>{{PLAYER_A, StepId{1}, round_authority::HandoverProspect::NONE}}));
 }
 
 /// @brief An advance that an owner cannot complete is reported not even in part
