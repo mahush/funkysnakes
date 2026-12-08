@@ -932,6 +932,25 @@ TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief A player's side shows its own player's prospect, as at the reference's players' end
+TEST(OrbitalConformanceRuns, ReportsProspectOfOtherPlayerAsDivergence) {
+  // Given: an agreeing run of the handover chain in which A's side is told B's view at A's first settled change
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
+  view.player = PLAYER_B;
+  const StepId step = view.step;
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: A's prospect at that step diverges
+  EXPECT_EQ(
+      countStartingWith(comparison.divergences, "handover prospect of Player A at step " + std::to_string(step.value)),
+      1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief While a device's fact is on its way, the host's prospect may differ
 TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
   // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change,

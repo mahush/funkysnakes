@@ -614,13 +614,13 @@ Lines compareSelectionViews(const PlayerId& player,
   return divergences;
 }
 
-// The handover prospect a player was shown last of those from a step or earlier, if any
-std::optional<round_authority::HandoverProspect> prospectHoldingAt(
+// The handover prospect view a player was shown last of those from a step or earlier, if any
+std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
     StepId step, const std::vector<game_boundary::HandoverProspectView>& prospects) {
-  std::optional<round_authority::HandoverProspect> holding;
+  std::optional<game_boundary::HandoverProspectView> holding;
   for (const game_boundary::HandoverProspectView& view : prospects) {
     if (view.step <= step) {
-      holding = view.prospect;
+      holding = view;
     }
   }
   return holding;
@@ -646,8 +646,9 @@ Lines compareProspects(const PlayerId& player,
         !settled(step, checkpoint->second.unsettled, concluding)) {
       continue;
     }
-    auto text = [](std::optional<round_authority::HandoverProspect> prospect) {
-      return Lines{prospect ? describe(*prospect) : std::string{"no prospect"}};
+    // The player the view names and its prospect; the step it holds from may differ while facts are in flight
+    auto text = [](const std::optional<game_boundary::HandoverProspectView>& view) {
+      return Lines{view ? "of " + view->player + ": " + describe(view->prospect) : std::string{"no prospect"}};
     };
     divergences = appended(std::move(divergences),
                            compareLines("handover prospect of " + player + " at step " + std::to_string(step.value),

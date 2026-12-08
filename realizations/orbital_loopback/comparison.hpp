@@ -39,9 +39,10 @@ namespace loopback {
  *   which both runs show one: a device shows a view after each of its inputs that come with its clock reading, so it
  *   may show none of a step. The step, the opportunity and the step interval: equal. The selection: equal once the
  *   devices' facts were settled at the shared screen's checkpoint of the step.
- * - Handover prospects: the prospect holding at the end of each step before C that either run told one from, the last
- *   told from that step or earlier: equal once the devices' facts were settled at the shared screen's checkpoint of
- *   the step. A prospect names the step from which it holds, so when it reached the device does not matter.
+ * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
+ *   told from that step or earlier: its player and prospect equal once the devices' facts were settled at the shared
+ *   screen's checkpoint of the step. A prospect names the step from which it holds, so when it reached the device
+ *   does not matter.
  *
  * Shared screen's end:
  * - Submission and transmission records: per player, in order, equal; the realization's from step C on are set aside.
