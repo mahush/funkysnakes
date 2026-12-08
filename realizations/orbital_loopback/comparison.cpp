@@ -674,13 +674,13 @@ Lines compareProspects(const PlayerId& player,
       continue;
     }
     // The player the view names and its prospect; the step it holds from may differ while facts are in flight
-    auto text = [](const std::optional<game_boundary::HandoverProspectView>& view) {
+    auto prospect_text_fn = [](const std::optional<game_boundary::HandoverProspectView>& view) {
       return Lines{view ? "of " + view->player + ": " + describe(view->prospect) : std::string{"no prospect"}};
     };
     divergences = appended(std::move(divergences),
                            compareLines("handover prospect of " + player + " at step " + std::to_string(step.value),
-                                        text(prospectHoldingAt(step, reference.prospects)),
-                                        text(prospectHoldingAt(step, realization.prospects))));
+                                        prospect_text_fn(prospectHoldingAt(step, reference.prospects)),
+                                        prospect_text_fn(prospectHoldingAt(step, realization.prospects))));
   }
   return divergences;
 }
