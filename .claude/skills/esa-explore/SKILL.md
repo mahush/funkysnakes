@@ -7,8 +7,8 @@ description: Answer what a product does, and find where that is decided, through
 
 In an ESA codebase every meaningful decision has one executable home, its **owner**. Answer a behavioral question by
 finding the owners and reading their contracts, not by reconstructing the behavior from the code that carries it out.
-Structural queries, where the navigation offers them, grep and LSP support this: use them to locate a symbol a contract
-names, an owner's dependencies or the users of a query, after reading the owner statements, not instead of them.
+The navigation's structural queries derive how the owners are related from the code; grep and LSP locate what a
+contract names. Use both after reading the owner statements, not instead of them.
 
 ## Terms
 
@@ -20,25 +20,34 @@ context.
 ## Procedure
 
 1. **Navigation.** Read the repository's navigation: [navigation.md](navigation.md) for funkysnakes; in another
-   repository, the ESA section of its CLAUDE.md or README.
+   repository, the ESA section of its CLAUDE.md or README. It names the statement listing and, where the repository
+   has them, the structural queries this procedure uses.
 2. **Concern and scope.** Restate the question in domain terms and name the scope it belongs to. Decide domain or
    platform: would the question still make sense with the whole product in one process? If not, it is a platform
    question.
-3. **Owner statements.** Run the navigation's command that prints one statement per owner. Pick the candidate owners
-   from these statements, not from grep hits for the question's words. A name in the question that matches no owner
-   may be stale or colloquial: map it to the owners whose statements cover the concern, and say so. For a name that
-   looks like an owner's, `git log --oneline -S '<name>'` shows whether it was renamed or removed.
-4. **Contracts.** For each candidate, read the header's doc comment and its public contract: construction,
-   transitions and queries, or the Policy's answers. Follow its "out of scope" and "does not own" references to the
-   neighbouring owners; that is how a concern spanning several owners is assembled. Read the implementation only
-   where the header leaves the answer open, and the owner's focused tests where you need cases.
-5. **Composition and boundary, as relevant.** Where the answer depends on order or timing across owners, read the
-   Domain Application's declared sequence; a composition-site query, where the navigation offers one, shows where the
-   sequence uses an owner. For what a counterpart can do or see, read the boundary; for time and
-   randomness, the execution interface.
-6. **Platform, only as needed.** For questions of realization, read the platform owners and the realization's
+3. **Candidates.** Run the statement listing. Pick the candidate owners from these statements, not from grep hits for
+   the question's words. A name in the question that matches no owner may be stale or colloquial: map it to the owners
+   whose statements cover the concern, and say so. For a name that looks like an owner's, `git log --oneline -S
+   '<name>'` shows whether it was renamed or removed.
+4. **Relations.** For each candidate, run the context query: it shows how the owner relates to others (e.g.
+   applies, composes, nests, references), where the Domain Application uses it, and, for an owner reached only
+   through another, which owner to look at next. Follow these relations to assemble a concern that spans several
+   owners. The headers' "out of scope" and "does not own" statements say why a boundary lies where it does; without
+   structural queries, follow them alone.
+5. **Contracts.** Read the doc comment and public contract of each owner the answer rests on: construction,
+   transitions and queries, or the Policy's answers. Read the implementation only where the header leaves the answer
+   open, and the owner's focused tests where you need cases.
+6. **Composition.** Peer owners exchange facts only through what composes them: the Domain Application, or the
+   Authority they are nested in. So for a concern spanning several owners, read where that composer connects them: the
+   declared sequence, and the composition sites the context query names. They settle order, timing and which facts
+   each owner receives. For what a counterpart can do or see, read the
+   boundary; for time and randomness, the execution interface.
+7. **Platform, only as needed.** For questions of realization, read the platform owners and the realization's
    declared contracts. The domain owners stay primary.
-7. **Stop** when every part of the answer rests on an owner's statement or contract.
+8. **Affected neighbours, when the question asks where a behavior would change.** Name the owners that depend on the
+   deciding owner (the reverse dependency query). Weighing what a change would do to them is change work, not
+   exploration (see Failure handling).
+9. **Stop** when every part of the answer rests on an owner's statement or contract.
 
 ## Do not
 
@@ -47,14 +56,19 @@ context.
 - **Invent.** A rule no owner states is an unresolved decision: name it and the alternatives that would change the
   behavior. Do not supply an expected behavior or a missing owner.
 - **Take a code path for a reachable case.** Cite the contract statements that make a case reachable.
+- **Take a missing relation for absence.** The structural queries see static references only.
 - **Change files.** Exploration is read-only.
 
 ## Owner report
 
 1. **Answer:** in domain terms, a few sentences.
 2. **Owners:** a table of owner (kind, domain or platform), what it decides for this question, and `file:line`.
-3. **Connections:** the facts passed between the owners and, where it matters, the declared sequence.
-4. **Open:** unresolved decisions, stale names mapped to owners, suspected leaks, anything not verified.
+3. **Connections:** how the owners relate (e.g. applies, composes, nests, references), the facts passed between
+   them and, where it matters, the declared sequence with its composition sites.
+4. **Affected neighbours:** only when the question asks where a behavior would change (step 8).
+5. **Open:** unresolved decisions, stale names mapped to owners, suspected leaks, anything not verified. Suspected
+   leaks include a plain reference between two Authorities, which may couple peers, and code on the path that belongs
+   to no semantic artifact.
 
 Quote the owners' rule statements briefly where they settle a point.
 
@@ -64,5 +78,9 @@ Quote the owners' rule statements briefly where they settle a point.
   and label the result as outside the owners.
 - **Two owners state the same rule:** report both locations; do not pick one.
 - **Comment and code disagree:** report both; what runs is the code with its tests. Do not decide which is intended.
+- **No structural queries:** the repository has none, or their setup is missing. Use the statement listing and the
+  headers' "out of scope" statements, and say that the relations were not derived from the code.
+- **The listing reports what it could not place:** a namespace without a role, or a declaration no translation unit
+  reaches. Name it under Open; the relations around it are incomplete.
 - **The question turns into design, review, classification or a change:** stop exploring and load the full ESA rule
   set (in funkysnakes: the `esa` skill).

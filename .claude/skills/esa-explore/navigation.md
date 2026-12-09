@@ -11,9 +11,18 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py deps <semantic-art
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py sites <semantic-artifact> [--types]
 ```
 
-Use `context` after picking the candidate owners from the statements; `NEXT` lines name where to continue when the
-Domain Application does not use an owner directly. Without the model's venv, this prints the statements of the owners
-named `*_authority` or `*_policy`:
+The skill's queries map to these commands: the statement listing is `semantic-artifacts`, the context query
+`context`, the composition sites `sites` and the reverse dependency query `deps --reverse`. In `context` and `sites`,
+`NEXT` lines name where to continue when the Domain Application does not use an owner directly; a short name that two
+scopes share needs a leading `::` for classic snake, e.g. `::scoring_policy`.
+
+Each reference has a kind: `call`, `value` (a constant, field or function used without calling it), `type` (a type
+named) or `state` (a `State` field that holds the other's state). `deps --evidence` lists every reference with its
+`file:line` instead of the first, for the locations in the owner report; `sites --types` adds the places that only
+name an owner's types and the `State` fields that hold its state, for what the Domain Application holds of an owner
+rather than calls.
+
+Without the model's venv, this prints the statements of the owners named `*_authority` or `*_policy`:
 
 ```bash
 for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp; do printf '%s: ' "${f#semantic_artifacts/include/}"; awk '/^\/\*\*/{p=1; next} p && /^ \*\/?$/{exit} p{sub(/^ \* (@brief )?/,""); printf "%s%s", sep, $0; sep=" "} END{print ""}' "$f"; done
