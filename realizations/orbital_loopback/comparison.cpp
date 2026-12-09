@@ -1,6 +1,7 @@
 #include "orbital_loopback/comparison.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <optional>
@@ -405,47 +406,72 @@ bool countsAt(StepId step, const OrderRecord& record, const ConcludingStep& conc
   return !(concluding.includes(step) && concluding.includes(stepOf(record)));
 }
 
-// The records for which keep_fn holds, per player in order
-template <typename TKeepFn>
-std::map<PlayerId, std::vector<OrderRecord>> keptByPlayer(const std::vector<OrderRecord>& records, TKeepFn&& keep_fn) {
-  std::map<PlayerId, std::vector<OrderRecord>> kept;
-  for (const OrderRecord& record : records) {
-    if (keep_fn(record)) {
-      kept[playerOf(record)].push_back(record);
+// The records a run's devices made, per player whose order they are of, each in the order made
+std::map<PlayerId, std::vector<OrderRecord>> recordsMadeIn(const Observations& run) {
+  std::map<PlayerId, std::vector<OrderRecord>> made;
+  for (const auto& [player, device] : run.devices) {
+    for (const OrderRecord& record : device.records) {
+      made[playerOf(record)].push_back(record);
     }
   }
-  return kept;
+  return made;
 }
 
-// The records the shared screen showed before the views of its checkpoint, in the order shown
-std::vector<OrderRecord> recordsShownBefore(const SharedScreenObservations& shared_screen,
-                                            const Checkpoint& checkpoint) {
-  std::vector<OrderRecord> records;
-  for (std::size_t i = 0; i < std::min(checkpoint.records_before, shared_screen.records.size()); ++i) {
-    records.push_back(shared_screen.records[i].record);
+// Whether, per player, the first count shown records that keep_shown_fn keeps are, in order, exactly that player's made
+// records that keep_made_fn keeps; one walk over the shown records, with a cursor into each player's made ones
+template <typename TKeepShownFn, typename TKeepMadeFn>
+bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
+                            std::size_t count,
+                            const std::map<PlayerId, std::vector<OrderRecord>>& made,
+                            TKeepShownFn&& keep_shown_fn,
+                            TKeepMadeFn&& keep_made_fn) {
+  std::map<PlayerId, std::size_t> matched;  // Per player, how many of the made records the walk has passed
+  for (std::size_t i = 0; i < std::min(count, shown.size()); ++i) {
+    const OrderRecord& record = shown[i].record;
+    if (!keep_shown_fn(record)) {
+      continue;
+    }
+    auto of_player = made.find(playerOf(record));
+    if (of_player == made.end()) {
+      return false;
+    }
+    const std::vector<OrderRecord>& records = of_player->second;
+    std::size_t& next = matched[of_player->first];
+    while (next < records.size() && !keep_made_fn(records[next])) {
+      ++next;
+    }
+    if (next == records.size() || !(records[next] == record)) {
+      return false;
+    }
+    ++next;
   }
-  return records;
+  for (const auto& [player, records] : made) {
+    auto at = matched.find(player);
+    const std::size_t from = at != matched.end() ? at->second : 0;
+    if (std::any_of(records.begin() + static_cast<std::ptrdiff_t>(from), records.end(), keep_made_fn)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Whether the devices' records were settled at the shared screen's checkpoint of the step: before its views, the
 // shared screen showed each player's records of the step or earlier, as the devices made them, and none of a later
 // step; records that do not count at the step are left out. Without a checkpoint of the step, they were not settled.
-bool settled(StepId step, const Observations& realization, const ConcludingStep& concluding) {
-  auto checkpoint = realization.shared_screen.checkpoints.find(step);
-  if (checkpoint == realization.shared_screen.checkpoints.end()) {
+bool settled(StepId step,
+             const std::map<PlayerId, std::vector<OrderRecord>>& made,
+             const SharedScreenObservations& shared_screen,
+             const ConcludingStep& concluding) {
+  auto checkpoint = shared_screen.checkpoints.find(step);
+  if (checkpoint == shared_screen.checkpoints.end()) {
     return false;
   }
-  std::vector<OrderRecord> made;
-  for (const auto& [player, device] : realization.devices) {
-    made.insert(made.end(), device.records.begin(), device.records.end());
-  }
-  auto made_by_player = keptByPlayer(made, [step, &concluding](const OrderRecord& record) {
-    return stepOf(record) <= step && countsAt(step, record, concluding);
-  });
-  auto shown_by_player =
-      keptByPlayer(recordsShownBefore(realization.shared_screen, checkpoint->second),
-                   [step, &concluding](const OrderRecord& record) { return countsAt(step, record, concluding); });
-  return made_by_player == shown_by_player;
+  auto counts_fn = [step, &concluding](const OrderRecord& record) { return countsAt(step, record, concluding); };
+  auto made_by_step_fn = [step, &counts_fn](const OrderRecord& record) {
+    return stepOf(record) <= step && counts_fn(record);
+  };
+  return showedExactlyPerPlayer(
+      shared_screen.records, checkpoint->second.records_before, made, counts_fn, made_by_step_fn);
 }
 
 Lines compareCheckpoints(const SharedScreenObservations& reference,
@@ -749,13 +775,15 @@ Comparison compareSharedScreen(const Observations& reference,
 }  // namespace
 
 bool settled(StepId step, const Observations& realization) {
-  return settled(step, realization, ConcludingStep{realization.shared_screen});
+  return settled(
+      step, recordsMadeIn(realization), realization.shared_screen, ConcludingStep{realization.shared_screen});
 }
 
 Comparison compare(const Observations& reference, const Observations& realization) {
   const ConcludingStep concluding{realization.shared_screen};
-  const SettledFn settled_fn = [&realization, &concluding](StepId step) {
-    return settled(step, realization, concluding);
+  const std::map<PlayerId, std::vector<OrderRecord>> made = recordsMadeIn(realization);
+  const SettledFn settled_fn = [&made, &realization, &concluding](StepId step) {
+    return settled(step, made, realization.shared_screen, concluding);
   };
   Comparison comparison = compareDevices(reference, realization, concluding);
   for (const PlayerId& player : playersWithDevice(reference, realization)) {
