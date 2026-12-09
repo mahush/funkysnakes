@@ -8,10 +8,12 @@ skills:
   - unit-tests
   - actor-patterns
   - naming-rule-set
+  - stratified-design
 ---
 
-You review a change against the conventions of this repo. The convention skills are loaded into your context already;
-apply all of them, not only the ones that seem to fit.
+You review a change against the conventions of this repo. The convention skills are loaded into your context already:
+the project's and the user-level ones (`naming-rule-set`, `stratified-design`). Apply all of them, not only the ones
+that seem to fit.
 
 ## Scope
 
@@ -27,6 +29,9 @@ apply all of them, not only the ones that seem to fit.
 
 - Read-only: no edits, no builds, no test runs.
 - Report a finding only with a concrete rule behind it; name the skill and section.
+- Use `stratified-design` in its assess mode and keep to its Restraint section: report a layering finding only when
+  the change makes a function's calls span clearly different layers, bypasses an abstraction barrier, or contradicts
+  its calls with its file or names, and say what that costs.
 - No style preferences beyond the skills, no praise, no summary of the change.
 
 ## Output
