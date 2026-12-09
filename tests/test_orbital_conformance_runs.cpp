@@ -190,7 +190,7 @@ LinkDelayFn makeConclusionDelay(milliseconds delay) {
 template <typename TCheckFn>
 StepId firstSettledCheckpointWhere(const Observations& observations, TCheckFn&& check_fn) {
   for (const auto& [step, checkpoint] : observations.shared_screen.checkpoints) {
-    if (checkpoint.unsettled.empty() && check_fn(checkpoint.views)) {
+    if (settled(step, observations) && check_fn(checkpoint.views)) {
       return step;
     }
   }
@@ -212,7 +212,7 @@ StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observa
 // The first view of A's selection that was settled and shows a selection
 ShownSelectionView& firstSettledSelectionOfA(Observations& observations) {
   for (ShownSelectionView& shown : observations.devices.at(PLAYER_A).selection_views) {
-    if (shown.unsettled.empty() && shown.view.selection) {
+    if (settled(shown.view.step, observations) && shown.view.selection) {
       return shown;
     }
   }
@@ -231,9 +231,7 @@ game_boundary::HandoverProspectView& firstSettledChangedProspectOfA(Observations
   std::vector<game_boundary::HandoverProspectView>& prospects = observations.devices.at(PLAYER_A).prospects;
   for (std::size_t i = 1; i < prospects.size(); ++i) {
     const bool last_of_step = i + 1 == prospects.size() || prospects[i + 1].step != prospects[i].step;
-    auto checkpoint = observations.shared_screen.checkpoints.find(prospects[i].step);
-    if (last_of_step && checkpoint != observations.shared_screen.checkpoints.end() &&
-        checkpoint->second.unsettled.empty()) {
+    if (last_of_step && settled(prospects[i].step, observations)) {
       return prospects[i];
     }
   }
@@ -832,17 +830,19 @@ TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAtSettledCheckpointAsDi
       << joinedLines(comparison.divergences);
 }
 
-/// @brief While a device's fact is in flight, views that depend on selections may differ and are not compared
+/// @brief Until a step is settled on the shared screen, views that depend on selections may differ and are not
+///        compared
 TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) {
-  // Given: an agreeing run of the handover chain whose checkpoint shows another handover prospect for A while a fact
-  //        of its step is unsettled
+  // Given: an agreeing run of the handover chain whose checkpoint shows another handover prospect for A and is left
+  //        unsettled: the shared screen showed later steps' records before its views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
   Checkpoint& checkpoint = realization.shared_screen.checkpoints.at(step);
   checkpoint.views.handover_prospects.at(PLAYER_A) =
       makeOtherProspect(checkpoint.views.handover_prospects.at(PLAYER_A));
-  checkpoint.unsettled = {step};
+  checkpoint.records_before = realization.shared_screen.records.size();  // Also later steps' records before the views
+  ASSERT_FALSE(settled(step, realization));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -871,14 +871,17 @@ TEST(OrbitalConformanceRuns, ReportsOtherSelectionInSettledSelectionViewAsDiverg
       << joinedLines(comparison.divergences);
 }
 
-/// @brief While a device's fact is on its way, the view's selection may differ
+/// @brief Until the view's step is settled on the shared screen, the view's selection may differ
 TEST(OrbitalConformanceRuns, IgnoresOtherSelectionInUnsettledSelectionView) {
-  // Given: an agreeing run of the handover chain whose view of A misses the selection while unsettled
+  // Given: an agreeing run of the handover chain whose view of A misses the selection at a step left unsettled: the
+  //        shared screen showed later steps' records before that step's views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   ShownSelectionView& shown = firstSettledSelectionOfA(realization);
   shown.view.selection.reset();
-  shown.unsettled = {shown.view.step};
+  realization.shared_screen.checkpoints.at(shown.view.step).records_before =
+      realization.shared_screen.records.size();  // Also later steps' records before the views
+  ASSERT_FALSE(settled(shown.view.step, realization));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -894,7 +897,9 @@ TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDi
   Observations realization = playInPlatformApplication(inputs, Timing{});
   ShownSelectionView& shown = firstSettledSelectionOfA(realization);
   shown.view.opportunity_of_submission = StepId{shown.view.opportunity_of_submission.value + 1};
-  shown.unsettled = {shown.view.step};
+  realization.shared_screen.checkpoints.at(shown.view.step).records_before =
+      realization.shared_screen.records.size();  // Also later steps' records before the views
+  ASSERT_FALSE(settled(shown.view.step, realization));
   const std::string number = numberOfSelectionViewOfA(realization, shown);
 
   // When: it is compared with the Domain Application's run
@@ -1025,15 +1030,17 @@ TEST(OrbitalConformanceRuns, ReportsProspectsShownToPlayerWithoutReferenceDevice
       << joinedLines(comparison.divergences);
 }
 
-/// @brief While a device's fact is on its way, the host's prospect may differ
+/// @brief Until a step is settled on the shared screen, the host's prospect may differ
 TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
   // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change,
-  // whose step the shared screen's checkpoint is made to leave unsettled
+  //        whose step is left unsettled: the shared screen showed later steps' records before its views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
   view.prospect = makeOtherProspect(view.prospect);
-  realization.shared_screen.checkpoints.at(view.step).unsettled = {view.step};
+  realization.shared_screen.checkpoints.at(view.step).records_before =
+      realization.shared_screen.records.size();  // Also later steps' records before the views
+  ASSERT_FALSE(settled(view.step, realization));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);

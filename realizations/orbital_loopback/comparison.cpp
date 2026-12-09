@@ -1,6 +1,7 @@
 #include "orbital_loopback/comparison.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -519,19 +520,60 @@ Lines selectionLines(const game_boundary::Views& views) {
   return lines;
 }
 
-// Whether the devices' facts were settled at the step's checkpoint, given the steps of those that were not; at or after
-// the concluding step, facts from it on do not count
-bool settled(StepId step, const std::vector<StepId>& unsettled, const ConcludingStep& concluding) {
-  if (concluding.includes(step)) {
-    return std::all_of(
-        unsettled.begin(), unsettled.end(), [&concluding](StepId fact_step) { return concluding.includes(fact_step); });
+// Whether the devices' records were settled at a step, as settled() below answers
+using SettledFn = std::function<bool(StepId)>;
+
+// Whether a record counts for settling at the step: at or after the concluding step, records from it on do not
+bool countsAt(StepId step, const OrderRecord& record, const ConcludingStep& concluding) {
+  return !(concluding.includes(step) && concluding.includes(stepOf(record)));
+}
+
+// The records for which keep_fn holds, per player in order
+template <typename TKeepFn>
+std::map<PlayerId, std::vector<OrderRecord>> keptByPlayer(const std::vector<OrderRecord>& records, TKeepFn&& keep_fn) {
+  std::map<PlayerId, std::vector<OrderRecord>> kept;
+  for (const OrderRecord& record : records) {
+    if (keep_fn(record)) {
+      kept[playerOf(record)].push_back(record);
+    }
   }
-  return unsettled.empty();
+  return kept;
+}
+
+// The records the shared screen showed before the views of its checkpoint, in the order shown
+std::vector<OrderRecord> recordsShownBefore(const SharedScreenObservations& shared_screen,
+                                            const Checkpoint& checkpoint) {
+  std::vector<OrderRecord> records;
+  for (std::size_t i = 0; i < std::min(checkpoint.records_before, shared_screen.records.size()); ++i) {
+    records.push_back(shared_screen.records[i].record);
+  }
+  return records;
+}
+
+// Whether the devices' records were settled at the shared screen's checkpoint of the step: before its views, the
+// shared screen showed each player's records of the step or earlier, as the devices made them, and none of a later
+// step; records that do not count at the step are left out. Without a checkpoint of the step, they were not settled.
+bool settled(StepId step, const Observations& realization, const ConcludingStep& concluding) {
+  auto checkpoint = realization.shared_screen.checkpoints.find(step);
+  if (checkpoint == realization.shared_screen.checkpoints.end()) {
+    return false;
+  }
+  std::vector<OrderRecord> made;
+  for (const auto& [player, device] : realization.devices) {
+    made.insert(made.end(), device.records.begin(), device.records.end());
+  }
+  auto made_by_player = keptByPlayer(made, [step, &concluding](const OrderRecord& record) {
+    return stepOf(record) <= step && countsAt(step, record, concluding);
+  });
+  auto shown_by_player =
+      keptByPlayer(recordsShownBefore(realization.shared_screen, checkpoint->second),
+                   [step, &concluding](const OrderRecord& record) { return countsAt(step, record, concluding); });
+  return made_by_player == shown_by_player;
 }
 
 Lines compareCheckpoints(const SharedScreenObservations& reference,
                          const SharedScreenObservations& realization,
-                         const ConcludingStep& concluding) {
+                         const SettledFn& settled_fn) {
   std::set<StepId> steps;
   for (const auto& [step, checkpoint] : reference.checkpoints) {
     steps.insert(step);
@@ -557,7 +599,7 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
         appended(std::move(divergences), compareLines(label + ", round", roundLines(expected), roundLines(actual)));
     divergences = appended(std::move(divergences),
                            compareLines(label + ", waiting", waitingLines(expected, step), waitingLines(actual, step)));
-    if (settled(step, in_realization->second.unsettled, concluding)) {
+    if (settled_fn(step)) {
       divergences = appended(std::move(divergences),
                              compareLines(label + ", selections", selectionLines(expected), selectionLines(actual)));
     }
@@ -626,7 +668,8 @@ std::vector<ShownSelectionView> selectionViewsBefore(const ConcludingStep& concl
 Lines compareSelectionViews(const PlayerId& player,
                             const DeviceObservations& reference,
                             const DeviceObservations& realization,
-                            const ConcludingStep& concluding) {
+                            const ConcludingStep& concluding,
+                            const SettledFn& settled_fn) {
   const std::vector<ShownSelectionView> expected = selectionViewsBefore(concluding, false, reference.selection_views);
   const std::vector<ShownSelectionView> shown = selectionViewsBefore(concluding, true, realization.selection_views);
   Lines divergences = compareLines(
@@ -636,7 +679,7 @@ Lines compareSelectionViews(const PlayerId& player,
     divergences = appended(
         std::move(divergences),
         compareLines(label, selectionViewTimingLines(expected[i].view), selectionViewTimingLines(shown[i].view)));
-    if (settled(shown[i].view.step, shown[i].unsettled, concluding)) {
+    if (settled_fn(shown[i].view.step)) {
       divergences = appended(std::move(divergences),
                              compareLines(label + ", selection",
                                           selectionViewSelectionLines(expected[i].view),
@@ -663,8 +706,8 @@ std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
 Lines compareProspects(const PlayerId& player,
                        const DeviceObservations& reference,
                        const DeviceObservations& realization,
-                       const SharedScreenObservations& shared_screen,
-                       const ConcludingStep& concluding) {
+                       const ConcludingStep& concluding,
+                       const SettledFn& settled_fn) {
   std::set<StepId> steps;
   for (const auto* prospects : {&reference.prospects, &realization.prospects}) {
     for (const game_boundary::HandoverProspectView& view : *prospects) {
@@ -673,9 +716,7 @@ Lines compareProspects(const PlayerId& player,
   }
   Lines divergences;
   for (StepId step : steps) {
-    auto checkpoint = shared_screen.checkpoints.find(step);
-    if (concluding.includes(step) || checkpoint == shared_screen.checkpoints.end() ||
-        !settled(step, checkpoint->second.unsettled, concluding)) {
+    if (concluding.includes(step) || !settled_fn(step)) {
       continue;
     }
     // The player the view names and its prospect; the step it holds from may differ while facts are in flight
@@ -765,7 +806,8 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
 
 Comparison compareSharedScreen(const Observations& reference,
                                const Observations& realization,
-                               const ConcludingStep& concluding) {
+                               const ConcludingStep& concluding,
+                               const SettledFn& settled_fn) {
   std::set<PlayerId> players;
   for (const SharedScreenObservations* observations : {&reference.shared_screen, &realization.shared_screen}) {
     for (const ShownRecord& shown : observations->records) {
@@ -787,26 +829,33 @@ Comparison compareSharedScreen(const Observations& reference,
                prefixed("shared screen, ", compareEndings(reference.shared_screen, realization.shared_screen)));
   comparison.divergences = appended(
       std::move(comparison.divergences),
-      prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, concluding)));
+      prefixed("shared screen, ", compareCheckpoints(reference.shared_screen, realization.shared_screen, settled_fn)));
   return comparison;
 }
 
 }  // namespace
 
+bool settled(StepId step, const Observations& realization) {
+  return settled(step, realization, ConcludingStep{realization.shared_screen});
+}
+
 Comparison compare(const Observations& reference, const Observations& realization) {
   const ConcludingStep concluding{realization.shared_screen};
+  const SettledFn settled_fn = [&realization, &concluding](StepId step) {
+    return settled(step, realization, concluding);
+  };
   Comparison comparison = compareDevices(reference, realization, concluding);
   for (const PlayerId& player : playersWithDevice(reference, realization)) {
     const DeviceObservations& expected = deviceOf(reference, player);
     const DeviceObservations& shown = deviceOf(realization, player);
-    comparison.divergences =
-        appended(std::move(comparison.divergences), compareSelectionViews(player, expected, shown, concluding));
     comparison.divergences = appended(std::move(comparison.divergences),
-                                      compareProspects(player, expected, shown, realization.shared_screen, concluding));
+                                      compareSelectionViews(player, expected, shown, concluding, settled_fn));
+    comparison.divergences =
+        appended(std::move(comparison.divergences), compareProspects(player, expected, shown, concluding, settled_fn));
   }
   comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
   comparison.divergences = appended(std::move(comparison.divergences), compareReceipts(realization));
-  comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding));
+  comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding, settled_fn));
   return comparison;
 }
 

@@ -24,6 +24,12 @@ namespace loopback {
  * shows; a phone learns of that late, so its facts from step C on have no counterpart in the reference and are not
  * compared but set aside.
  *
+ * Settled at a step: the realization's devices' records, at the shared screen's checkpoint of the step (its views
+ * after the step and every input before the next). Before the checkpoint's views, the shared screen showed per player
+ * the records the devices made of the step or earlier, as they made them, and none of a later step; at or after step
+ * C, records from step C on do not count. Without a checkpoint of the step, the records were not settled. Only the
+ * steps records carry and the order of what one end was shown count, never the order across ends.
+ *
  * Players' end: a side per player in both runs; each player's side is compared with the same player's, whichever
  * player its facts name.
  * - Start refusals: equal, in order.
@@ -36,13 +42,12 @@ namespace loopback {
  *   counted on its arrival.
  * - Conclusion: once, equal; a device reports the conclusion it learned from the host.
  * - Views of the player's selection before step C, one to one in order: as many in both runs; the step, the
- *   opportunity and the step interval equal; the selection equal once the devices' facts were settled at the shared
- *   screen's checkpoint of the view's step. A device's views after it learned the conclusion are set aside: it learns
- *   the conclusion late and labels its view of the conclusion with the latest step its clock reached.
+ *   opportunity and the step interval equal; the selection equal if the view's step is settled. A device's views
+ *   after it learned the conclusion are set aside: it learns the conclusion late and labels its view of the
+ *   conclusion with the latest step its clock reached.
  * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
- *   told from that step or earlier: its player and prospect equal once the devices' facts were settled at the shared
- *   screen's checkpoint of the step. A prospect names the step from which it holds, so when it reached the device
- *   does not matter.
+ *   told from that step or earlier: its player and prospect equal if the step is settled. A prospect names the
+ *   step from which it holds, so when it reached the device does not matter.
  *
  * Shared screen's end:
  * - Submission and transmission records: per player, in order, equal; the realization's from step C on are set aside.
@@ -53,8 +58,7 @@ namespace loopback {
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
  *   snakes, food, executing orders and their expected completions, step), the round view and the waiting
  *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover prospects)
- *   are compared only once the devices' facts are settled: none in flight and none arrived from a later step; at C,
- *   facts from step C on do not count.
+ *   are compared only at a settled step.
  *
  * Host:
  * - Receipts: per player, the host received every submission and transmission record the device made, each once and
@@ -81,6 +85,14 @@ struct Comparison {
  * @param realization What the realization's devices and host reported
  */
 Comparison compare(const Observations& reference, const Observations& realization);
+
+/**
+ * @brief Whether the devices' records were settled at the realization's checkpoint of the step, as declared above
+ *
+ * @param step Step of the shared screen's checkpoint
+ * @param realization What the realization's devices and shared screen reported
+ */
+bool settled(StepId step, const Observations& realization);
 
 }  // namespace loopback
 }  // namespace orbital

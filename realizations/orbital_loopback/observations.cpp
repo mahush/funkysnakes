@@ -155,6 +155,13 @@ PlayerId playerOf(const OrderRecord& record) {
   return std::visit([](const auto& order_record) { return order_record.player; }, record);
 }
 
+StepId stepOf(const OrderRecord& record) {
+  if (const auto* submitted = std::get_if<OrderSubmitted>(&record)) {
+    return submitted->submitted_at;
+  }
+  return std::get<OrderTransmitted>(record).transmitted_at;
+}
+
 Observations makeObservations(const std::vector<PlayerId>& players) {
   Observations observations;
   for (const PlayerId& player : players) {

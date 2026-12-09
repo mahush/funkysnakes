@@ -4,7 +4,6 @@
 #include <deque>
 #include <map>
 #include <random>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -53,17 +52,6 @@ std::mt19937 makeVariationEngine(unsigned variation_seed) {
   return std::mt19937{seed};
 }
 
-// The step of the device's fact a message carries to the host, if it carries one
-std::optional<StepId> deviceFactStepOf(const placement_link::LinkMessage& message) {
-  if (const auto* submitted = std::get_if<OrderSubmitted>(&message.message)) {
-    return submitted->submitted_at;
-  }
-  if (const auto* transmitted = std::get_if<OrderTransmitted>(&message.message)) {
-    return transmitted->transmitted_at;
-  }
-  return std::nullopt;
-}
-
 // The simulated platform of one run: plays the inputs and carries the link messages of the Platform Application as
 // events. Each link, one per phone and direction, is an event source: it never goes back in time and keeps its order,
 // so it delivers its messages in the order they were sent, each once, after a delay of its own.
@@ -76,7 +64,7 @@ class Simulation : public LinkTransport {
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
         players_sides_{makePlayersRecorders(observations_, playersOfRun())},
-        shared_screen_{observations_.shared_screen, false},
+        shared_screen_{observations_.shared_screen, true},
         application_{playersOfRun(),
                      playersSidesOf(players_sides_),
                      shared_screen_,
@@ -99,17 +87,6 @@ class Simulation : public LinkTransport {
                                                            : candidates[tie_breaker_.breakTie(candidates.size())]);
     }
 
-    if (shared_screen_.latest()) {
-      const StepId last = shared_screen_.lastStep();
-      Checkpoint checkpoint = *shared_screen_.latest();
-      checkpoint.unsettled = unsettledAfter(last);
-      observations_.shared_screen.checkpoints.insert_or_assign(last, std::move(checkpoint));
-    }
-    for (auto& [player, device] : observations_.devices) {
-      for (ShownSelectionView& shown : device.selection_views) {
-        shown.unsettled = unsettledViewOf(shown.view.step);
-      }
-    }
     observations_.host = application_.record();
     return {std::move(observations_), std::move(tie_breaker_)};
   }
@@ -122,20 +99,13 @@ class Simulation : public LinkTransport {
     }
     const bool to_host = message.direction == placement_link::LinkMessage::Direction::TO_HOST;
     const EventSource link{to_host ? EventSource::Kind::LINK_TO_HOST : EventSource::Kind::LINK_TO_PHONE, message.phone};
-    const std::optional<StepId> step = deviceFactStepOf(message);
-    if (step) {
-      sent(*step);
-    }
     if (!to_host) {
       carries_prospect_[message.phone].push_back(
           std::holds_alternative<game_boundary::HandoverProspectView>(message.message));
     }
-    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, step, to_host] {
+    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, to_host] {
       if (!to_host) {
         carries_prospect_[message.phone].pop_front();
-      }
-      if (step) {
-        arrived(*step);
       }
       elapseToNow();
       application_.deliver(message);
@@ -187,14 +157,6 @@ class Simulation : public LinkTransport {
                                      " delivered: " + describe(message));
   }
 
-  // A device's fact left for the host, or reached it
-  void sent(StepId step) { in_flight_.insert(step.value); }
-
-  void arrived(StepId step) {
-    in_flight_.erase(in_flight_.find(step.value));
-    arrived_.push_back(step);
-  }
-
   milliseconds draw(milliseconds min, milliseconds max) {
     if (max <= min) {
       return min;
@@ -202,16 +164,7 @@ class Simulation : public LinkTransport {
     return milliseconds{uniformInt(variation_, min.count(), max.count())};
   }
 
-  void runHostSteps() {
-    const StepId before = shared_screen_.lastStep();
-    std::optional<Checkpoint> checkpoint = shared_screen_.latest();
-    std::vector<StepId> unsettled = unsettledAfter(before);
-    application_.runDueSteps(now() + timing_.step_clock_ahead);
-    if (shared_screen_.lastStep() != before && checkpoint) {
-      checkpoint->unsettled = std::move(unsettled);
-      observations_.shared_screen.checkpoints.insert_or_assign(before, std::move(*checkpoint));
-    }
-  }
+  void runHostSteps() { application_.runDueSteps(now() + timing_.step_clock_ahead); }
 
   void takeTap(const Tap& tap) {
     elapseToNow();
@@ -233,36 +186,12 @@ class Simulation : public LinkTransport {
     return link != carries_prospect_.end() && !link->second.empty() && link->second.front();
   }
 
-  // Steps that leave a device's last view of the given step unsettled: those of the devices' facts unsettled at the
-  // host's checkpoint of the step
-  std::vector<StepId> unsettledViewOf(StepId step) const {
-    auto checkpoint = observations_.shared_screen.checkpoints.find(step);
-    return checkpoint != observations_.shared_screen.checkpoints.end() ? checkpoint->second.unsettled
-                                                                       : std::vector<StepId>{};
-  }
-
-  // Steps of the facts in flight, and of those arrived although from a step after the given one
-  std::vector<StepId> unsettledAfter(StepId step) const {
-    std::vector<StepId> unsettled;
-    for (int in_flight : in_flight_) {
-      unsettled.push_back(StepId{in_flight});
-    }
-    for (StepId arrived : arrived_) {
-      if (arrived > step) {
-        unsettled.push_back(arrived);
-      }
-    }
-    return unsettled;
-  }
-
   const Inputs& inputs_;
   const Timing timing_;  // A copy, so state a delay hook holds by value starts afresh in every run
   TieBreaker tie_breaker_;
   std::mt19937 variation_;  // Lateness and delays
   EventQueue events_;
-  std::multiset<int> in_flight_;  // Steps of the devices' facts in flight
-  std::vector<StepId> arrived_;   // Steps of the devices' facts that reached the host
-  milliseconds t0_{0};            // Host game clock when the host started the game
+  milliseconds t0_{0};  // Host game clock when the host started the game
   // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover prospect
   std::map<PlayerId, std::deque<bool>> carries_prospect_;
   milliseconds elapsed_{0};  // Game time supplied to the Platform Application so far
