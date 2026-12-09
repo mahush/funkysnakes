@@ -101,8 +101,9 @@ class Simulation : public LinkTransport {
 
     if (shared_screen_.latest()) {
       const StepId last = shared_screen_.lastStep();
-      observations_.shared_screen.checkpoints.insert_or_assign(
-          last, Checkpoint{*shared_screen_.latest(), unsettledAfter(last)});
+      Checkpoint checkpoint = *shared_screen_.latest();
+      checkpoint.unsettled = unsettledAfter(last);
+      observations_.shared_screen.checkpoints.insert_or_assign(last, std::move(checkpoint));
     }
     for (auto& [player, device] : observations_.devices) {
       for (ShownSelectionView& shown : device.selection_views) {
@@ -203,11 +204,12 @@ class Simulation : public LinkTransport {
 
   void runHostSteps() {
     const StepId before = shared_screen_.lastStep();
-    const std::optional<game_boundary::Views> views_before = shared_screen_.latest();
+    std::optional<Checkpoint> checkpoint = shared_screen_.latest();
     std::vector<StepId> unsettled = unsettledAfter(before);
     application_.runDueSteps(now() + timing_.step_clock_ahead);
-    if (shared_screen_.lastStep() != before && views_before) {
-      observations_.shared_screen.checkpoints.insert_or_assign(before, Checkpoint{*views_before, std::move(unsettled)});
+    if (shared_screen_.lastStep() != before && checkpoint) {
+      checkpoint->unsettled = std::move(unsettled);
+      observations_.shared_screen.checkpoints.insert_or_assign(before, std::move(*checkpoint));
     }
   }
 

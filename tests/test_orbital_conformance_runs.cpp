@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
@@ -435,8 +436,8 @@ TEST(OrbitalConformanceRuns, PlaysTapsInTimeOrder) {
   const Comparison comparison = compare(reference, realization);
 
   // Then: both runs submit the earlier tap first, and the observations agree
-  const OrderSubmitted& first_in_reference = reference.devices.at(PLAYER_A).submitted.front();
-  const OrderSubmitted& first_in_realization = realization.devices.at(PLAYER_A).submitted.front();
+  const OrderSubmitted first_in_reference = submissionRecordsOf(reference.devices.at(PLAYER_A).records).front();
+  const OrderSubmitted first_in_realization = submissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
   EXPECT_EQ(first_in_reference.target, (Point{12, 8}));
   EXPECT_EQ(first_in_reference.submitted_at, StepId{3});
   EXPECT_EQ(first_in_realization, first_in_reference);
@@ -491,9 +492,11 @@ TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
 
   // Then: per player, the host received exactly the device's facts, in the device's order
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
-    EXPECT_EQ(submissionRecordsReceivedFrom(realization.host, player), realization.devices.at(player).submitted)
+    EXPECT_EQ(submissionRecordsReceivedFrom(realization.host, player),
+              submissionRecordsOf(realization.devices.at(player).records))
         << player;
-    EXPECT_EQ(transmissionRecordsReceivedFrom(realization.host, player), realization.devices.at(player).transmitted)
+    EXPECT_EQ(transmissionRecordsReceivedFrom(realization.host, player),
+              transmissionRecordsOf(realization.devices.at(player).records))
         << player;
   }
 }
@@ -719,8 +722,10 @@ TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsD
   // Given: an agreeing run of the handover chain whose host never showed A's first transmission record
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  std::vector<OrderTransmitted>& shown = realization.shared_screen.transmitted.at(PLAYER_A);
-  shown.erase(shown.begin());
+  std::vector<ShownRecord>& shown = realization.shared_screen.records;
+  shown.erase(std::find_if(shown.begin(), shown.end(), [](const ShownRecord& record) {
+    return std::holds_alternative<OrderTransmitted>(record.record) && playerOf(record.record) == PLAYER_A;
+  }));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -753,7 +758,7 @@ TEST(OrbitalConformanceRuns, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDi
   const Inputs inputs = makeHandoverChain(3);
   Observations reference = playInDomainApplication(inputs);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const OrderTransmitted earlier = reference.devices.at(PLAYER_A).transmitted.front();
+  const OrderTransmitted earlier = transmissionRecordsOf(reference.devices.at(PLAYER_A).records).front();
   OrderTransmitted later = earlier;
   later.order = OrderNumber{earlier.order.value + 1};
   reference.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted = {earlier, later};
