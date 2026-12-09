@@ -106,9 +106,6 @@ struct SharedScreenObservations {
 struct Observations {
   std::map<PlayerId, DeviceObservations> devices;
   SharedScreenObservations shared_screen;
-  Record host;  // What the host recorded beside its reports; empty for the reference
-  // When each link message was sent and delivered; for diagnosis, not compared; empty for the reference
-  std::vector<std::string> link_log;
 };
 
 /**
@@ -232,10 +229,15 @@ std::string describe(const platform::phone_fact_reception_authority::SupersededT
 std::string describe(const platform::phone_fact_reception_authority::DiscardedTransmission& discarded);
 
 /**
- * @brief The observations as a readable timeline: the devices' records, the steps shown in which anything happened, the
- *        conclusion and the host's record
+ * @brief The observations as a readable timeline: the devices' records, the steps shown in which anything happened and
+ *        the conclusion
  */
 std::vector<std::string> describeTimeline(const Observations& observations);
+
+/**
+ * @brief The host's record, one line per receipt and deviation
+ */
+std::vector<std::string> describeHostRecord(const Record& host);
 
 }  // namespace loopback
 }  // namespace orbital

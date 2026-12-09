@@ -381,19 +381,19 @@ TEST_P(OrbitalConformanceRunsJitter, AgreesWithDomainApplicationWhenPlayerBStart
   Inputs inputs = makeWholeGame(GetParam());
   inputs.starter = PLAYER_B;
   const Timing timing = makeJitter(GetParam());
-  const Observations realization = playInPlatformApplication(inputs, timing);
+  const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(inputs, timing);
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
   // Then: the timing is within the contract, B's phone sent the start, and the observations agree
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
-  EXPECT_EQ(std::count_if(realization.link_log.begin(),
-                          realization.link_log.end(),
+  EXPECT_EQ(std::count_if(diagnosis.link_log.begin(),
+                          diagnosis.link_log.end(),
                           [](const std::string& line) {
                             return line.find(std::string{PLAYER_B} + " to host: start of " + PLAYER_B) !=
                                    std::string::npos;
                           }),
             1)
-      << joinedLines(realization.link_log);
+      << joinedLines(diagnosis.link_log);
   EXPECT_TRUE(comparison.agrees()) << "random seed and variation seed " << GetParam() << "\n"
                                    << joinedLines(comparison.divergences);
 }
@@ -403,14 +403,14 @@ INSTANTIATE_TEST_SUITE_P(Seeds, OrbitalConformanceRunsJitter, ::testing::Range(1
 /// @brief Same seeds, same run: a failing seed replays exactly
 TEST(OrbitalConformanceRuns, ReplaysRunOfSameSeeds) {
   // Given: a run of a whole game with jitter
-  const Observations first = playInPlatformApplication(makeWholeGame(5), makeJitter(5));
+  const auto [first, first_diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(5), makeJitter(5));
 
   // When: the same inputs run again with the same timing
-  const Observations second = playInPlatformApplication(makeWholeGame(5), makeJitter(5));
+  const auto [second, second_diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(5), makeJitter(5));
 
   // Then: the timeline and the link log are the same
   EXPECT_EQ(describeTimeline(second), describeTimeline(first));
-  EXPECT_EQ(second.link_log, first.link_log);
+  EXPECT_EQ(second_diagnosis.link_log, first_diagnosis.link_log);
 }
 
 /// @brief A run lasts as long as its inputs say in both runs, whatever taps come later
@@ -447,10 +447,10 @@ TEST(OrbitalConformanceRuns, ReplaysRunOfSameTimingWithDelayHook) {
   // Given: a run whose timing delays A's first transmission by a second
   Timing timing;
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
-  const Observations first = playInPlatformApplication(makeHandoverChain(3), timing);
+  const PlatformDiagnosis first = playInPlatformApplicationWithDiagnosis(makeHandoverChain(3), timing).second;
 
   // When: the same inputs run again with the same timing
-  const Observations second = playInPlatformApplication(makeHandoverChain(3), timing);
+  const PlatformDiagnosis second = playInPlatformApplicationWithDiagnosis(makeHandoverChain(3), timing).second;
 
   // Then: the link log is the same
   EXPECT_EQ(second.link_log, first.link_log);
@@ -485,14 +485,14 @@ TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
   Timing timing;
   timing.variation_seed = 11;
   timing.max_link_delay = milliseconds{2000};
-  const Observations realization = playInPlatformApplication(makeWholeGame(11), timing);
+  const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(11), timing);
 
   // Then: per player, the host received exactly the device's facts, in the device's order
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
-    EXPECT_EQ(submissionRecordsReceivedFrom(realization.host, player),
+    EXPECT_EQ(submissionRecordsReceivedFrom(diagnosis.host, player),
               submissionRecordsOf(realization.devices.at(player).records))
         << player;
-    EXPECT_EQ(transmissionRecordsReceivedFrom(realization.host, player),
+    EXPECT_EQ(transmissionRecordsReceivedFrom(diagnosis.host, player),
               transmissionRecordsOf(realization.devices.at(player).records))
         << player;
   }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <utility>
 
 #include "orbital_loopback/domain_execution_simulation.hpp"
 #include "orbital_loopback/loopback_platform_simulation.hpp"
@@ -30,6 +31,13 @@ Observations playInDomainApplication(const Inputs& inputs);
  *        given and the ties drawn from its variation seed (simulateLoopbackPlatform)
  */
 Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing);
+
+/**
+ * @brief Play the inputs as playInPlatformApplication does, and also keep what the platform did beside what its ends
+ *        showed
+ */
+std::pair<Observations, PlatformDiagnosis> playInPlatformApplicationWithDiagnosis(const Inputs& inputs,
+                                                                                  const Timing& timing);
 
 /**
  * @brief Play the inputs in the Platform Application over the loopback platform simulation once for every way of
