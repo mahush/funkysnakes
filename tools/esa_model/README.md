@@ -29,6 +29,7 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 | Command | Answers |
 |---|---|
 | `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type) and the first location; `--evidence` lists every reference. |
+| `sites <semantic-artifact> [--types]` | Where a Domain Application uses it: location, the nearest enclosing function or class, and the call or value referenced; `--types` adds places that only name one of its types. Without sites, `NEXT` names the semantic artifacts through which it is reached. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
 The first run extracts the facts into `build/esa_model/facts.json` (about 20 s); later runs reuse them until a file the

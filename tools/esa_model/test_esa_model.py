@@ -119,6 +119,39 @@ class DependenciesTest(unittest.TestCase):
             self.assertRegex(line, r"semantic_artifacts/\S+:\d+$")
 
 
+class SitesTest(unittest.TestCase):
+    def test_a_composition_site_names_the_reference_and_its_enclosing_function(self):
+        sites = esa_model.composition_sites(model, "orbital::transmission_schedule_policy")
+
+        takes_part_in = [s for s in sites if s["target"].endswith("::takesPartIn")]
+        self.assertEqual(len(takes_part_in), 1)
+        self.assertTrue(takes_part_in[0]["file"].endswith("orbital_game_domain_application.cpp"))
+        self.assertIsNotNone(takes_part_in[0]["enclosing"])
+
+    def test_a_type_in_a_declared_member_function_is_a_site_in_that_function(self):
+        sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
+
+        names = {esa_model.local_enclosing_name(model, s) for s in sites if s["line"] == 185}
+        self.assertEqual(names, {"DomainApplication::reportChangedSelectionViews"})
+
+    def test_a_type_of_a_member_field_is_a_site_in_its_class(self):
+        sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
+
+        names = {esa_model.local_enclosing_name(model, s) for s in sites if s["line"] == 190}
+        self.assertEqual(names, {"DomainApplication"})
+
+    def test_type_mentions_are_sites_only_when_asked_for(self):
+        without = esa_model.composition_sites(model, "orbital::arena_authority")
+        with_types = esa_model.composition_sites(model, "orbital::arena_authority", types=True)
+
+        self.assertNotIn("type", {s["kind"] for s in without})
+        self.assertIn("type", {s["kind"] for s in with_types})
+
+    def test_a_policy_without_sites_is_reached_through_the_authority_that_applies_it(self):
+        self.assertEqual(esa_model.composition_sites(model, "orbital::scoring_policy"), [])
+        self.assertEqual(esa_model.reached_through(model, "orbital::scoring_policy"), ["orbital::round_authority"])
+
+
 class FactsCacheTest(unittest.TestCase):
     def facts_with_files_read(self, change):
         facts = esa_model.load_facts()
