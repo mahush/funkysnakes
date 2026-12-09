@@ -126,7 +126,7 @@ int main(int argc, char* argv[]) {
   const Inputs inputs = makeGame(*seed);
   const bool within_contract = keepsTimingContract(inputs, *timing);
   const Observations reference = playInDomainApplication(inputs);
-  const Observations realization = playInPlatformApplication(inputs, *timing);
+  const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(inputs, *timing);
   const Comparison comparison = compare(reference, realization);
 
   std::cout << "seed " << *seed << ", timing " << timing_name << ", " << (within_contract ? "within" : "outside")
@@ -134,7 +134,8 @@ int main(int argc, char* argv[]) {
   constexpr std::size_t ALL = static_cast<std::size_t>(-1);
   constexpr std::size_t FIRST_DIVERGENCES = 20;  // Later ones mostly follow from the first
   printSection("timeline of the realization", describeTimeline(realization), ALL);
-  printSection("link log", realization.link_log, ALL);
+  printSection("host's record", describeHostRecord(diagnosis.host), ALL);
+  printSection("link log", diagnosis.link_log, ALL);
   printSection("set aside", comparison.set_aside, ALL);
   printSection("divergences", comparison.divergences, FIRST_DIVERGENCES);
   std::cout << "\n" << (comparison.agrees() ? "identical observations" : "observations diverge") << "\n";

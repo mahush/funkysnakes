@@ -312,24 +312,25 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
       lines.push_back("  banked by " + player + ": " + std::to_string(score.banked));
     }
   }
-  const Record& host = observations.host;
-  if (!host.submission_receipts.empty() || !host.receipts.empty()) {
-    lines.push_back("host");
-    for (const SubmissionReceipt& receipt : host.submission_receipts) {
-      lines.push_back(indented(describe(receipt)));
-    }
-    for (const TransmissionReceipt& receipt : host.receipts) {
-      lines.push_back(indented(describe(receipt)));
-    }
-    for (const reception::LateTransmission& late : host.late) {
-      lines.push_back(indented(describe(late)));
-    }
-    for (const reception::SupersededTransmission& superseded : host.superseded) {
-      lines.push_back(indented(describe(superseded)));
-    }
-    for (const reception::DiscardedTransmission& discarded : host.discarded) {
-      lines.push_back(indented(describe(discarded)));
-    }
+  return lines;
+}
+
+std::vector<std::string> describeHostRecord(const Record& host) {
+  std::vector<std::string> lines;
+  for (const SubmissionReceipt& receipt : host.submission_receipts) {
+    lines.push_back(describe(receipt));
+  }
+  for (const TransmissionReceipt& receipt : host.receipts) {
+    lines.push_back(describe(receipt));
+  }
+  for (const reception::LateTransmission& late : host.late) {
+    lines.push_back(describe(late));
+  }
+  for (const reception::SupersededTransmission& superseded : host.superseded) {
+    lines.push_back(describe(superseded));
+  }
+  for (const reception::DiscardedTransmission& discarded : host.discarded) {
+    lines.push_back(describe(discarded));
   }
   return lines;
 }

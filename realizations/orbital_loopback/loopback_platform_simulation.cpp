@@ -71,7 +71,7 @@ class Simulation : public LinkTransport {
                      *this,
                      makeSeededRandom(inputs.random_seed)} {}
 
-  std::pair<Observations, TieBreaker> run() {
+  LoopbackRun run() {
     events_.add(EventSource{EventSource::Kind::TAPS, inputs_.starter}, START_TIME, [this] {
       elapseToNow();
       application_.start(game_boundary::Start{inputs_.starter, inputs_.round});
@@ -87,8 +87,8 @@ class Simulation : public LinkTransport {
                                                            : candidates[tie_breaker_.breakTie(candidates.size())]);
     }
 
-    observations_.host = application_.record();
-    return {std::move(observations_), std::move(tie_breaker_)};
+    diagnosis_.host = application_.record();
+    return LoopbackRun{std::move(observations_), std::move(diagnosis_), std::move(tie_breaker_)};
   }
 
   milliseconds now() const { return events_.now(); }
@@ -153,8 +153,7 @@ class Simulation : public LinkTransport {
 
   // Log a link message: when it was sent and when it will be delivered
   void logLinkMessage(const placement_link::LinkMessage& message, milliseconds arrival) {
-    observations_.link_log.push_back(timeText(now()) + " sent, " + timeText(arrival) +
-                                     " delivered: " + describe(message));
+    diagnosis_.link_log.push_back(timeText(now()) + " sent, " + timeText(arrival) + " delivered: " + describe(message));
   }
 
   milliseconds draw(milliseconds min, milliseconds max) {
@@ -198,6 +197,7 @@ class Simulation : public LinkTransport {
   bool scheduled_{false};    // Whether the game is timed from the host's start
 
   Observations observations_;
+  PlatformDiagnosis diagnosis_;
   std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each device's player's side
   SharedScreenRecorder shared_screen_;
   PlatformApplication application_;
@@ -217,9 +217,7 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
          timing.step_clock_ahead == zero && taps_after_start_arrives;
 }
 
-std::pair<Observations, TieBreaker> simulateLoopbackPlatform(const Inputs& inputs,
-                                                             const Timing& timing,
-                                                             TieBreaker tie_breaker) {
+LoopbackRun simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker tie_breaker) {
   return Simulation{inputs, timing, std::move(tie_breaker)}.run();
 }
 
