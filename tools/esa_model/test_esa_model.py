@@ -90,6 +90,35 @@ class RoleDeclarationTest(unittest.TestCase):
             self.declare(header, {(1, 8, "a")})
 
 
+def relations(artifact, reverse=False):
+    return {(d.relation, d.other) for d in esa_model.dependencies(model, artifact, reverse)}
+
+
+class DependenciesTest(unittest.TestCase):
+    def test_an_authority_applies_the_policies_it_asks(self):
+        self.assertIn(("applies", "orbital::scoring_policy"), relations("orbital::round_authority"))
+
+    def test_the_reverse_names_the_authorities_that_apply_a_policy(self):
+        found = relations("orbital::scoring_policy", reverse=True)
+
+        self.assertEqual(found, {("applied by", "orbital::round_authority")})
+
+    def test_a_domain_application_composes_owners_and_exposes_its_boundary(self):
+        found = relations("orbital::orbital_game_domain_application")
+
+        self.assertIn(("composes", "orbital::arena_authority"), found)
+        self.assertIn(("exposes", "orbital::game_boundary"), found)
+
+    def test_a_reference_between_authorities_is_not_classified_as_nesting(self):
+        self.assertIn(("references", "snake_model"), relations("orbital::arena_authority"))
+
+    def test_every_dependency_carries_the_location_of_a_reference(self):
+        lines = esa_model.dependency_lines(esa_model.dependencies(model, "orbital::round_authority"), evidence=False)
+
+        for line in lines:
+            self.assertRegex(line, r"semantic_artifacts/\S+:\d+$")
+
+
 class FactsCacheTest(unittest.TestCase):
     def facts_with_files_read(self, change):
         facts = esa_model.load_facts()
