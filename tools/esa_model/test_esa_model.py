@@ -152,6 +152,18 @@ class SitesTest(unittest.TestCase):
         self.assertEqual(esa_model.reached_through(model, "orbital::scoring_policy"), ["orbital::round_authority"])
 
 
+class ContextTest(unittest.TestCase):
+    def test_the_context_begins_with_the_semantic_artifact_and_its_statement(self):
+        lines = esa_model.context_lines(model, "orbital::round_authority")
+
+        self.assertEqual([line.split()[0] for line in lines[:2]], ["SEMANTIC-ARTIFACT", "STATEMENT"])
+
+    def test_the_context_of_a_policy_without_sites_points_to_the_next_semantic_artifact(self):
+        lines = esa_model.context_lines(model, "orbital::scoring_policy")
+
+        self.assertIn(["NEXT", "sites", "orbital::round_authority"], [line.split() for line in lines])
+
+
 class FactsCacheTest(unittest.TestCase):
     def facts_with_files_read(self, change):
         facts = esa_model.load_facts()

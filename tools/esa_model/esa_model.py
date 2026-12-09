@@ -288,17 +288,24 @@ def unparsed_declarations(extraction):
 
 
 def statement_of(lines, role_index):
-    """First line of the doc comment that holds the role declaration"""
+    """First paragraph of the doc comment that holds the role declaration"""
+    paragraphs = comment_paragraphs(lines, role_index)
+    return paragraphs[0].removeprefix("@brief ") if paragraphs else ""
+
+
+def comment_paragraphs(lines, role_index):
+    """Paragraphs of the doc comment that holds the role declaration, each joined into one line"""
     start = role_index
     while start > 0 and not lines[start].lstrip().startswith("/**"):
         start -= 1
-    paragraph = []
+    paragraphs = [[]]
     for text in lines[start + 1 : role_index]:
         text = text.strip().lstrip("*").strip()
-        if not text:
-            break
-        paragraph.append(text)
-    return " ".join(paragraph).removeprefix("@brief ")
+        if text:
+            paragraphs[-1].append(text)
+        elif paragraphs[-1]:
+            paragraphs.append([])
+    return [" ".join(p) for p in paragraphs if p]
 
 
 def extract():
@@ -573,6 +580,26 @@ def print_sites(model, arguments):
         print(f"{'NEXT':<{LABEL_WIDTH}} sites {other}")
 
 
+def context_lines(model, artifact):
+    declaration = model.declarations[artifact]
+    lines = [
+        f"{'SEMANTIC-ARTIFACT':<{LABEL_WIDTH}} {artifact}  {declaration['role']}  {declaration['scope']}  "
+        f"{location(declaration)}",
+        f"{'STATEMENT':<{LABEL_WIDTH}} {declaration['statement']}",
+    ]
+    lines += dependency_lines(dependencies(model, artifact), evidence=False)
+    lines += dependency_lines(dependencies(model, artifact, reverse=True), evidence=False)
+    if declaration["role"] != "Domain Application":
+        sites = composition_sites(model, artifact)
+        next_lines = [f"{'NEXT':<{LABEL_WIDTH}} sites {o}" for o in reached_through(model, artifact)]
+        lines += site_lines(model, sites) if sites else next_lines
+    return lines
+
+
+def print_context(model, arguments):
+    print("\n".join(context_lines(model, model.resolve(arguments.semantic_artifact))))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--refresh", action="store_true", help="extract again even if the facts are up to date")
@@ -588,6 +615,9 @@ def main(argv=None):
     sites.add_argument("semantic_artifact", metavar="semantic-artifact")
     sites.add_argument("--types", action="store_true", help="also the places that only name one of its types")
     sites.set_defaults(run=print_sites)
+    context = commands.add_parser("context", help="a semantic artifact's statement, dependencies and composition sites")
+    context.add_argument("semantic_artifact", metavar="semantic-artifact")
+    context.set_defaults(run=print_context)
     arguments = parser.parse_args(argv)
     model = Model(load_facts(arguments.refresh))
     arguments.run(model, arguments)
