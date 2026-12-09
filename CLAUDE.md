@@ -63,6 +63,20 @@ clang-format -i src/*.cpp include/**/*.hpp semantic_artifacts/src/{domain,platfo
 clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I include -I semantic_artifacts/include
 ```
 
+### ESA model
+```bash
+# Once, after a CMake configure
+python3 -m venv tools/esa_model/.venv
+tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
+
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # also: semantic-artifacts, deps, sites
+tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          # its tests (about 20 s)
+```
+
+- Answers which semantic artifacts there are and which resolved references connect them, from the `@esa role` declarations and
+  libclang; details in `tools/esa_model/README.md`.
+- Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
