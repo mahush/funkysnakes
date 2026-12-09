@@ -92,6 +92,7 @@ exploration or unrelated work.
 | `esa-explore` | answering how, when or why the game behaves as it does, or where a behavior is decided, before any broad search |
 | `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
+| `stratified-design` (user level) | deciding where behavior belongs, what to extract or what an interface hides, in any code including `tools/`, and reviewing that structure |
 
 To check a change against all of these at once, run the `convention-reviewer` agent.
 
