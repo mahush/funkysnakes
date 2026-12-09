@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "domain/common/players.hpp"
@@ -27,6 +29,26 @@ namespace loopback {
  */
 
 /**
+ * @brief A submission or a transmission record of an order
+ */
+using OrderRecord = std::variant<OrderSubmitted, OrderTransmitted>;
+
+/**
+ * @brief The submission records among records, in their order
+ */
+std::vector<OrderSubmitted> submissionRecordsOf(const std::vector<OrderRecord>& records);
+
+/**
+ * @brief The transmission records among records, in their order
+ */
+std::vector<OrderTransmitted> transmissionRecordsOf(const std::vector<OrderRecord>& records);
+
+/**
+ * @brief The player whose order the record is of
+ */
+PlayerId playerOf(const OrderRecord& record);
+
+/**
  * @brief A view of a player's selection that the player's side was shown
  */
 struct ShownSelectionView {
@@ -43,8 +65,7 @@ struct ShownSelectionView {
 struct DeviceObservations {
   std::vector<game_boundary::StartRejected> start_rejections;  // The player's refused starts, in order
   std::vector<game_boundary::SubmissionOutcome> outcomes;      // One per tap, in the order of the player's taps
-  std::vector<OrderSubmitted> submitted;                       // Submission records, in order
-  std::vector<OrderTransmitted> transmitted;                   // Transmission records, in order
+  std::vector<OrderRecord> records;  // Submission and transmission records, in the order the side was told them
   std::vector<round_authority::RoundConcluded> conclusions;
   std::vector<ShownSelectionView> selection_views;             // Views of the player's selection, in order
   std::vector<game_boundary::HandoverProspectView> prospects;  // The player's handover prospects, in order
@@ -55,17 +76,25 @@ struct DeviceObservations {
  */
 struct Checkpoint {
   game_boundary::Views views;
+  std::size_t records_before{0};  // How many records the shared screen showed before these views
   // Steps of the devices' facts that had not reached the host then, and of those that had although they come from a
   // later step; none in the Domain Application, where nothing is in flight
   std::vector<StepId> unsettled;
 };
 
 /**
+ * @brief A submission or transmission record the shared screen showed
+ */
+struct ShownRecord {
+  OrderRecord record;
+  StepId after_step;  // The last step shown before the record, step 0 before any
+};
+
+/**
  * @brief What a run showed at the shared screen's end
  */
 struct SharedScreenObservations {
-  std::map<PlayerId, std::vector<OrderSubmitted>> submitted;      // Submission records per player, in order
-  std::map<PlayerId, std::vector<OrderTransmitted>> transmitted;  // Transmission records per player, in order
+  std::vector<ShownRecord> records;  // Submission and transmission records of every player, in the order shown
   std::vector<game_boundary::StepReport> steps;
   std::vector<ArenaEvents> ended_with_round;
   std::vector<round_authority::RoundConcluded> conclusions;
@@ -106,9 +135,9 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
 
   void submissionOutcome(const game_boundary::SubmissionOutcome& outcome) override;
 
-  void orderSubmitted(const OrderSubmitted& submitted) override { side().submitted.push_back(submitted); }
+  void orderSubmitted(const OrderSubmitted& submitted) override { side().records.emplace_back(submitted); }
 
-  void orderTransmitted(const OrderTransmitted& transmitted) override { side().transmitted.push_back(transmitted); }
+  void orderTransmitted(const OrderTransmitted& transmitted) override { side().records.emplace_back(transmitted); }
 
   void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
 
@@ -150,13 +179,13 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
       : observations_{observations}, checkpoints_{checkpoints} {}
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
-    observations_.submitted[submitted.player].push_back(submitted);
+    observations_.records.push_back(ShownRecord{submitted, lastStep()});
   }
 
   void stepReported(const game_boundary::StepReport& step) override { observations_.steps.push_back(step); }
 
   void orderTransmitted(const OrderTransmitted& transmitted) override {
-    observations_.transmitted[transmitted.player].push_back(transmitted);
+    observations_.records.push_back(ShownRecord{transmitted, lastStep()});
   }
 
   void ordersEndedWithRound(const ArenaEvents& events) override { observations_.ended_with_round.push_back(events); }
@@ -166,26 +195,28 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
   }
 
   void viewsUpdated(const game_boundary::Views& views) override {
-    latest_ = views;
+    latest_ = Checkpoint{views, observations_.records.size(), {}};
     if (checkpoints_) {
-      observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, {}});
+      observations_.checkpoints.insert_or_assign(lastStep(), *latest_);
     }
   }
 
   // The last step that was shown, step 0 before any
   StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
 
-  const std::optional<game_boundary::Views>& latest() const { return latest_; }
+  // The views shown last, with the records shown before them
+  const std::optional<Checkpoint>& latest() const { return latest_; }
 
  private:
   SharedScreenObservations& observations_;
   const bool checkpoints_;
-  std::optional<game_boundary::Views> latest_;
+  std::optional<Checkpoint> latest_;
 };
 
 // Text form, one fact per line
 std::string describe(const OrderSubmitted& submitted);
 std::string describe(const OrderTransmitted& transmitted);
+std::string describe(const OrderRecord& record);
 std::string describe(const game_boundary::SubmissionOutcome& outcome);
 std::string describe(const game_boundary::StartRejected& rejected);
 std::string describe(const ActivationOutcome& outcome);

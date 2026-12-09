@@ -303,28 +303,30 @@ Comparison compareDevices(const Observations& reference,
         combined(std::move(comparison), compareOutcomes(player, reference_device, realization_device, concluding));
 
     Lines submitted;
-    for (const OrderSubmitted& record : realization_device.submitted) {
+    for (const OrderSubmitted& record : submissionRecordsOf(realization_device.records)) {
       if (concluding.includes(record.submitted_at)) {
         comparison.set_aside.push_back("device of " + player + ": " + describe(record));
       } else {
         submitted.push_back(describe(record));
       }
     }
-    comparison.divergences =
-        appended(std::move(comparison.divergences),
-                 compareLines("submission records, " + player, describedAll(reference_device.submitted), submitted));
+    comparison.divergences = appended(
+        std::move(comparison.divergences),
+        compareLines(
+            "submission records, " + player, describedAll(submissionRecordsOf(reference_device.records)), submitted));
 
     Lines transmitted;
-    for (const OrderTransmitted& record : realization_device.transmitted) {
+    for (const OrderTransmitted& record : transmissionRecordsOf(realization_device.records)) {
       if (concluding.includes(record.transmitted_at)) {
         comparison = combined(std::move(comparison), setAsideTransmission(realization.host, record));
       } else {
         transmitted.push_back(describe(record));
       }
     }
-    comparison.divergences = appended(
-        std::move(comparison.divergences),
-        compareLines("transmission records, " + player, describedAll(reference_device.transmitted), transmitted));
+    comparison.divergences = appended(std::move(comparison.divergences),
+                                      compareLines("transmission records, " + player,
+                                                   describedAll(transmissionRecordsOf(reference_device.records)),
+                                                   transmitted));
 
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareLines("conclusion, " + player,
@@ -375,11 +377,11 @@ Lines compareReceipts(const Observations& realization) {
         realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
     divergences = appended(std::move(divergences),
                            compareLines("host's receipts of submission records, " + player,
-                                        describedAll(device.submitted),
+                                        describedAll(submissionRecordsOf(device.records)),
                                         submissionRecordsReceivedFrom(realization.host, player)));
     divergences = appended(std::move(divergences),
                            compareLines("host's receipts of transmission records, " + player,
-                                        describedAll(device.transmitted),
+                                        describedAll(transmissionRecordsOf(device.records)),
                                         transmissionRecordsReceivedFrom(realization.host, player)));
   }
   return divergences;
@@ -700,10 +702,15 @@ Lines prefixed(const std::string& prefix, Lines lines) {
   return lines;
 }
 
-template <typename TRecord>
-std::vector<TRecord> recordsOf(const std::map<PlayerId, std::vector<TRecord>>& records, const PlayerId& player) {
-  auto found = records.find(player);
-  return found != records.end() ? found->second : std::vector<TRecord>{};
+// The records of the player's orders the shared screen showed, in the order shown
+std::vector<OrderRecord> shownRecordsOf(const SharedScreenObservations& observations, const PlayerId& player) {
+  std::vector<OrderRecord> records;
+  for (const ShownRecord& shown : observations.records) {
+    if (playerOf(shown.record) == player) {
+      records.push_back(shown.record);
+    }
+  }
+  return records;
 }
 
 bool refusedAsConcluded(const Record& host, const OrderSubmitted& submitted) {
@@ -722,7 +729,7 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
                                       const ConcludingStep& concluding) {
   Comparison comparison;
   Lines reference_submitted;
-  for (const OrderSubmitted& record : recordsOf(reference.submitted, player)) {
+  for (const OrderSubmitted& record : submissionRecordsOf(shownRecordsOf(reference, player))) {
     if (refusedAsConcluded(host, record)) {
       comparison.set_aside.push_back("shared screen, never shown: " + describe(record));
     } else {
@@ -730,7 +737,7 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
     }
   }
   Lines submitted;
-  for (const OrderSubmitted& record : recordsOf(realization.submitted, player)) {
+  for (const OrderSubmitted& record : submissionRecordsOf(shownRecordsOf(realization, player))) {
     if (concluding.includes(record.submitted_at)) {
       comparison.set_aside.push_back("shared screen: " + describe(record));
     } else {
@@ -742,7 +749,7 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
                compareLines("shared screen, submission records, " + player, reference_submitted, submitted));
 
   Lines transmitted;
-  for (const OrderTransmitted& record : recordsOf(realization.transmitted, player)) {
+  for (const OrderTransmitted& record : transmissionRecordsOf(shownRecordsOf(realization, player))) {
     if (concluding.includes(record.transmitted_at)) {
       comparison.set_aside.push_back("shared screen: " + describe(record));
     } else {
@@ -751,7 +758,7 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
   }
   comparison.divergences = appended(std::move(comparison.divergences),
                                     compareLines("shared screen, transmission records, " + player,
-                                                 describedAll(recordsOf(reference.transmitted, player)),
+                                                 describedAll(transmissionRecordsOf(shownRecordsOf(reference, player))),
                                                  transmitted));
   return comparison;
 }
@@ -761,11 +768,8 @@ Comparison compareSharedScreen(const Observations& reference,
                                const ConcludingStep& concluding) {
   std::set<PlayerId> players;
   for (const SharedScreenObservations* observations : {&reference.shared_screen, &realization.shared_screen}) {
-    for (const auto& [player, records] : observations->submitted) {
-      players.insert(player);
-    }
-    for (const auto& [player, records] : observations->transmitted) {
-      players.insert(player);
+    for (const ShownRecord& shown : observations->records) {
+      players.insert(playerOf(shown.record));
     }
   }
   Comparison comparison;

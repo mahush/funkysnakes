@@ -131,6 +131,30 @@ std::string indented(const std::string& line) { return "    " + line; }
 
 }  // namespace
 
+std::vector<OrderSubmitted> submissionRecordsOf(const std::vector<OrderRecord>& records) {
+  std::vector<OrderSubmitted> submitted;
+  for (const OrderRecord& record : records) {
+    if (const auto* submission = std::get_if<OrderSubmitted>(&record)) {
+      submitted.push_back(*submission);
+    }
+  }
+  return submitted;
+}
+
+std::vector<OrderTransmitted> transmissionRecordsOf(const std::vector<OrderRecord>& records) {
+  std::vector<OrderTransmitted> transmitted;
+  for (const OrderRecord& record : records) {
+    if (const auto* transmission = std::get_if<OrderTransmitted>(&record)) {
+      transmitted.push_back(*transmission);
+    }
+  }
+  return transmitted;
+}
+
+PlayerId playerOf(const OrderRecord& record) {
+  return std::visit([](const auto& order_record) { return order_record.player; }, record);
+}
+
 Observations makeObservations(const std::vector<PlayerId>& players) {
   Observations observations;
   for (const PlayerId& player : players) {
@@ -150,6 +174,10 @@ std::string describe(const OrderTransmitted& transmitted) {
          " submitted in step " + stepText(transmitted.submitted_at) + " in step " +
          stepText(transmitted.transmitted_at) + " replacing " + optionalOrderText(transmitted.replaced) + " round " +
          std::to_string(transmitted.round.value);
+}
+
+std::string describe(const OrderRecord& record) {
+  return std::visit([](const auto& order_record) { return describe(order_record); }, record);
 }
 
 std::string describe(const game_boundary::SubmissionOutcome& outcome) { return std::visit(OutcomeText{}, outcome); }
@@ -240,11 +268,8 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
     for (const game_boundary::SubmissionOutcome& outcome : device.outcomes) {
       lines.push_back(indented(describe(outcome)));
     }
-    for (const OrderSubmitted& submitted : device.submitted) {
-      lines.push_back(indented(describe(submitted)));
-    }
-    for (const OrderTransmitted& transmitted : device.transmitted) {
-      lines.push_back(indented(describe(transmitted)));
+    for (const OrderRecord& record : device.records) {
+      lines.push_back(indented(describe(record)));
     }
     for (const round_authority::RoundConcluded& concluded : device.conclusions) {
       lines.push_back(indented(describe(concluded)));
