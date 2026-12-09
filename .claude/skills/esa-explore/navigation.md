@@ -1,11 +1,22 @@
 # funkysnakes navigation
 
-## Owner statements
+## Owner statements and structure
 
-Run from the repository root; prints each owner's one-line statement from its header:
+The ESA model answers from the code (setup once: `tools/esa_model/README.md`). Run from the repository root:
 
 ```bash
-for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp; do printf '%s: ' "${f#semantic_artifacts/include/}"; awk '/^\/\*\*/{getline; sub(/^ \* /,""); print; exit}' "$f"; done
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts  # every owner and the Domain Applications, boundaries: role, scope, location, statement
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # statement, dependencies both ways, composition sites
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py deps <semantic-artifact> [--reverse] [--evidence]
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py sites <semantic-artifact> [--types]
+```
+
+Use `context` after picking the candidate owners from the statements; `NEXT` lines name where to continue when the
+Domain Application does not use an owner directly. Without the model's venv, this prints the statements of the owners
+named `*_authority` or `*_policy`:
+
+```bash
+for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp; do printf '%s: ' "${f#semantic_artifacts/include/}"; awk '/^\/\*\*/{p=1; next} p && /^ \*\/?$/{exit} p{sub(/^ \* (@brief )?/,""); printf "%s%s", sep, $0; sep=" "} END{print ""}' "$f"; done
 ```
 
 ## Where things are

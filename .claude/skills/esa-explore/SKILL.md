@@ -7,8 +7,8 @@ description: Answer what a product does, and find where that is decided, through
 
 In an ESA codebase every meaningful decision has one executable home, its **owner**. Answer a behavioral question by
 finding the owners and reading their contracts, not by reconstructing the behavior from the code that carries it out.
-Grep and LSP support this: use them to locate a symbol a contract names or the users of a query, after reading the owner
-statements, not instead of them.
+Structural queries, where the navigation offers them, grep and LSP support this: use them to locate a symbol a contract
+names, an owner's dependencies or the users of a query, after reading the owner statements, not instead of them.
 
 ## Terms
 
@@ -33,7 +33,8 @@ context.
    neighbouring owners; that is how a concern spanning several owners is assembled. Read the implementation only
    where the header leaves the answer open, and the owner's focused tests where you need cases.
 5. **Composition and boundary, as relevant.** Where the answer depends on order or timing across owners, read the
-   Domain Application's declared sequence. For what a counterpart can do or see, read the boundary; for time and
+   Domain Application's declared sequence; a composition-site query, where the navigation offers one, shows where the
+   sequence uses an owner. For what a counterpart can do or see, read the boundary; for time and
    randomness, the execution interface.
 6. **Platform, only as needed.** For questions of realization, read the platform owners and the realization's
    declared contracts. The domain owners stay primary.
