@@ -16,6 +16,8 @@ namespace game_execution_interface {
  * What the game needs but no counterpart controls: randomness and time passing. Whoever runs the game supplies them;
  * a test simulates both, a front end measures real time and seeds an engine. It stands beside the Domain System
  * Boundary (game_boundary.hpp), which carries the interactions with the counterparts.
+ *
+ * @esa role Execution interface
  */
 
 // ============================================================================

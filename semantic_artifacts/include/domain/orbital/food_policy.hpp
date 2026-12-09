@@ -9,6 +9,8 @@ namespace food_policy {
  *
  * Stateless decision on how much food the board holds, from round start through every step. It places nothing; the
  * Arena Authority tops the food up to this amount.
+ *
+ * @esa role Domain Policy
  */
 
 // Minimum number of food items on the board

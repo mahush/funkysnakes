@@ -25,6 +25,8 @@ namespace order_selection_authority {
  * - At a transmission, each selection whose opportunity has come is sent irrevocably and published as
  *   OrderTransmitted, keeping its own submission step. It stops being the player's selection; a correction is a new
  *   submission, transmitted later.
+ *
+ * @esa role Domain Authority
  */
 
 /**

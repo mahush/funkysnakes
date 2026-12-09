@@ -17,6 +17,8 @@ namespace pacing_policy {
  * Step k spans the time from the arena's k-th movement up to its next one; step 0 spans the time from
  * round start up to the first movement. Whatever happens in that time happens in step k, so the
  * domain's times are steps.
+ *
+ * @esa role Domain Policy
  */
 
 // Interval between arena steps; steps fall due at its multiples, the first one interval after round start
