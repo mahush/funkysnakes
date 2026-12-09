@@ -28,32 +28,26 @@ Without the model's venv, this prints the statements of the owners named `*_auth
 for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp; do printf '%s: ' "${f#semantic_artifacts/include/}"; awk '/^\/\*\*/{p=1; next} p && /^ \*\/?$/{exit} p{sub(/^ \* (@brief )?/,""); printf "%s%s", sep, $0; sep=" "} END{print ""}' "$f"; done
 ```
 
-## Where things are
+## What the model does not show
 
 | What | Where |
 |---|---|
-| Owner contracts and rule statements | `semantic_artifacts/include/{domain,platform}/<scope>/*_{authority,policy}.hpp` |
 | How an owner reaches its answers | `semantic_artifacts/src/.../<owner>.cpp`; `*_mechanics.hpp` beside it is plumbing only, never an answer |
 | Owner tests | `tests/test_<scope>_<owner>.cpp`, e.g. `tests/test_orbital_round_authority.cpp` |
+| Rules outside every semantic artifact | `semantic_artifacts/src/domain/common/game_logic.cpp`: collision, food and movement rules both arenas call; the model drops these references |
 
 ### Orbital Orders
 
-- **Entry:** `semantic_artifacts/include/domain/orbital/orbital_game_domain_application.hpp`: the owners and the
-  declared step sequence.
-- **Boundary and execution interface:** `game_boundary.hpp`, `game_execution_interface.hpp`, same directory.
-- **Shared vocabulary:** `order.hpp`, `arena_events.hpp`, `identities.hpp`, same directory.
-- **Platform owners:** `semantic_artifacts/include/platform/orbital/`.
+- **Shared vocabulary:** `order.hpp`, `arena_events.hpp` and `identities.hpp` in
+  `semantic_artifacts/include/domain/orbital/`.
 - **Realization:** `realizations/orbital_loopback/README.md`, which routes to the headers of the host and phone
   compositions, the timing contract and the declared correspondence with the Domain Application.
 - **Histories:** `tests/test_orbital_game_domain_application.cpp`; `./build/orbital_domain_runner` prints traces.
 
 ### Classic snake
 
-- **Map:** `docs/esa_classic_game.md`: the owners, including nested ones not named `*_authority`
-  (`domain/common/snake_model.hpp`, `domain/classic/direction_command_filter.hpp`), and the behaviors pinned as-is
-  pending a rule decision.
-- **Entry:** `semantic_artifacts/include/domain/classic/classic_game_domain_application.hpp`.
-- **Shared with Orbital:** `semantic_artifacts/include/domain/common/`: snake body, growth and collision rules.
+- **Map:** `docs/esa_classic_game.md`: why the owners are cut as they are, and the behaviors pinned as-is pending a
+  rule decision.
 
 ## Not owners
 
