@@ -28,6 +28,7 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 
 | Command | Answers |
 |---|---|
+| `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type) and the first location; `--evidence` lists every reference. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
 The first run extracts the facts into `build/esa_model/facts.json` (about 20 s); later runs reuse them until a file the
@@ -41,6 +42,9 @@ Scoring Policy beside `orbital::scoring_policy`.
 
 ## Limits
 
+- A relation follows from the roles at both ends: a Domain Application composes owners and exposes its boundary and
+  execution interface, an Authority applies a Policy, a Policy builds on a Policy. A reference from one Authority to
+  another is either nesting or a reference to a peer; the model does not tell them apart, review does.
 - References are static and resolved by libclang. A missing reference is no proof of absence; references inside
   templates that are never instantiated and in macros may be missing.
 - Only the translation units of `semantic_artifacts/` are read, not the realizations, front ends or tests.

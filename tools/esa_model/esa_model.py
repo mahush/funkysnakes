@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import clang.cindex as ci
 
@@ -27,6 +28,7 @@ COMPILE_DATABASE = BUILD / "compile_commands.json"
 FACTS = BUILD / "esa_model" / "facts.json"
 
 ROOT_NAMESPACE = "snake"
+LABEL_WIDTH = len("SEMANTIC-ARTIFACT") + 1  # labels such as APPLIES, SITE, NEXT pad to it
 ANONYMOUS_NAMESPACE = "(anonymous)"
 ROLE_LINE = re.compile(r"@esa role (.+?)\s*$")
 ROLES = (
@@ -421,6 +423,57 @@ class Model:
         raise SystemExit(f"{name} is ambiguous: {', '.join(qualified)}")
 
 
+RELATIONS = {  # relation: its reverse
+    "composes": "composed by",
+    "exposes": "exposed by",
+    "applies": "applied by",
+    "builds on": "built on by",
+    "uses": "used by",
+    "references": "referenced by",
+}
+
+
+def relation(source_role, target_role):
+    """What a reference means given the roles at its two ends"""
+    if target_role in ("Domain System Boundary", "Execution interface"):
+        return "exposes" if source_role == "Domain Application" else "uses"
+    if source_role == "Domain Application":
+        return "composes"
+    if source_role.endswith("Authority") and target_role.endswith("Policy"):
+        return "applies"
+    if source_role.endswith("Policy") and target_role.endswith("Policy"):
+        return "builds on"
+    return "references"  # between Authorities: nesting or a peer reference, which only review can tell
+
+
+class Dependency(NamedTuple):
+    relation: str  # seen from the semantic artifact asked about, e.g. "applied by" for the reverse of "applies"
+    other: str
+    references: list
+
+
+def edges(model):
+    """References between two different declarations, grouped by (source, target)"""
+    grouped = {}
+    for reference in model.references:
+        source = model.declaration_of(reference["source_namespace"])
+        target = model.declaration_of(reference["target_namespace"])
+        if source is not None and target is not None and source != target:
+            grouped.setdefault((source, target), []).append(reference)
+    return grouped
+
+
+def dependencies(model, artifact, reverse=False):
+    """The declarations artifact references, or with reverse those that reference it"""
+    found = []
+    for (source, target), references in sorted(edges(model).items()):
+        if (target if reverse else source) != artifact:
+            continue
+        label = relation(model.declarations[source]["role"], model.declarations[target]["role"])
+        found.append(Dependency(RELATIONS[label] if reverse else label, source if reverse else target, references))
+    return found
+
+
 # --- commands -------------------------------------------------------------------------------------------------------
 
 
@@ -439,12 +492,47 @@ def print_semantic_artifacts(model, _arguments):
         print(f"UNPARSED   {declaration}: no translation unit of semantic_artifacts/ includes it")
 
 
+def kind_counts(references):
+    counts = {}
+    for reference in references:
+        counts[reference["kind"]] = counts.get(reference["kind"], 0) + 1
+    return ", ".join(f"{kind} {count}" for kind, count in sorted(counts.items()))
+
+
+def dependency_lines(found, evidence):
+    lines = []
+    for dependency in found:
+        references = dependency.references
+        label = dependency.relation.upper()
+        counts = kind_counts(references)
+        lines.append(f"{label:<{LABEL_WIDTH}} {dependency.other}  ({counts})  {location(references[0])}")
+        if evidence:
+            lines += [f"    {location(r)}  {r['kind']} {r['target']}" for r in references]
+    return lines
+
+
+def print_dependencies(model, arguments):
+    artifact = model.resolve(arguments.semantic_artifact)
+    print(f"{'SEMANTIC-ARTIFACT':<{LABEL_WIDTH}} {artifact}  {model.declarations[artifact]['role']}")
+    found = dependencies(model, artifact, arguments.reverse)
+    if found:
+        print("\n".join(dependency_lines(found, arguments.evidence)))
+    else:
+        none = "no declaration references it" if arguments.reverse else "references no other declaration"
+        print(f"{'NONE':<{LABEL_WIDTH}} {none}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--refresh", action="store_true", help="extract again even if the facts are up to date")
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("semantic-artifacts", help="every semantic artifact with role, scope and statement")
     listing.set_defaults(run=print_semantic_artifacts)
+    deps = commands.add_parser("deps", help="what a semantic artifact references, or with --reverse what references it")
+    deps.add_argument("semantic_artifact", metavar="semantic-artifact")
+    deps.add_argument("--reverse", action="store_true", help="what references the semantic artifact")
+    deps.add_argument("--evidence", action="store_true", help="every reference, not only the first")
+    deps.set_defaults(run=print_dependencies)
     arguments = parser.parse_args(argv)
     model = Model(load_facts(arguments.refresh))
     arguments.run(model, arguments)
