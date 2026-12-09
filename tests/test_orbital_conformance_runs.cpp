@@ -510,8 +510,9 @@ TEST(OrbitalConformanceRuns, ReportsLateTransmissionAsDivergence) {
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, milliseconds{1000});
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the late transmission is reported as the host's deviation
-  EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, late: transmitted Player A #1"), 1U)
+  // Then: the shared screen showed the transmission only after the step it was scheduled to take part in
+  EXPECT_EQ(
+      countStartingWith(comparison.divergences, "shared screen, shown after its step 22: transmitted Player A #1"), 1U)
       << joinedLines(comparison.divergences);
 }
 
@@ -534,13 +535,15 @@ TEST(OrbitalConformanceRuns, ReportsSupersededTransmissionAsDivergence) {
       makeFirstTransmissionDelay(PLAYER_A, atStep(second.value) - atStep(first.value) + milliseconds{50});
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the first transmission is reported as superseded by the second
-  EXPECT_EQ(countStartingWith(comparison.divergences, "host deviation, superseded: transmitted Player A #1"), 1U)
+  // Then: the shared screen showed the first transmission only after the step it was scheduled to take part in
+  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, shown after its step 2: transmitted Player A #1"),
+            1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A transmission due before the conclusion that arrives after it was lost; the host refuses it
-TEST(OrbitalConformanceRuns, ReportsTransmissionLostAtConclusionAsDivergence) {
+/// @brief A transmission scheduled for a step up to the concluding one must take part in it, so the conclusion cannot
+///        cut it off
+TEST(OrbitalConformanceRuns, ReportsTransmissionNeverShownByItsStepAsDivergence) {
   // When: the game runs in the Domain Application and over the loopback; A selects before the last opportunity, and
   //       its transmission takes until after the game to arrive
   const StepId last = transmission_schedule_policy::opportunitiesOfRound().back();
@@ -549,8 +552,10 @@ TEST(OrbitalConformanceRuns, ReportsTransmissionLostAtConclusionAsDivergence) {
   timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, pacing_policy::GAME_DURATION);
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the host's refusal of the transmission is reported
-  EXPECT_EQ(countStartingWith(comparison.divergences, "host: transmitted Player A #1"), 1U)
+  // Then: the shared screen never showed the transmission by the step it was scheduled to take part in
+  EXPECT_EQ(
+      countStartingWith(comparison.divergences, "shared screen, never shown by its step 600: transmitted Player A #1"),
+      1U)
       << joinedLines(comparison.divergences);
 }
 

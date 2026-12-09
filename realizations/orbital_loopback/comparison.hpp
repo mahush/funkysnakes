@@ -51,6 +51,9 @@ namespace loopback {
  *   step to arrive by, and a transmission record from step C on, as it has no step left to take part in; their
  *   counterparts on the reference's shared screen are set aside. A record never shown before a shown one of the same
  *   device was skipped.
+ * - Transmission records shown in time: the realization's shared screen shows each before the step it is scheduled
+ *   to take part in (Transmission Schedule Policy); one it shows only after that step, or never shows by a scheduled
+ *   step up to C, diverges.
  * - Steps: the same steps, each shown once and in order; per step and player, the activations, events and handovers
  *   concerning that player, in order. Orders ended with the round, per player, and the conclusion equal.
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
@@ -59,7 +62,7 @@ namespace loopback {
  *   are compared only at a settled step.
  *
  * Host:
- * - Deviations: every late or superseded transmission is a divergence, and every discarded one before step C.
+ * - Receipts: no handover counted on a transmission's arrival.
  */
 
 /**
