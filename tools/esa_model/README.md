@@ -28,8 +28,8 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 
 | Command | Answers |
 |---|---|
-| `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type) and the first location; `--evidence` lists every reference. |
-| `sites <semantic-artifact> [--types]` | Where a Domain Application uses it: location, the nearest enclosing function or class, and the call or value referenced; `--types` adds places that only name one of its types. Without sites, `NEXT` names the semantic artifacts through which it is reached. |
+| `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type, or state for a field of its `State` whose type comes from the other) and the first location; `--evidence` lists every reference. |
+| `sites <semantic-artifact> [--types]` | Where a Domain Application uses it: location, the nearest enclosing function or class, and the call or value referenced; `--types` adds places that only name one of its types, and `State` fields that hold its state. Without sites, `NEXT` names the semantic artifacts through which it is reached. |
 | `context <semantic-artifact>` | One compact view: role, scope, location and statement, its dependencies in both directions, and its composition sites or `NEXT` hints. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
@@ -45,8 +45,10 @@ Scoring Policy beside `orbital::scoring_policy`.
 ## Limits
 
 - A relation follows from the roles at both ends: a Domain Application composes owners and exposes its boundary and
-  execution interface, an Authority applies a Policy, a Policy builds on a Policy. A reference from one Authority to
-  another is either nesting or a reference to a peer; the model does not tell them apart, review does.
+  execution interface, an Authority applies a Policy, a Policy builds on a Policy. An Authority nests another when a
+  field of its `State` holds the other's `State` (or, for an Authority that declares none, such as the Snake Authority,
+  one of its types); any other reference between Authorities is a plain reference, worth a
+  look in review.
 - References are static and resolved by libclang. A missing reference is no proof of absence; references inside
   templates that are never instantiated and in macros may be missing.
 - Only the translation units of `semantic_artifacts/` are read, not the realizations, front ends or tests.
