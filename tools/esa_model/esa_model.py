@@ -474,6 +474,26 @@ def dependencies(model, artifact, reverse=False):
     return found
 
 
+def composition_sites(model, artifact, types=False):
+    """References to artifact from a Domain Application, in source order; type mentions only with types"""
+    return [
+        reference
+        for (source, target), references in sorted(edges(model).items())
+        if target == artifact and model.declarations[source]["role"] == "Domain Application"
+        for reference in references
+        if types or reference["kind"] != "type"
+    ]
+
+
+def reached_through(model, artifact):
+    """The declarations other than a Domain Application that reference artifact: where its composition sites may be"""
+    return [
+        d.other
+        for d in dependencies(model, artifact, reverse=True)
+        if model.declarations[d.other]["role"] != "Domain Application"
+    ]
+
+
 # --- commands -------------------------------------------------------------------------------------------------------
 
 
@@ -522,6 +542,37 @@ def print_dependencies(model, arguments):
         print(f"{'NONE':<{LABEL_WIDTH}} {none}")
 
 
+def local_enclosing_name(model, reference):
+    """The nearest enclosing function or class, named relative to its declaration, e.g. runStep rather than
+    orbital::...::runStep"""
+    enclosing = reference["enclosing"]
+    if enclosing is None:
+        return "(namespace scope)"
+    declaration = model.declaration_of(reference["source_namespace"])
+    for prefix in (f"{declaration}::{ANONYMOUS_NAMESPACE}::", f"{declaration}::"):
+        enclosing = enclosing.removeprefix(prefix)
+    return enclosing
+
+
+def site_lines(model, sites):
+    return [
+        f"{'SITE':<{LABEL_WIDTH}} {location(r)}  in {local_enclosing_name(model, r)}  {r['kind']} {r['target']}"
+        for r in sites
+    ]
+
+
+def print_sites(model, arguments):
+    artifact = model.resolve(arguments.semantic_artifact)
+    print(f"{'SEMANTIC-ARTIFACT':<{LABEL_WIDTH}} {artifact}  {model.declarations[artifact]['role']}")
+    sites = composition_sites(model, artifact, arguments.types)
+    if sites:
+        print("\n".join(site_lines(model, sites)))
+        return
+    print(f"{'NONE':<{LABEL_WIDTH}} no Domain Application references it")
+    for other in reached_through(model, artifact):
+        print(f"{'NEXT':<{LABEL_WIDTH}} sites {other}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--refresh", action="store_true", help="extract again even if the facts are up to date")
@@ -533,6 +584,10 @@ def main(argv=None):
     deps.add_argument("--reverse", action="store_true", help="what references the semantic artifact")
     deps.add_argument("--evidence", action="store_true", help="every reference, not only the first")
     deps.set_defaults(run=print_dependencies)
+    sites = commands.add_parser("sites", help="where a Domain Application uses a semantic artifact")
+    sites.add_argument("semantic_artifact", metavar="semantic-artifact")
+    sites.add_argument("--types", action="store_true", help="also the places that only name one of its types")
+    sites.set_defaults(run=print_sites)
     arguments = parser.parse_args(argv)
     model = Model(load_facts(arguments.refresh))
     arguments.run(model, arguments)
