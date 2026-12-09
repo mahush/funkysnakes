@@ -109,8 +109,24 @@ class DependenciesTest(unittest.TestCase):
         self.assertIn(("composes", "orbital::arena_authority"), found)
         self.assertIn(("exposes", "orbital::game_boundary"), found)
 
-    def test_a_reference_between_authorities_is_not_classified_as_nesting(self):
-        self.assertIn(("references", "snake_model"), relations("orbital::arena_authority"))
+    def test_an_authority_that_holds_another_authoritys_state_nests_it(self):
+        self.assertIn(("nests", "snake_model"), relations("orbital::arena_authority"))
+        self.assertIn(("nests", "direction_command_filter"), relations("classic_arena_authority"))
+
+    def test_holding_the_state_is_nesting_even_when_no_call_reaches_the_nested_authority(self):
+        self.assertIn(("nests", "snake_model"), relations("classic_arena_authority"))
+
+    def test_a_state_field_of_another_authoritys_types_other_than_its_state_is_no_nesting(self):
+        state_fields = [{"file": "a.hpp", "line": 1, "namespace": "x", "type": "std::vector<snake::y::Event>"},
+                        {"file": "b.hpp", "line": 1, "namespace": "y", "type": "int"}]
+        declarations = [{"id": "x", "role": "Domain Authority"}, {"id": "y", "role": "Domain Authority"}]
+        stub = esa_model.Model({"declarations": declarations, "unparsed": [], "namespaces": [], "references": [],
+                                "state_fields": state_fields})
+
+        self.assertEqual(list(esa_model.state_references(stub)), [])
+
+    def test_an_authority_that_only_reads_another_authoritys_state_references_it(self):
+        self.assertIn(("references", "snake_model"), relations("direction_command_filter"))
 
     def test_every_dependency_carries_the_location_of_a_reference(self):
         lines = esa_model.dependency_lines(esa_model.dependencies(model, "orbital::round_authority"), evidence=False)
@@ -146,6 +162,21 @@ class SitesTest(unittest.TestCase):
 
         self.assertNotIn("type", {s["kind"] for s in without})
         self.assertIn("type", {s["kind"] for s in with_types})
+
+    def test_state_fields_are_sites_only_when_asked_for_and_name_the_state(self):
+        without = esa_model.composition_sites(model, "orbital::round_authority")
+        with_types = esa_model.composition_sites(model, "orbital::round_authority", types=True)
+        state_fields = [s for s in with_types if s["kind"] == "state"]
+
+        self.assertNotIn("state", {s["kind"] for s in without})
+        self.assertTrue(state_fields)
+        self.assertEqual({esa_model.local_enclosing_name(model, s) for s in state_fields}, {"State"})
+
+    def test_sites_are_in_source_order(self):
+        sites = esa_model.composition_sites(model, "orbital::round_authority", types=True)
+
+        positions = [(s["file"], s["line"], s.get("column", 0)) for s in sites]
+        self.assertEqual(positions, sorted(positions))
 
     def test_a_policy_without_sites_is_reached_through_the_authority_that_applies_it(self):
         self.assertEqual(esa_model.composition_sites(model, "orbital::scoring_policy"), [])

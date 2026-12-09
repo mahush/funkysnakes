@@ -29,6 +29,7 @@ FACTS = BUILD / "esa_model" / "facts.json"
 
 ROOT_NAMESPACE = "snake"
 LABEL_WIDTH = len("SEMANTIC-ARTIFACT") + 1  # labels such as APPLIES, SITE, NEXT pad to it
+STATE_TYPE = "State"  # the type that holds an Authority's state
 ANONYMOUS_NAMESPACE = "(anonymous)"
 ROLE_LINE = re.compile(r"@esa role (.+?)\s*$")
 ROLES = (
@@ -195,6 +196,7 @@ class Extraction:
     def __init__(self):
         self.namespace_extents = {}  # file -> [(start line, end line, namespace id)]
         self.references = {}  # (file, line, column, kind, target) -> reference
+        self.state_fields = {}  # (file, line) -> field of a semantic artifact's State
 
     def add_translation_unit(self, unit):
         self.visit(unit.cursor, [], None, None)
@@ -209,6 +211,8 @@ class Extraction:
                 file = relative_path(child.location.file.name)
                 extent = (child.extent.start.line, child.extent.end.line, namespace_id(child_namespaces))
                 self.namespace_extents.setdefault(file, set()).add(extent)
+            elif child.kind == K.FIELD_DECL and child.semantic_parent.spelling == STATE_TYPE:
+                self.add_state_field(child)
             elif child.kind in FUNCTION_KINDS or child.kind in CLASS_KINDS:
                 child_enclosing = child  # declared or defined: a header's declarations are sites too
             elif child.kind == K.CALL_EXPR and child.referenced is not None:
@@ -216,6 +220,15 @@ class Extraction:
             elif child.kind in EXPRESSION_REFERENCE_KINDS or child.kind in TYPE_REFERENCE_KINDS:
                 self.add_reference(child, namespaces, enclosing, called_usr)
             self.visit(child, child_namespaces, child_enclosing, child_called_usr)
+
+    def add_state_field(self, cursor):
+        file = relative_path(cursor.location.file.name)
+        self.state_fields[(file, cursor.location.line)] = {
+            "file": file,
+            "line": cursor.location.line,
+            "namespace": namespace_id(enclosing_namespaces(cursor)),
+            "type": cursor.type.get_canonical().spelling,  # through aliases, e.g. PerPlayerSnakes
+        }
 
     def add_reference(self, cursor, namespaces, enclosing, called_usr):
         target = cursor.referenced
@@ -336,6 +349,7 @@ def extract():
         "unparsed": unparsed_declarations(extraction),
         "namespaces": namespaces,
         "references": sorted(extraction.references.values(), key=lambda r: (r["file"], r["line"], r["column"])),
+        "state_fields": sorted(extraction.state_fields.values(), key=lambda f: (f["file"], f["line"])),
         "files_read": modification_times(sorted(files_read)),
     }
 
@@ -392,6 +406,7 @@ class Model:
         self.unparsed = facts["unparsed"]
         self.namespaces = facts["namespaces"]
         self.references = facts["references"]
+        self.state_fields = facts["state_fields"]
 
     def declaration_of(self, namespace):
         """The declared namespace that is namespace or encloses it most closely, or None for vocabulary"""
@@ -436,12 +451,13 @@ RELATIONS = {  # relation: its reverse
     "applies": "applied by",
     "builds on": "built on by",
     "uses": "used by",
+    "nests": "nested in",
     "references": "referenced by",
 }
 
 
-def relation(source_role, target_role):
-    """What a reference means given the roles at its two ends"""
+def relation(source_role, target_role, references):
+    """What the references from one declaration to another mean, given the roles at their two ends"""
     if target_role in ("Domain System Boundary", "Execution interface"):
         return "exposes" if source_role == "Domain Application" else "uses"
     if source_role == "Domain Application":
@@ -450,7 +466,10 @@ def relation(source_role, target_role):
         return "applies"
     if source_role.endswith("Policy") and target_role.endswith("Policy"):
         return "builds on"
-    return "references"  # between Authorities: nesting or a peer reference, which only review can tell
+    if source_role.endswith("Authority") and target_role.endswith("Authority"):
+        holds_state = any(r["kind"] == "state" for r in references)
+        return "nests" if holds_state else "references"  # a reference to a peer, worth a look in review
+    return "references"
 
 
 class Dependency(NamedTuple):
@@ -459,10 +478,34 @@ class Dependency(NamedTuple):
     references: list
 
 
+def state_type_prefix(model, target):
+    """What names target's state in a type: its State, or where it declares none (as the Snake Authority, whose state
+    is its Snake), any type of its namespace"""
+    has_state = any(model.declaration_of(f["namespace"]) == target for f in model.state_fields)
+    return f"{ROOT_NAMESPACE}::{target}::{STATE_TYPE}" if has_state else f"{ROOT_NAMESPACE}::{target}::"
+
+
+def state_references(model):
+    """A field of a semantic artifact's State that holds another declaration's state, as a reference of kind state"""
+    prefixes = {target: state_type_prefix(model, target) for target in model.declarations}
+    for field in model.state_fields:
+        for target, prefix in prefixes.items():
+            if re.search(re.escape(prefix) + r"\b", field["type"]):
+                yield {
+                    "file": field["file"],
+                    "line": field["line"],
+                    "kind": "state",
+                    "source_namespace": field["namespace"],
+                    "enclosing": f"{field['namespace']}::{STATE_TYPE}",
+                    "target_namespace": target,
+                    "target": field["type"],
+                }
+
+
 def edges(model):
-    """References between two different declarations, grouped by (source, target)"""
+    """References between two different declarations, grouped by (source, target), state fields included"""
     grouped = {}
-    for reference in model.references:
+    for reference in [*model.references, *state_references(model)]:
         source = model.declaration_of(reference["source_namespace"])
         target = model.declaration_of(reference["target_namespace"])
         if source is not None and target is not None and source != target:
@@ -476,20 +519,22 @@ def dependencies(model, artifact, reverse=False):
     for (source, target), references in sorted(edges(model).items()):
         if (target if reverse else source) != artifact:
             continue
-        label = relation(model.declarations[source]["role"], model.declarations[target]["role"])
+        label = relation(model.declarations[source]["role"], model.declarations[target]["role"], references)
         found.append(Dependency(RELATIONS[label] if reverse else label, source if reverse else target, references))
     return found
 
 
 def composition_sites(model, artifact, types=False):
-    """References to artifact from a Domain Application, in source order; type mentions only with types"""
-    return [
+    """References to artifact from a Domain Application, in source order; type mentions and state fields only with
+    types"""
+    sites = [
         reference
-        for (source, target), references in sorted(edges(model).items())
+        for (source, target), references in edges(model).items()
         if target == artifact and model.declarations[source]["role"] == "Domain Application"
         for reference in references
-        if types or reference["kind"] != "type"
+        if types or reference["kind"] not in ("type", "state")
     ]
+    return sorted(sites, key=lambda r: (r["file"], r["line"], r.get("column", 0)))
 
 
 def reached_through(model, artifact):
