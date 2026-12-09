@@ -18,6 +18,8 @@ namespace transmission_participation_policy {
  * until then. Where transmissions travel over a link, one can arrive after that step has run. It then still takes
  * part, in the first step that has not run yet, unless a newer order of its player is due for that step as well. Of
  * several due orders of a player only the newest takes part, so a late order never delays a newer one.
+ *
+ * @esa role Platform Policy
  */
 
 /**

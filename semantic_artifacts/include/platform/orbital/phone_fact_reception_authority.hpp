@@ -31,6 +31,8 @@ namespace phone_fact_reception_authority {
  *
  * It owns no selection (Order Selection Authority), decides no activation (Arena Authority) and no points (Round
  * Authority), and keeps no outcome of an order it handed over.
+ *
+ * @esa role Platform Authority
  */
 
 /**
