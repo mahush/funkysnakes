@@ -64,6 +64,8 @@ using game_execution_interface::TimeElapsed;
  * So a transmitted order is tried at the step after its transmission, before that step's movement, and
  * the Arena Authority decides its outcome in that step. No transmitted order is left at the conclusion.
  * Which step a submission belongs to is the Pacing Policy's answer for the clock's time (see pacing_policy::stepAt).
+ *
+ * @esa role Domain Application
  */
 
 // ============================================================================

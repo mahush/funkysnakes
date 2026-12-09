@@ -36,6 +36,8 @@ namespace arena_authority {
  *   so a lethal arrival at the target does not complete the order;
  * - collection precedes completion of the order that collected;
  * - an order completed at activation (head already at target) precedes collection without order.
+ *
+ * @esa role Domain Authority
  */
 
 /**

@@ -26,6 +26,8 @@ namespace transmission_schedule_policy {
  *
  * The schedule is known in advance, so players can plan around the coming opportunities. What is sent
  * at an opportunity is the Order Selection Authority's; the Policy keeps no orders.
+ *
+ * @esa role Domain Policy
  */
 
 constexpr std::chrono::milliseconds MIN_INTERVAL{500};   // At the end of the round

@@ -21,6 +21,8 @@ using game_boundary::SubmissionRejectionReason;
  *
  * What an admitted interaction does is decided by the Authorities it reaches. Whether the game is
  * running or concluded is the Round Authority's.
+ *
+ * @esa role Domain Policy
  */
 
 /**

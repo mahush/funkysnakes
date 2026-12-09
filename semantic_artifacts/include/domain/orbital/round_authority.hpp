@@ -59,6 +59,8 @@ namespace round_authority {
  * learned, so the eventual score is the same as if every transmission had been known in time.
  * Scores shown before the histories are complete are provisional. The Arena Authority's history
  * is never rewritten.
+ *
+ * @esa role Domain Authority
  */
 
 /**

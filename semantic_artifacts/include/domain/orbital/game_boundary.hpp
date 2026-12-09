@@ -37,6 +37,8 @@ namespace game_boundary {
  * order. Time passing and randomness are no interactions: no counterpart controls them, so they reach
  * the game as execution inputs from whoever runs it. What they cause, such as steps, the conclusion and
  * the views, still goes out through the outbound interfaces.
+ *
+ * @esa role Domain System Boundary
  */
 
 // ============================================================================

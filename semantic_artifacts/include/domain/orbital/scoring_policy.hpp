@@ -34,6 +34,8 @@ namespace scoring_policy {
  * addition; whether a completion qualifies is the Round Authority's chain. The
  * first handover of a chain is worth the base bonus, each consecutive one doubles it, up to a cap.
  * Base and cap are provisional tuning values.
+ *
+ * @esa role Domain Policy
  */
 
 constexpr int FOOD_POINTS = 10;          // During an order, held
