@@ -1,0 +1,131 @@
+"""Tests of the ESA model against the repository's own sources
+
+Run from the repository root: tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model
+"""
+
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import esa_model
+
+model = None
+
+
+def setUpModule():
+    global model
+    model = esa_model.Model(esa_model.load_facts())
+
+
+class SemanticArtifactsTest(unittest.TestCase):
+    def test_every_role_declaration_in_a_header_is_in_the_model(self):
+        headers = [p for p in (esa_model.SOURCES / "include").rglob("*.hpp") if "@esa role" in p.read_text()]
+
+        declared_files = {d["file"] for d in model.declarations.values()}
+
+        self.assertEqual(declared_files, {str(p.relative_to(esa_model.REPO)) for p in headers})
+
+    def test_every_role_declaration_is_reached_by_a_translation_unit(self):
+        self.assertEqual(model.unparsed, [])
+
+    def test_semantic_artifacts_of_the_same_name_in_two_scopes_are_distinct(self):
+        orbital = model.declarations["orbital::scoring_policy"]
+        classic = model.declarations["scoring_policy"]
+
+        self.assertEqual((orbital["scope"], classic["scope"]), ("domain/orbital", "domain/classic"))
+
+    def test_a_short_name_of_two_semantic_artifacts_is_ambiguous(self):
+        with self.assertRaises(SystemExit):
+            model.resolve("scoring_policy")
+
+    def test_a_leading_double_colon_or_root_namespace_names_an_id_exactly(self):
+        self.assertEqual(model.resolve("::scoring_policy"), "scoring_policy")
+        self.assertEqual(model.resolve("snake::scoring_policy"), "scoring_policy")
+        self.assertEqual(model.resolve("snake::orbital::scoring_policy"), "orbital::scoring_policy")
+
+    def test_a_unique_short_name_resolves_to_its_semantic_artifact(self):
+        self.assertEqual(model.resolve("round_authority"), "orbital::round_authority")
+
+    def test_mechanics_belong_to_the_semantic_artifact_that_encloses_them(self):
+        self.assertEqual(model.declaration_of("orbital::round_authority::mechanics"), "orbital::round_authority")
+
+    def test_shared_vocabulary_belongs_to_no_semantic_artifact(self):
+        self.assertIsNone(model.declaration_of("orbital"))
+
+    def test_every_namespace_is_declared_or_inside_a_declared_one(self):
+        self.assertEqual(model.undeclared_namespaces(), [])
+
+    def test_a_statement_spanning_two_lines_is_read_whole(self):
+        statement = model.declarations["direction_command_filter"]["statement"]
+
+        self.assertTrue(statement.endswith("queue limit and handing out one turn per player at a time"), statement)
+
+
+class RoleDeclarationTest(unittest.TestCase):
+    """declared_roles on a header written to a temporary repository"""
+
+    def declare(self, header, extents):
+        with tempfile.TemporaryDirectory() as repo:
+            file = "semantic_artifacts/include/domain/x/a.hpp"
+            (Path(repo) / file).parent.mkdir(parents=True)
+            (Path(repo) / file).write_text(header)
+            saved, esa_model.REPO = esa_model.REPO, Path(repo)
+            try:
+                return esa_model.declared_roles(SimpleNamespace(namespace_extents={file: extents}))
+            finally:
+                esa_model.REPO = saved
+
+    def test_a_nested_namespace_definition_declares_its_innermost_namespace(self):
+        header = "namespace snake::x::a {\n/**\n * A Policy\n *\n * @esa role Domain Policy\n */\n}\n"
+
+        declarations = self.declare(header, {(1, 7, ""), (1, 7, "x"), (1, 7, "x::a")})
+
+        self.assertEqual([d["id"] for d in declarations], ["x::a"])
+
+    def test_a_second_role_for_the_same_namespace_is_refused(self):
+        header = "namespace a {\n/**\n * @esa role Domain Policy\n */\n/**\n * @esa role Domain Authority\n */\n}\n"
+
+        with self.assertRaises(SystemExit):
+            self.declare(header, {(1, 8, "a")})
+
+
+class FactsCacheTest(unittest.TestCase):
+    def facts_with_files_read(self, change):
+        facts = esa_model.load_facts()
+        return {**facts, "files_read": change(dict(facts["files_read"]))}
+
+    def test_facts_just_loaded_are_not_stale(self):
+        self.assertFalse(esa_model.is_stale(esa_model.load_facts()))
+
+    def test_headers_included_from_outside_the_sources_are_among_the_files_read(self):
+        self.assertIn("include/snake/generic_lens.hpp", esa_model.load_facts()["files_read"])
+
+    def test_a_file_read_changed_since_the_extraction_makes_the_facts_stale(self):
+        facts = self.facts_with_files_read(lambda files_read: {**files_read, "include/snake/generic_lens.hpp": 0})
+
+        self.assertTrue(esa_model.is_stale(facts))
+
+    def test_a_file_read_removed_since_the_extraction_makes_the_facts_stale(self):
+        removed = "semantic_artifacts/include/domain/gone.hpp"
+        facts = self.facts_with_files_read(lambda files_read: {**files_read, removed: 1})
+
+        self.assertTrue(esa_model.is_stale(facts))
+
+    def test_a_source_file_added_since_the_extraction_makes_the_facts_stale(self):
+        source = "semantic_artifacts/include/domain/orbital/round_authority.hpp"
+        facts = self.facts_with_files_read(lambda files_read: {k: v for k, v in files_read.items() if k != source})
+
+        self.assertTrue(esa_model.is_stale(facts))
+
+
+class LibclangChoiceTest(unittest.TestCase):
+    def test_llvm_libclangs_older_than_the_bindings_are_left_out_and_the_newest_comes_first(self):
+        major = esa_model.BINDINGS_MAJOR
+        candidates = [(major - 4, "old"), (major, "same"), (major + 1, "newer")]
+
+        self.assertEqual(esa_model.fitting_llvm_libclangs(candidates), ["newer", "same"])
+
+
+if __name__ == "__main__":
+    unittest.main()
