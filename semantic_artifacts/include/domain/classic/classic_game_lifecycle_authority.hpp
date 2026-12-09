@@ -20,6 +20,8 @@ namespace classic_game_lifecycle_authority {
  *
  * Elapsed cadence periods are supplied by the realization as events; this Authority decides
  * what they mean and when the cadences run.
+ *
+ * @esa role Domain Authority
  */
 
 // Game-time cadences

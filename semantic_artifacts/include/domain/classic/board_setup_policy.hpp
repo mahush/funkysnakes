@@ -10,6 +10,8 @@ namespace board_setup_policy {
  *
  * Stateless decisions on the board and the start layout, which must fit each other: every snake starts on the board,
  * apart from the others. It places nothing; the arena is constructed from the start layout.
+ *
+ * @esa role Domain Policy
  */
 
 // Board of the classic game

@@ -17,6 +17,8 @@ namespace scoring_policy {
  * - Bitten:     the victim loses 10, the biter gets nothing
  * - SelfBitten: the snake loses 10
  * - MutualBite: both snakes lose 10
+ *
+ * @esa role Domain Policy
  */
 
 constexpr int FOOD_POINTS = 10;
