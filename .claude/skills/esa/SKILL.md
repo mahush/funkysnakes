@@ -31,6 +31,29 @@ To review or classify a PR, read the whole note instead: there the rule set deci
 The "Working practice" section holds rules on applying ESA effectively; new ones go there (W<n>, with the case they
 come from).
 
+## Role Declarations
+
+Each owner, Domain Application, Domain System Boundary and execution interface declares its ESA role in the doc
+comment that states it, inside its namespace, as the last line `@esa role <role>`. `<role>` is a term of the rule set's glossary: `Domain Authority`, `Domain Policy`,
+`Platform Authority`, `Platform Policy`, `Domain Application`, `Domain System Boundary` or `Execution interface`.
+
+```cpp
+namespace scoring_policy {
+
+/**
+ * Orbital Scoring Policy - decides what arena events are worth and when points count
+ * ...
+ *
+ * @esa role Domain Policy
+ */
+```
+
+- One declaration each, in the main header. A nested Authority declares `Domain Authority` like any other;
+  that it is nested follows from its outer Authority holding its state.
+- Vocabulary (shared types, events, identities), mechanics and test access declare no role.
+- `@esa` is not a Doxygen command. If `-Wdocumentation` is ever enabled, register it with
+  `-fcomment-block-commands=esa`; Doxygen would need an `ALIASES` entry.
+
 ## Mechanics Headers
 
 Plumbing of a semantic artifact that introduces no domain decision (lens adapters, event-type conversion and
