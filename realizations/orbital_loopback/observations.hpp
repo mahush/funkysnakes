@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -170,9 +169,8 @@ game_boundary::PlayersEndOutboundByPlayer playersSidesOf(
  */
 class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
  public:
-  // checkpoints: whether every views report becomes the checkpoint of the last step that ran
-  SharedScreenRecorder(SharedScreenObservations& observations, bool checkpoints)
-      : observations_{observations}, checkpoints_{checkpoints} {}
+  // Every views report becomes the checkpoint of the last step that ran
+  explicit SharedScreenRecorder(SharedScreenObservations& observations) : observations_{observations} {}
 
   void orderSubmitted(const OrderSubmitted& submitted) override {
     observations_.records.push_back(ShownRecord{submitted, lastStep()});
@@ -191,22 +189,14 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
   }
 
   void viewsUpdated(const game_boundary::Views& views) override {
-    latest_ = Checkpoint{views, observations_.records.size()};
-    if (checkpoints_) {
-      observations_.checkpoints.insert_or_assign(lastStep(), *latest_);
-    }
+    observations_.checkpoints.insert_or_assign(lastStep(), Checkpoint{views, observations_.records.size()});
   }
 
   // The last step that was shown, step 0 before any
   StepId lastStep() const { return observations_.steps.empty() ? StepId{0} : observations_.steps.back().step; }
 
-  // The views shown last, with the records shown before them
-  const std::optional<Checkpoint>& latest() const { return latest_; }
-
  private:
   SharedScreenObservations& observations_;
-  const bool checkpoints_;
-  std::optional<Checkpoint> latest_;
 };
 
 // Text form, one fact per line

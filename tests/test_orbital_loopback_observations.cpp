@@ -30,7 +30,7 @@ TEST(OrbitalLoopbackObservations, KeepsRecordsOfSideInOrderTold) {
 TEST(OrbitalLoopbackObservations, KeepsRecordsShownWithLastStepShownBefore) {
   // When: the shared screen shows a submission record, step 1, then a transmission record
   SharedScreenObservations observations;
-  SharedScreenRecorder shared_screen{observations, true};
+  SharedScreenRecorder shared_screen{observations};
   shared_screen.orderSubmitted(makeOrderSubmitted(1, 0));
   shared_screen.stepReported(makeStepReport(1));
   shared_screen.orderTransmitted(makeOrderTransmitted(1, 1));
@@ -48,13 +48,12 @@ TEST(OrbitalLoopbackObservations, KeepsRecordsShownWithLastStepShownBefore) {
 TEST(OrbitalLoopbackObservations, CountsRecordsShownBeforeCheckpointViews) {
   // When: the shared screen shows a submission record, step 1, views, then a transmission record
   SharedScreenObservations observations;
-  SharedScreenRecorder shared_screen{observations, true};
+  SharedScreenRecorder shared_screen{observations};
   shared_screen.orderSubmitted(makeOrderSubmitted(1, 0));
   shared_screen.stepReported(makeStepReport(1));
   shared_screen.viewsUpdated(makeViews());
   shared_screen.orderTransmitted(makeOrderTransmitted(1, 1));
 
-  // Then: the checkpoint of step 1 follows one record, and the views shown last as well
+  // Then: the checkpoint of step 1 follows one record
   EXPECT_EQ(observations.checkpoints.at(StepId{1}).records_before, 1U);
-  EXPECT_EQ(shared_screen.latest()->records_before, 1U);
 }

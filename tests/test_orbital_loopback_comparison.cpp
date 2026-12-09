@@ -18,7 +18,7 @@ class SettledTest : public ::testing::Test {
   SettledTest()
       : realization_{makeObservations({PLAYER_A})},
         device_a_{realization_, PLAYER_A},
-        shared_screen_{realization_.shared_screen, true} {}
+        shared_screen_{realization_.shared_screen} {}
 
   Observations realization_;
   ObservationsRecorder device_a_;
