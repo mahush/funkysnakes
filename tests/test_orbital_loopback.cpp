@@ -108,7 +108,7 @@ struct WholeGame {
   std::vector<ComparableViews> reference_views;  // Shown on the shared screen after every step and its submissions
   std::vector<ComparableViews> host_views;
   std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
-  std::vector<round_authority::HandoverGranted> host_handovers;       // With the steps, then those counted on arrival
+  std::vector<round_authority::HandoverGranted> host_handovers;       // Shown with the steps
   std::map<PlayerId, std::vector<round_authority::RoundConcluded>> reference_conclusions;  // What each player learned
   std::map<PlayerId, std::vector<round_authority::RoundConcluded>> device_conclusions;     // What each device learned
   RecordingSharedScreen reference_shared_screen;  // What the reference showed on the shared screen
@@ -163,9 +163,6 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
   }
   for (const game_boundary::StepReport& step : game.host_shared_screen.steps) {
     game.host_handovers.insert(game.host_handovers.end(), step.handovers.begin(), step.handovers.end());
-  }
-  for (const TransmissionReceipt& receipt : host.record().receipts) {
-    game.host_handovers.insert(game.host_handovers.end(), receipt.handovers.begin(), receipt.handovers.end());
   }
   game.reference_conclusions = {{PLAYER_A, reference_player_a.conclusions}, {PLAYER_B, reference_player_b.conclusions}};
   game.device_conclusions = {{PLAYER_A, player_a.conclusions}, {PLAYER_B, player_b.conclusions}};
