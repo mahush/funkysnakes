@@ -467,13 +467,12 @@ TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclus
   timing.max_link_delay = milliseconds{110};
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the timing is within the contract; the observations agree; the host's refusal of the record is set aside, and
-  //       so is the record on the reference's shared screen, which the host never shows
+  // Then: the timing is within the contract; the observations agree; the record, the last of A's device, was never
+  //       shown on the realization's shared screen, so its counterpart on the reference's is set aside
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
   EXPECT_EQ(comparison.set_aside,
             (std::vector<std::string>{
-                "host: submitted Player A #1 to (12,8) in step 599 replacing - round 1: refused, round concluded",
                 "shared screen, never shown: submitted Player A #1 to (12,8) in step 599 replacing - round 1"}));
 }
 

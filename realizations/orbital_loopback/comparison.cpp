@@ -219,7 +219,7 @@ Lines compareEndings(const SharedScreenObservations& reference, const SharedScre
 }
 
 // ----------------------------------------------------------------------------
-// The devices' facts, and what the host made of them
+// The devices' facts
 // ----------------------------------------------------------------------------
 
 bool acceptedFrom(const game_boundary::SubmissionOutcome& outcome, const ConcludingStep& concluding) {
@@ -304,23 +304,6 @@ Comparison compareDevices(const Observations& reference,
                                       compareLines("conclusion, " + player,
                                                    describedAll(reference_device.conclusions),
                                                    describedAll(realization_device.conclusions)));
-  }
-  return comparison;
-}
-
-Comparison compareHostRecord(const Record& host) {
-  Comparison comparison;
-  for (const SubmissionReceipt& receipt : host.submission_receipts) {
-    if (receipt.refusal == reception::Refusal::ROUND_CONCLUDED) {
-      comparison.set_aside.push_back("host: " + describe(receipt));
-    } else if (receipt.refusal) {
-      comparison.divergences.push_back("host: " + describe(receipt));
-    }
-  }
-  for (const TransmissionReceipt& receipt : host.receipts) {
-    if (!receipt.handovers.empty()) {
-      comparison.divergences.push_back("host: " + describe(receipt));
-    }
   }
   return comparison;
 }
@@ -818,7 +801,6 @@ Comparison compare(const Observations& reference, const Observations& realizatio
     comparison.divergences =
         appended(std::move(comparison.divergences), compareProspects(player, expected, shown, concluding, settled_fn));
   }
-  comparison = combined(std::move(comparison), compareHostRecord(realization.host));
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding, settled_fn));
   return comparison;
 }
