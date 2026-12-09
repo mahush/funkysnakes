@@ -34,6 +34,8 @@ using game_boundary::TogglePause;
  * is mechanics: the periods and the order of work due at the same instant come from the lifecycle
  * Authority, the step interval from the Difficulty Policy, and it freezes and resumes the cadences
  * when the lifecycle Authority says so.
+ *
+ * @esa role Domain Application
  */
 
 // ============================================================================

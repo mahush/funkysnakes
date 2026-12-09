@@ -9,6 +9,13 @@ namespace snake {
 namespace snake_model {
 
 /**
+ * Snake Authority - owns the evolution of one snake's body and life: move, grow, cut, kill, edge wrapping and
+ * ignoring reverse turns
+ *
+ * @esa role Domain Authority
+ */
+
+/**
  * @brief Snake with guaranteed head and protected body evolution
  *
  * Represents a snake that always has at least a head.

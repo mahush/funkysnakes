@@ -16,6 +16,8 @@ namespace game_boundary {
  * The game's external interactions, expressed as intents and observations rather than devices or
  * messages. Every realization (the Domain Application, the actor-based production game) offers the
  * same interactions; production messages carry these types as their payload.
+ *
+ * @esa role Domain System Boundary
  */
 
 // ============================================================================

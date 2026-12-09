@@ -21,6 +21,8 @@ namespace classic_arena_authority {
  * Out of scope: game lifecycle, pause, level progression and tick cadence. These are
  * owned outside the arena and reach it only as inputs (when ticks happen, reposition
  * requests) or by reading its state (alive states).
+ *
+ * @esa role Domain Authority
  */
 
 /**

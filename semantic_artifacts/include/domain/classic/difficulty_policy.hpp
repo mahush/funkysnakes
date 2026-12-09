@@ -9,6 +9,8 @@ namespace difficulty_policy {
  * Difficulty Policy - maps a level to the arena's step interval
  *
  * Stateless decision: the game speeds up with each level, down to a minimum interval.
+ *
+ * @esa role Domain Policy
  */
 
 constexpr int BASE_INTERVAL_MS = 200;

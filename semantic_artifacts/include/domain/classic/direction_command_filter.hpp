@@ -17,6 +17,13 @@ using DirectionCommand = game_boundary::Steer;
 
 namespace direction_command_filter {
 
+/**
+ * Steering Authority - owns the evolution of each player's buffered steering intentions: acceptance, cancellation,
+ * queue limit and handing out one turn per player at a time
+ *
+ * @esa role Domain Authority
+ */
+
 // Maximum number of pending directions per player
 constexpr size_t MAX_QUEUE_SIZE = 2;
 
