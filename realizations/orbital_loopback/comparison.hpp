@@ -60,9 +60,6 @@ namespace loopback {
  *   snakes, food, executing orders and their expected completions, step), the round view and the waiting
  *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover prospects)
  *   are compared only at a settled step.
- *
- * Host:
- * - Receipts: no handover counted on a transmission's arrival.
  */
 
 /**
@@ -70,8 +67,8 @@ namespace loopback {
  */
 struct Comparison {
   std::vector<std::string> divergences;
-  // A device's facts from the concluding step on, with what the host made of them, and their counterparts on the shared
-  // screens
+  // The realization's facts from the concluding step on, on a device or the shared screen, and the reference's
+  // counterparts of the records the conclusion cut off
   std::vector<std::string> set_aside;
 
   bool agrees() const { return divergences.empty(); }
@@ -81,7 +78,7 @@ struct Comparison {
  * @brief Compare a realization's observations with the reference's as declared above
  *
  * @param reference What the Domain Application reported
- * @param realization What the realization's devices and host reported
+ * @param realization What the realization's devices and shared screen reported
  */
 Comparison compare(const Observations& reference, const Observations& realization);
 
