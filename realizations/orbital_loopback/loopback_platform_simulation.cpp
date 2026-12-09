@@ -64,7 +64,7 @@ class Simulation : public LinkTransport {
         variation_{makeVariationEngine(timing.variation_seed)},
         observations_{makeObservations(playersOfRun())},
         players_sides_{makePlayersRecorders(observations_, playersOfRun())},
-        shared_screen_{observations_.shared_screen, true},
+        shared_screen_{observations_.shared_screen},
         application_{playersOfRun(),
                      playersSidesOf(players_sides_),
                      shared_screen_,

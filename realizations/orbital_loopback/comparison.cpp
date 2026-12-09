@@ -18,8 +18,6 @@ namespace loopback {
 
 namespace {
 
-namespace reception = platform::phone_fact_reception_authority;
-
 using Lines = std::vector<std::string>;
 using LinesByPlayer = std::map<PlayerId, Lines>;
 

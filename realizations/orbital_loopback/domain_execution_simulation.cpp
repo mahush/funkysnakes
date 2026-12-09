@@ -21,7 +21,7 @@ using std::chrono::milliseconds;
 Observations simulateDomainExecution(const Inputs& inputs) {
   Observations observations = makeObservations(playersOfRun());
   const auto players_sides = makePlayersRecorders(observations, playersOfRun());
-  SharedScreenRecorder shared_screen{observations.shared_screen, true};
+  SharedScreenRecorder shared_screen{observations.shared_screen};
   app::DomainApplication reference{playersSidesOf(players_sides), shared_screen, makeSeededRandom(inputs.random_seed)};
   reference.start(app::Start{inputs.starter, inputs.round});
 
