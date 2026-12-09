@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "domain/common/snake_model.hpp"
+#include "domain/orbital/transmission_schedule_policy.hpp"
 
 namespace snake {
 namespace orbital {
@@ -307,7 +308,7 @@ Comparison compareDevices(const Observations& reference,
   return comparison;
 }
 
-Comparison compareHostRecord(const Record& host, const ConcludingStep& concluding) {
+Comparison compareHostRecord(const Record& host) {
   Comparison comparison;
   for (const SubmissionReceipt& receipt : host.submission_receipts) {
     if (receipt.refusal == reception::Refusal::ROUND_CONCLUDED) {
@@ -317,20 +318,8 @@ Comparison compareHostRecord(const Record& host, const ConcludingStep& concludin
     }
   }
   for (const TransmissionReceipt& receipt : host.receipts) {
-    const bool from_conclusion = concluding.includes(receipt.transmitted.transmitted_at);
-    if ((receipt.refusal && !from_conclusion) || !receipt.handovers.empty()) {
+    if (!receipt.handovers.empty()) {
       comparison.divergences.push_back("host: " + describe(receipt));
-    }
-  }
-  for (const reception::LateTransmission& late : host.late) {
-    comparison.divergences.push_back("host deviation, " + describe(late));
-  }
-  for (const reception::SupersededTransmission& superseded : host.superseded) {
-    comparison.divergences.push_back("host deviation, " + describe(superseded));
-  }
-  for (const reception::DiscardedTransmission& item : host.discarded) {
-    if (!concluding.includes(item.transmitted.transmitted_at)) {
-      comparison.divergences.push_back("host deviation, " + describe(item));
     }
   }
   return comparison;
@@ -695,6 +684,11 @@ UnshownRecords unshownRecordsOf(const std::vector<OrderRecord>& made, std::vecto
   return unshown;
 }
 
+// The step a transmission record's order is scheduled to take part in (Transmission Schedule Policy)
+StepId scheduledStepOf(const OrderRecord& record) {
+  return transmission_schedule_policy::scheduledStepOf(std::get<OrderTransmitted>(record).transmitted_at);
+}
+
 // Whether a record the shared screen never showed may have been cut off by the conclusion: a submission record has no
 // step to arrive by, a transmission record from the concluding step on has no step left to take part in
 bool mayBeCutOff(const OrderRecord& record, const ConcludingStep& concluding) {
@@ -714,6 +708,20 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
   for (const OrderRecord& record : unshown.skipped) {
     comparison.divergences.push_back("shared screen, never shown before a later record of " + player + ": " +
                                      describe(record));
+  }
+  for (const OrderRecord& record : unshown.cut_off) {
+    if (!mayBeCutOff(record, concluding)) {
+      comparison.divergences.push_back("shared screen, never shown by its step " +
+                                       std::to_string(scheduledStepOf(record).value) + ": " + describe(record));
+    }
+  }
+  for (const ShownRecord& shown : realization.records) {
+    if (playerOf(shown.record) == player && std::holds_alternative<OrderTransmitted>(shown.record) &&
+        shown.after_step >= scheduledStepOf(shown.record)) {
+      comparison.divergences.push_back("shared screen, shown after its step " +
+                                       std::to_string(scheduledStepOf(shown.record).value) + ": " +
+                                       describe(shown.record));
+    }
   }
   auto cut_off_fn = [&unshown, &concluding](const OrderRecord& record) {
     return mayBeCutOff(record, concluding) &&
@@ -810,7 +818,7 @@ Comparison compare(const Observations& reference, const Observations& realizatio
     comparison.divergences =
         appended(std::move(comparison.divergences), compareProspects(player, expected, shown, concluding, settled_fn));
   }
-  comparison = combined(std::move(comparison), compareHostRecord(realization.host, concluding));
+  comparison = combined(std::move(comparison), compareHostRecord(realization.host));
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding, settled_fn));
   return comparison;
 }
