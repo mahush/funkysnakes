@@ -230,6 +230,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
     tests/test_orbital_loopback_observations.cpp
+    tests/test_orbital_loopback_comparison.cpp
     tests/test_orbital_loopback_event_queue.cpp
     tests/test_orbital_loopback_uniform_int.cpp
     realizations/orbital_loopback/host_composition.cpp

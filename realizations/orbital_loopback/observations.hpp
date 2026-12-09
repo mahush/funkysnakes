@@ -49,14 +49,16 @@ std::vector<OrderTransmitted> transmissionRecordsOf(const std::vector<OrderRecor
 PlayerId playerOf(const OrderRecord& record);
 
 /**
+ * @brief The step the record is of: the step its order was submitted in, or transmitted in
+ */
+StepId stepOf(const OrderRecord& record);
+
+/**
  * @brief A view of a player's selection that the player's side was shown
  */
 struct ShownSelectionView {
   game_boundary::SelectionView view;
   bool after_conclusion{false};  // Whether the side had learned the conclusion when it was shown the view
-  // Steps of the devices' facts unsettled at the host's checkpoint of the view's step; none in the Domain Application,
-  // where nothing is in flight
-  std::vector<StepId> unsettled;
 };
 
 /**
@@ -77,9 +79,6 @@ struct DeviceObservations {
 struct Checkpoint {
   game_boundary::Views views;
   std::size_t records_before{0};  // How many records the shared screen showed before these views
-  // Steps of the devices' facts that had not reached the host then, and of those that had although they come from a
-  // later step; none in the Domain Application, where nothing is in flight
-  std::vector<StepId> unsettled;
 };
 
 /**
@@ -142,7 +141,7 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
   void concluded(const round_authority::RoundConcluded& concluded) override { side().conclusions.push_back(concluded); }
 
   void selectionViewUpdated(const game_boundary::SelectionView& view) override {
-    side().selection_views.push_back(ShownSelectionView{view, !side().conclusions.empty(), {}});
+    side().selection_views.push_back(ShownSelectionView{view, !side().conclusions.empty()});
   }
 
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
@@ -195,7 +194,7 @@ class SharedScreenRecorder : public game_boundary::SharedScreenEndOutbound {
   }
 
   void viewsUpdated(const game_boundary::Views& views) override {
-    latest_ = Checkpoint{views, observations_.records.size(), {}};
+    latest_ = Checkpoint{views, observations_.records.size()};
     if (checkpoints_) {
       observations_.checkpoints.insert_or_assign(lastStep(), *latest_);
     }
