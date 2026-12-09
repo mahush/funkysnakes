@@ -554,6 +554,25 @@ TEST(OrbitalConformanceRuns, ReportsTransmissionLostAtConclusionAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief A transmission from the concluding step on has no step left to take part in, so the conclusion may cut it off
+TEST(OrbitalConformanceRuns, SetsAsideTransmissionRecordFromConcludingStepNeverShown) {
+  // Given: an agreeing run of the handover chain in which A's device made one more transmission record in the
+  //        concluding step, which the shared screen never showed
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  OrderTransmitted cut_off = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  cut_off.order = OrderNumber{cut_off.order.value + 1};
+  cut_off.transmitted_at = realization.shared_screen.steps.back().step;
+  realization.devices.at(PLAYER_A).records.emplace_back(cut_off);
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the observations agree, and the record is set aside
+  EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
+  EXPECT_EQ(comparison.set_aside, (std::vector<std::string>{"device of Player A: " + describe(cut_off)}));
+}
+
 /// @brief A phone that learns of the conclusion late still accepts taps; they are set aside, not compared
 TEST(OrbitalConformanceRuns, SetsAsideTapsAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; the phones learn of the conclusion a second
@@ -728,11 +747,17 @@ TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsD
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: only the shared screen's transmission records of A diverge
+  // Then: only the shared screen's transmission records of A diverge, and the record is reported as skipped before A's
+  //       later ones
   EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"shared screen, transmission records, "} + PLAYER_A),
             1U)
       << joinedLines(comparison.divergences);
-  EXPECT_EQ(comparison.divergences.size(), 1U) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences,
+                              std::string{"shared screen, never shown before a later record of "} + PLAYER_A +
+                                  ": transmitted Player A #1"),
+            1U)
+      << joinedLines(comparison.divergences);
+  EXPECT_EQ(comparison.divergences.size(), 2U) << joinedLines(comparison.divergences);
 }
 
 TEST(OrbitalSimulatedLoopback, ReportsStepMissingOnSharedScreenAsDivergence) {
@@ -1066,36 +1091,21 @@ TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenProspectsArriveLate)
   EXPECT_GT(realization.devices.at(PLAYER_A).prospects.size(), 1U);
 }
 
-/// @brief The host receives every record a device made, once and in order (transport guarantee)
-TEST(OrbitalConformanceRuns, ReportsRecordTheHostNeverReceivedAsDivergence) {
-  // Given: an agreeing run of the handover chain whose host lost its first transmission receipt
+/// @brief Only the devices make records, so the shared screen shows none of a player without one
+TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose shared screen also showed A's first transmission record as if
+  //        of a third player without a device
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.host.receipts.erase(realization.host.receipts.begin());
+  OrderTransmitted record = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
+  record.player = "Player C";
+  realization.shared_screen.records.push_back(ShownRecord{record, realization.shared_screen.steps.back().step});
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the host's receipts of A's transmission records diverge from A's device
-  EXPECT_EQ(countStartingWith(comparison.divergences, "host's receipts of transmission records, Player A"), 1U)
-      << joinedLines(comparison.divergences);
-}
-
-/// @brief The host receives records only from the devices that made them
-TEST(OrbitalConformanceRuns, ReportsReceiptFromPlayerWithoutDeviceAsDivergence) {
-  // Given: an agreeing run of the handover chain whose host also received A's first transmission record as if from a
-  //        third player without a device
-  const Inputs inputs = makeHandoverChain(3);
-  Observations realization = playInPlatformApplication(inputs, Timing{});
-  TransmissionReceipt receipt = realization.host.receipts.front();
-  receipt.transmitted.player = "Player C";
-  realization.host.receipts.push_back(receipt);
-
-  // When: it is compared with the Domain Application's run
-  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
-
-  // Then: the host's receipts of that player's transmission records diverge
-  EXPECT_EQ(countStartingWith(comparison.divergences, "host's receipts of transmission records, Player C"), 1U)
+  // Then: the shared screen's transmission records of that player diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, transmission records, Player C"), 1U)
       << joinedLines(comparison.divergences);
 }
 

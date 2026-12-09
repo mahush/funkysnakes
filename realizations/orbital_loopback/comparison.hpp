@@ -34,12 +34,7 @@ namespace loopback {
  * player its facts name.
  * - Start refusals: equal, in order.
  * - Submission outcomes: one per tap, equal; a tap the device accepted from step C on is set aside.
- * - Submission records: in order, equal; the device's from step C on are set aside. On the host, every record is
- *   received or refused as concluded; a refused one is set aside, whatever its step: a record has no step to arrive
- *   by, and the conclusion clears the selection it would show in both runs.
- * - Transmission records: in order, equal; the device's from step C on are set aside, each of which the host refused
- *   as concluded or discarded at the conclusion. On the host, a record before step C is received, with no handover
- *   counted on its arrival.
+ * - Submission and transmission records: in order, equal; the device's from step C on are set aside.
  * - Conclusion: once, equal; a device reports the conclusion it learned from the host.
  * - Views of the player's selection before step C, one to one in order: as many in both runs; the step, the
  *   opportunity and the step interval equal; the selection equal if the view's step is settled. A device's views
@@ -51,8 +46,11 @@ namespace loopback {
  *
  * Shared screen's end:
  * - Submission and transmission records: per player, in order, equal; the realization's from step C on are set aside.
- *   The host shows a record once received, so a submission record it refused as concluded is never shown, and the
- *   reference's counterpart is set aside.
+ *   The realization's shared screen shows each record a device made, in the device's order. Records it never showed
+ *   are acceptable only as the device's last ones, cut off by the conclusion: any submission record, as it has no
+ *   step to arrive by, and a transmission record from step C on, as it has no step left to take part in; their
+ *   counterparts on the reference's shared screen are set aside. A record never shown before a shown one of the same
+ *   device was skipped.
  * - Steps: the same steps, each shown once and in order; per step and player, the activations, events and handovers
  *   concerning that player, in order. Orders ended with the round, per player, and the conclusion equal.
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
@@ -61,8 +59,6 @@ namespace loopback {
  *   are compared only at a settled step.
  *
  * Host:
- * - Receipts: per player, the host received every submission and transmission record the device made, each once and
- *   in the device's order, those from step C on included (transport guarantee).
  * - Deviations: every late or superseded transmission is a divergence, and every discarded one before step C.
  */
 
