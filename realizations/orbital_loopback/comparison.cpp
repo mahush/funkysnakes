@@ -682,10 +682,15 @@ StepId scheduledStepOf(const OrderRecord& record) {
   return transmission_schedule_policy::scheduledStepOf(std::get<OrderTransmitted>(record).transmitted_at);
 }
 
-// Whether a record the shared screen never showed may have been cut off by the conclusion: a submission record has no
-// step to arrive by, a transmission record from the concluding step on has no step left to take part in
+// Whether a record the shared screen never showed may have been cut off by the conclusion. A transmission record from
+// the concluding step on has no step left to take part in. Under the timing contract a record arrives within a step
+// interval of being made, so a submission record of a step s arrives before step s + 2 runs: only one of the step
+// before the concluding one or later may arrive after the conclusion.
 bool mayBeCutOff(const OrderRecord& record, const ConcludingStep& concluding) {
-  return std::holds_alternative<OrderSubmitted>(record) || concluding.includes(stepOf(record));
+  if (std::holds_alternative<OrderSubmitted>(record)) {
+    return concluding.includes(StepId{stepOf(record).value + 1});
+  }
+  return concluding.includes(stepOf(record));
 }
 
 // A player's records on both shared screens: the realization's from the concluding step on are set aside, and so are
@@ -703,7 +708,13 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
                                      describe(record));
   }
   for (const OrderRecord& record : unshown.cut_off) {
-    if (!mayBeCutOff(record, concluding)) {
+    if (mayBeCutOff(record, concluding)) {
+      continue;
+    }
+    if (std::holds_alternative<OrderSubmitted>(record)) {
+      comparison.divergences.push_back("shared screen, never shown and not cut off by the conclusion: " +
+                                       describe(record));
+    } else {
       comparison.divergences.push_back("shared screen, never shown by its step " +
                                        std::to_string(scheduledStepOf(record).value) + ": " + describe(record));
     }

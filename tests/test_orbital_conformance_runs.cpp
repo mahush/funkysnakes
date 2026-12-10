@@ -577,6 +577,60 @@ TEST(OrbitalConformanceRuns, SetsAsideTransmissionRecordFromConcludingStepNeverS
   EXPECT_EQ(comparison.set_aside, (std::vector<std::string>{"device of Player A: " + describe(cut_off)}));
 }
 
+/// @brief Under the timing contract a submission record arrives within a step interval, so only one of the step before
+///        the concluding one or later may be cut off by the conclusion
+TEST(OrbitalConformanceRuns, ReportsSubmissionRecordNeverShownLongBeforeConclusionAsDivergence) {
+  // Given: an agreeing run of the handover chain in which A made one more submission record, five steps before the
+  //        concluding step, as the last of A's records; the reference showed it, the realization's shared screen never
+  const Inputs inputs = makeHandoverChain(3);
+  Observations reference = playInDomainApplication(inputs);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  const StepId concluding = realization.shared_screen.steps.back().step;
+  const OrderSubmitted last = submissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  const OrderSubmitted dropped{
+      last.round, OrderNumber{last.order.value + 1}, PLAYER_A, last.target, StepId{concluding.value - 5}, std::nullopt};
+  reference.devices.at(PLAYER_A).records.emplace_back(dropped);
+  reference.shared_screen.records.push_back(ShownRecord{dropped, dropped.submitted_at});
+  realization.devices.at(PLAYER_A).records.emplace_back(dropped);
+
+  // When: the runs are compared
+  const Comparison comparison = compare(reference, realization);
+
+  // Then: the record is reported as never shown and not cut off, not set aside
+  EXPECT_EQ(countStartingWith(comparison.divergences,
+                              "shared screen, never shown and not cut off by the conclusion: " + describe(dropped)),
+            1U)
+      << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.set_aside, "shared screen, never shown: " + describe(dropped)), 0U)
+      << joinedLines(comparison.set_aside);
+}
+
+/// @brief Without a conclusion nothing can cut a record off
+TEST(OrbitalConformanceRuns, ReportsSubmissionRecordNeverShownInRunWithoutConclusionAsDivergence) {
+  // Given: an agreeing run that ends at step 100, before the game concludes, in which A made one more submission
+  //        record in the last step as the last of A's records; the reference showed it, the realization's shared
+  //        screen never
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, atStep(5)}}, atStep(100)};
+  Observations reference = playInDomainApplication(inputs);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  ASSERT_TRUE(realization.shared_screen.conclusions.empty());
+  const StepId last_step = realization.shared_screen.steps.back().step;
+  const OrderSubmitted dropped{ROUND, OrderNumber{2}, PLAYER_A, Point{20, 3}, last_step, std::nullopt};
+  reference.devices.at(PLAYER_A).records.emplace_back(dropped);
+  reference.shared_screen.records.push_back(ShownRecord{dropped, last_step});
+  realization.devices.at(PLAYER_A).records.emplace_back(dropped);
+
+  // When: the runs are compared
+  const Comparison comparison = compare(reference, realization);
+
+  // Then: the record is reported as never shown and not cut off, and nothing is set aside
+  EXPECT_EQ(countStartingWith(comparison.divergences,
+                              "shared screen, never shown and not cut off by the conclusion: " + describe(dropped)),
+            1U)
+      << joinedLines(comparison.divergences);
+  EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
+}
+
 /// @brief A phone that learns of the conclusion late still accepts taps; they are set aside, not compared
 TEST(OrbitalConformanceRuns, SetsAsideTapsAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; the phones learn of the conclusion a second
