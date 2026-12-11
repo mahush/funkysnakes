@@ -504,7 +504,7 @@ TEST_F(OrbitalGameDomainApplication, DoublesHandoverBonusForConsecutiveHandover)
   EXPECT_EQ(scoreOf(PLAYER_A).chain, 2);
 }
 
-/// @brief The window reaches past G's arrival: a successor chosen before the next opportunity still follows G
+/// @brief The handover window reaches past G's arrival: a successor chosen before the next opportunity still follows G
 TEST_F(OrbitalGameDomainApplication, AwardsHandoverToSuccessorSubmittedAfterCompletionBeforeOpportunity) {
   // Given: F hands over to G, which arrives at 5200 ms; H is submitted only at 5200 ms, after that step, and
   //        transmitted at the next opportunity at 8000 ms
