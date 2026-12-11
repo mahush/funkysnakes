@@ -132,6 +132,7 @@ set(ORBITAL_LOOPBACK_SOURCES
   semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
   semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
   semantic_artifacts/src/platform/orbital/link_delivery_guarantee.cpp
+  semantic_artifacts/src/platform/orbital/timing_assumption.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
@@ -225,6 +226,8 @@ if(SNAKE_BUILD_TESTS)
     semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
     tests/test_orbital_link_delivery_guarantee.cpp
     semantic_artifacts/src/platform/orbital/link_delivery_guarantee.cpp
+    tests/test_orbital_timing_assumption.cpp
+    semantic_artifacts/src/platform/orbital/timing_assumption.cpp
     tests/test_orbital_phone_fact_reception_authority.cpp
     semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
     tests/test_orbital_phone_composition.cpp
