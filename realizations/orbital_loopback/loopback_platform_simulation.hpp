@@ -26,10 +26,10 @@ namespace loopback {
  *
  * Platform code. It plays the host's step loop, the phones' opportunity timers and the players' taps, carries the
  * Platform Application's link messages, and supplies the host game clock and the randomness; every decision of the
- * product stays with the compositions and their owners. The timing contract (keepsTimingContract) is platform
- * semantics: it decides how the platform may behave for a run to give the Domain Application's observations. It is not
- * production code, but states the context in which production code runs. Every placement reads the same host game
- * clock: clock offsets between devices are not simulated.
+ * product stays with the compositions and their owners. The timing contract (keepsTimingContract) states when a run is
+ * to give the Domain Application's observations: the platform keeps the Timing Assumption, which states how late the
+ * platform may be, and the run meets the simulation's own conditions. Every placement reads the same host game clock:
+ * clock offsets between devices are not simulated.
  *
  * Everything happens as events of an EventQueue, each from a source (event_queue.hpp has the rule and its cases):
  * - The starting player's taps: the player starts the game at START_TIME on their phone. The host starts the game when
@@ -80,9 +80,9 @@ struct Timing {
 /**
  * @brief Whether a run keeps the timing contract, under which it is to give the Domain Application's observations
  *
- * Every transmission reaches the host before the step it takes part in: timer lateness and link delay stay below one
- * step interval. The start reaches the phones before the first tap the run plays. No delay is overridden, and the
- * integration is correct. The host's step loop stays less than a step interval late, so every step has its checkpoint.
+ * The timing is well formed and keeps the Timing Assumption with its largest lateness and delay, so every
+ * transmission reaches the host before its step and every step has its checkpoint. Beyond the assumption, the start
+ * reaches the phones before the first tap the run plays, no delay is overridden, and the integration is correct.
  */
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
 
