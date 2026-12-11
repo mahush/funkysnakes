@@ -67,3 +67,15 @@ them; the mechanics header then holds only plumbing that needs no access to the 
 semantic_artifacts/src/domain/orbital/arena_authority.cpp            // step sequence, activation, completion rules
 semantic_artifacts/src/domain/orbital/arena_authority_mechanics.hpp  // event conversion and accumulation
 ```
+
+Domain-free container operations (selecting a variant's alternatives, filtering, folding, indexing, looking up,
+taking and comparing map entries) belong to no artifact's mechanics header: take them from `include/snake/container_utils.hpp`
+(namespace `snake::containers`), whose tests pin each stated guarantee, and add a missing one there with its test.
+The keys, predicates, reducers and order an artifact passes to them are its choices and stay in its `.cpp`.
+Do not hide a choice behind a bookkeeping name: a `recordX` that also closes a window states a rule, so state it
+where it is decided. A bespoke helper earns its name only when it states one rule that more than one place uses.
+
+Calls read `containers::` and `mechanics::`, so each call site shows on which side of the delegation boundary it
+lands. The `.cpp` holds the meaning and is reviewed as such; its mechanics header is reviewed as that artifact's
+plumbing; a container operation is checked only against its guarantee and tests, and may change freely within them.
+Changing a guarantee or its test changes what every user relies on.
