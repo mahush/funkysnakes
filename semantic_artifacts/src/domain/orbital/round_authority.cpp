@@ -115,26 +115,9 @@ std::optional<Execution> predecessorOf(const Derivation& derivation, const Order
   return derivation.executions.at(*derivation.executed_last);
 }
 
-// A handover extends the chain; its bonus for its position in the chain is held until the order ends
-Derivation countHandover(Derivation derivation, const OrderActivated& activated) {
-  const int position = ++derivation.chain.length;
-  const int bonus = scoring_policy::handoverBonus(position);
-  derivation.held_bonuses[activated.order] = bonus;
-  derivation.chain.handovers[activated.order] = HandoverGranted{activated.player, activated.order, position, bonus};
-  return derivation;
-}
-
 // A broken chain starts over, and no completion is open for a successor to hand over from
 Derivation breakChain(Derivation derivation) {
   derivation.chain.length = 0;
-  derivation.chain.open_completion.reset();
-  return derivation;
-}
-
-Derivation recordActivation(Derivation derivation, OrderNumber order, StepId at) {
-  derivation.executions[order] = Execution{at, std::nullopt, std::nullopt};
-  derivation.chain.last_activation = at;
-  derivation.executed_last = order;
   derivation.chain.open_completion.reset();
   return derivation;
 }
@@ -161,15 +144,26 @@ Derivation settleHandoverBonus(Derivation derivation, OrderNumber order, EndReas
   return derivation;
 }
 
-// Taking over is where a handover is decided: the activating order hands over or breaks the chain
+// Taking over is where a handover is decided. A handover extends the chain, and the bonus for its position in
+// the chain is held until the order ends; any other activation breaks the chain. Either way the activated order
+// executes from now on, which closes the completion a successor could have handed over from
 Derivation followActivation(Derivation derivation,
                             const OrderActivated& activated,
                             const OrderTransmitted& transmission,
                             StepId at) {
-  const std::optional<Execution> predecessor = predecessorOf(derivation, activated);
-  derivation = handsOver(transmission, predecessor) ? countHandover(std::move(derivation), activated)
-                                                    : breakChain(std::move(derivation));
-  return recordActivation(std::move(derivation), activated.order, at);
+  if (handsOver(transmission, predecessorOf(derivation, activated))) {
+    const int position = ++derivation.chain.length;
+    const int bonus = scoring_policy::handoverBonus(position);
+    derivation.held_bonuses[activated.order] = bonus;
+    derivation.chain.handovers[activated.order] = HandoverGranted{activated.player, activated.order, position, bonus};
+  } else {
+    derivation = breakChain(std::move(derivation));
+  }
+  derivation.executions[activated.order] = Execution{at, std::nullopt, std::nullopt};
+  derivation.executed_last = activated.order;
+  derivation.chain.last_activation = at;
+  derivation.chain.open_completion.reset();
+  return derivation;
 }
 
 // An ending settles the order's handover bonus; completion opens a successor's handover, any other ending
