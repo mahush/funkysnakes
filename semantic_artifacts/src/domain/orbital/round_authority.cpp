@@ -9,6 +9,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "round_authority_mechanics.hpp"
+#include "snake/container_utils.hpp"
 
 namespace snake {
 namespace orbital {
@@ -123,27 +124,6 @@ Derivation breakChain(Derivation derivation) {
   return derivation;
 }
 
-Derivation recordEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
-  if (derivation.last_execution && derivation.last_execution->order == ended.order) {
-    derivation.last_execution->ended_at = at;
-    derivation.last_execution->end_reason = ended.reason;
-  }
-  return derivation;
-}
-
-// A handover's held bonus is banked by completion and dropped by any other ending
-Derivation settleHandoverBonus(Derivation derivation, OrderNumber order, EndReason reason) {
-  auto held = derivation.held_bonuses.find(order);
-  if (held == derivation.held_bonuses.end()) {
-    return derivation;
-  }
-  if (reason == EndReason::COMPLETED) {
-    derivation.chain.bonus_banked += held->second;
-  }
-  derivation.held_bonuses.erase(held);
-  return derivation;
-}
-
 // Taking over is where a handover is decided. A handover extends the chain, and the bonus for its position in
 // the chain is held until the order ends; any other activation breaks the chain. Either way the activated order
 // executes from now on, which closes the completion a successor could have handed over from
@@ -165,14 +145,19 @@ Derivation followActivation(Derivation derivation,
   return derivation;
 }
 
-// An ending settles the order's handover bonus; completion opens a successor's handover, any other ending
-// breaks the chain
+// An ending ends its order's execution and settles the order's handover bonus: completion banks it, any other
+// ending drops it. Completion opens the window for a successor's handover; any other ending breaks the chain
 Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
-  derivation = recordEnding(std::move(derivation), ended, at);
-  derivation = settleHandoverBonus(std::move(derivation), ended.order, ended.reason);
+  if (derivation.last_execution && derivation.last_execution->order == ended.order) {
+    derivation.last_execution->ended_at = at;
+    derivation.last_execution->end_reason = ended.reason;
+  }
+  std::optional<int> bonus;
+  std::tie(derivation.held_bonuses, bonus) = containers::takeEntry(std::move(derivation.held_bonuses), ended.order);
   if (ended.reason != EndReason::COMPLETED) {
     return breakChain(std::move(derivation));
   }
+  derivation.chain.bonus_banked += bonus.value_or(0);
   derivation.chain.open_completion = at;
   return derivation;
 }
