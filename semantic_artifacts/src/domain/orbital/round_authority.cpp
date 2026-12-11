@@ -89,81 +89,128 @@ bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>
              transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
 }
 
-// The player's chain as the known histories determine it, with the bonus it earned over the round
-Chain deriveChain(const PlayerId& player,
-                  const std::vector<OrderTransmitted>& transmitted,
-                  const std::vector<ObservedStep>& steps) {
-  std::map<OrderNumber, OrderTransmitted> transmissions;
-  for (const OrderTransmitted& transmission : transmitted) {
-    transmissions.emplace(transmission.order, transmission);
-  }
-  // The chain follows the player's orders whose transmission is known
-  auto isKnownOrderOfPlayer = [&transmissions, &player](const PlayerId& order_player, OrderNumber order) {
-    return order_player == player && transmissions.count(order) > 0;
-  };
-
+// The player's chain while it is derived step by step, with what the derivation tracks beside it
+struct Derivation {
   Chain chain;
   std::map<OrderNumber, int> held_bonuses;  // Handover bonus held per handing over order until it ends
   std::map<OrderNumber, Execution> executions;
   std::optional<OrderNumber> executed_last;  // The player's order that executed most recently
+};
+
+// An order activating over an executing one interrupts it, so it has no completed predecessor; otherwise its
+// predecessor is the order that executed last
+std::optional<Execution> predecessorOf(const Derivation& derivation, const OrderActivated& activated) {
+  if (activated.replaced || !derivation.executed_last) {
+    return std::nullopt;
+  }
+  return derivation.executions.at(*derivation.executed_last);
+}
+
+// A handover extends the chain; its bonus for its position in the chain is held until the order ends
+Derivation countHandover(Derivation derivation, const OrderActivated& activated) {
+  const int position = ++derivation.chain.length;
+  const int bonus = scoring_policy::handoverBonus(position);
+  derivation.held_bonuses[activated.order] = bonus;
+  derivation.chain.handovers[activated.order] = HandoverGranted{activated.player, activated.order, position, bonus};
+  return derivation;
+}
+
+// A broken chain starts over, and no completion is open for a successor to hand over from
+Derivation breakChain(Derivation derivation) {
+  derivation.chain.length = 0;
+  derivation.chain.open_completion.reset();
+  return derivation;
+}
+
+Derivation recordActivation(Derivation derivation, OrderNumber order, StepId at) {
+  derivation.executions[order] = Execution{at, std::nullopt, std::nullopt};
+  derivation.chain.last_activation = at;
+  derivation.executed_last = order;
+  derivation.chain.open_completion.reset();
+  return derivation;
+}
+
+Derivation recordEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
+  auto execution = derivation.executions.find(ended.order);
+  if (execution != derivation.executions.end()) {
+    execution->second.ended_at = at;
+    execution->second.end_reason = ended.reason;
+  }
+  return derivation;
+}
+
+// A handover's held bonus is banked by completion and dropped by any other ending
+Derivation settleHandoverBonus(Derivation derivation, OrderNumber order, EndReason reason) {
+  auto held = derivation.held_bonuses.find(order);
+  if (held == derivation.held_bonuses.end()) {
+    return derivation;
+  }
+  if (reason == EndReason::COMPLETED) {
+    derivation.chain.bonus_banked += held->second;
+  }
+  derivation.held_bonuses.erase(held);
+  return derivation;
+}
+
+// Taking over is where a handover is decided: the activating order hands over or breaks the chain
+Derivation followActivation(Derivation derivation,
+                            const OrderActivated& activated,
+                            const OrderTransmitted& transmission,
+                            StepId at) {
+  const std::optional<Execution> predecessor = predecessorOf(derivation, activated);
+  derivation = handsOver(transmission, predecessor) ? countHandover(std::move(derivation), activated)
+                                                    : breakChain(std::move(derivation));
+  return recordActivation(std::move(derivation), activated.order, at);
+}
+
+// An ending settles the order's handover bonus; completion opens a successor's handover, any other ending
+// breaks the chain
+Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
+  derivation = recordEnding(std::move(derivation), ended, at);
+  derivation = settleHandoverBonus(std::move(derivation), ended.order, ended.reason);
+  if (ended.reason != EndReason::COMPLETED) {
+    return breakChain(std::move(derivation));
+  }
+  derivation.chain.open_completion = at;
+  return derivation;
+}
+
+// The chain follows the player's orders whose transmission is known: their activations, then their endings,
+// then the player's elimination, which breaks the chain also when no order was executing
+Derivation followStep(Derivation derivation,
+                      const PlayerId& player,
+                      const std::map<OrderNumber, OrderTransmitted>& transmissions,
+                      const ObservedStep& step) {
+  for (const OrderActivated& activated : mechanics::activationsOf(player, step.activations)) {
+    auto transmission = transmissions.find(activated.order);
+    if (transmission != transmissions.end()) {
+      derivation = followActivation(std::move(derivation), activated, transmission->second, step.at);
+    }
+  }
+  for (const OrderEnded& ended : mechanics::endingsOf(player, step.events)) {
+    if (transmissions.count(ended.order) > 0) {
+      derivation = followEnding(std::move(derivation), ended, step.at);
+    }
+  }
+  if (step.alive.count(player) == 0) {
+    derivation = breakChain(std::move(derivation));
+  }
+  return derivation;
+}
+
+// The player's chain as the known histories determine it, with the bonus it earned over the round
+Chain deriveChain(const PlayerId& player,
+                  const std::vector<OrderTransmitted>& transmitted,
+                  const std::vector<ObservedStep>& steps) {
+  const std::map<OrderNumber, OrderTransmitted> transmissions = mechanics::byOrder(transmitted);
+  Derivation derivation;
   for (const ObservedStep& step : steps) {
-    for (const ActivationOutcome& outcome : step.activations) {
-      const auto* activated = std::get_if<OrderActivated>(&outcome);
-      if (activated == nullptr || !isKnownOrderOfPlayer(activated->player, activated->order)) {
-        continue;
-      }
-      // An order activating over an executing one interrupts it, so it has no completed predecessor
-      std::optional<Execution> predecessor;
-      if (!activated->replaced && executed_last) {
-        predecessor = executions.at(*executed_last);
-      }
-      // Taking over is where a handover is decided; its bonus is held until the order ends
-      if (handsOver(transmissions.at(activated->order), predecessor)) {
-        ++chain.length;
-        held_bonuses[activated->order] = scoring_policy::handoverBonus(chain.length);
-        chain.handovers[activated->order] =
-            HandoverGranted{player, activated->order, chain.length, held_bonuses[activated->order]};
-      } else {
-        chain.length = 0;
-      }
-      executions[activated->order] = Execution{step.at, std::nullopt, std::nullopt};
-      chain.last_activation = step.at;
-      executed_last = activated->order;
-      chain.open_completion.reset();
-    }
-    for (const ArenaEvent& event : step.events) {
-      const auto* ended = std::get_if<OrderEnded>(&event);
-      if (ended == nullptr || !isKnownOrderOfPlayer(ended->player, ended->order)) {
-        continue;
-      }
-      auto execution = executions.find(ended->order);
-      if (execution != executions.end()) {
-        execution->second.ended_at = step.at;
-        execution->second.end_reason = ended->reason;
-      }
-      // A handover's held bonus is banked by completion; any other ending drops it and breaks the chain
-      auto held = held_bonuses.find(ended->order);
-      if (held != held_bonuses.end()) {
-        if (ended->reason == EndReason::COMPLETED) {
-          chain.bonus_banked += held->second;
-        }
-        held_bonuses.erase(held);
-      }
-      if (ended->reason != EndReason::COMPLETED) {
-        chain.length = 0;
-      }
-      chain.open_completion = ended->reason == EndReason::COMPLETED ? std::optional<StepId>{step.at} : std::nullopt;
-    }
-    // Elimination ends the chain, also when the snake died with no order executing
-    if (step.alive.count(player) == 0) {
-      chain.length = 0;
-      chain.open_completion.reset();
-    }
+    derivation = followStep(std::move(derivation), player, transmissions, step);
   }
-  for (const auto& [order, bonus] : held_bonuses) {
-    chain.bonus_held += bonus;
+  for (const auto& [order, bonus] : derivation.held_bonuses) {
+    derivation.chain.bonus_held += bonus;
   }
-  return chain;
+  return derivation.chain;
 }
 
 // Re-derive every player's chain from the known histories, bank the change of their bonus and report the

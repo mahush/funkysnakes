@@ -3,6 +3,7 @@
 // Mechanics of the Orbital Round Authority: plumbing that makes no gameplay decision.
 // Private to the Authority's implementation; scoring triggers, settlement and conclusion stay in round_authority.cpp.
 
+#include <map>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -65,6 +66,44 @@ inline std::vector<std::pair<PlayerId, OrderNumber>> heldOrders(const Scores& sc
     }
   }
   return orders;
+}
+
+// ============================================================================
+// Observed histories - selection and indexing
+// ============================================================================
+
+// A player's order activations among a step's activation outcomes, in order
+inline std::vector<OrderActivated> activationsOf(const PlayerId& player,
+                                                 const std::vector<ActivationOutcome>& outcomes) {
+  std::vector<OrderActivated> activations;
+  for (const ActivationOutcome& outcome : outcomes) {
+    const auto* activated = std::get_if<OrderActivated>(&outcome);
+    if (activated != nullptr && activated->player == player) {
+      activations.push_back(*activated);
+    }
+  }
+  return activations;
+}
+
+// A player's order endings among a step's events, in order
+inline std::vector<OrderEnded> endingsOf(const PlayerId& player, const ArenaEvents& events) {
+  std::vector<OrderEnded> endings;
+  for (const ArenaEvent& event : events) {
+    const auto* ended = std::get_if<OrderEnded>(&event);
+    if (ended != nullptr && ended->player == player) {
+      endings.push_back(*ended);
+    }
+  }
+  return endings;
+}
+
+// Transmissions by their order; the first record of an order counts
+inline std::map<OrderNumber, OrderTransmitted> byOrder(const std::vector<OrderTransmitted>& transmitted) {
+  std::map<OrderNumber, OrderTransmitted> transmissions;
+  for (const OrderTransmitted& transmission : transmitted) {
+    transmissions.emplace(transmission.order, transmission);
+  }
+  return transmissions;
 }
 
 }  // namespace mechanics
