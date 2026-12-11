@@ -58,7 +58,8 @@ The game-rule helpers in [`game_logic`](../semantic_artifacts/include/domain/com
 owners. They are reusable building blocks of the arena step, and the Classic Arena Authority decides how they are
 composed. They still contain rules (who loses on a bite, one food item per cell), so they live with the semantic
 artifacts under `semantic_artifacts/{include,src}/domain/` and are part of the reviewed semantic surface. The semantic
-artifacts depend on nothing outside those folders except the generic lens and pipe utilities, which are mechanics.
+artifacts depend on nothing outside those folders except generic utilities, which are mechanics: lenses, pipes and the
+container operations of [`container_utils`](../include/snake/container_utils.hpp).
 
 ### Authority surface
 
