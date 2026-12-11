@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "domain/classic/classic_arena_authority.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "funkypipes/bind_front.hpp"
 #include "snake/generic_lens.hpp"
 #include "snake/generic_view.hpp"
@@ -14,7 +14,7 @@ using ArenaState = classic_arena_authority::State;
 // Test: Single mutable field
 TEST(GenericLensTest, SingleMutableField) {
   auto op_fn = [](PerPlayerSnakes snakes) {
-    snakes["PLAYER_A"] = snake_model::initial(Point{5, 5}, Direction::UP, 1);
+    snakes["PLAYER_A"] = snake_authority::initial(Point{5, 5}, Direction::UP, 1);
     return snakes;
   };
 
@@ -24,14 +24,14 @@ TEST(GenericLensTest, SingleMutableField) {
   state = transform_fn(state);
 
   EXPECT_EQ(state.snakes.size(), 1u);
-  EXPECT_EQ(snake_model::head(state.snakes["PLAYER_A"]).x, 5);
-  EXPECT_EQ(snake_model::head(state.snakes["PLAYER_A"]).y, 5);
+  EXPECT_EQ(snake_authority::head(state.snakes["PLAYER_A"]).x, 5);
+  EXPECT_EQ(snake_authority::head(state.snakes["PLAYER_A"]).y, 5);
 }
 
 // Test: Two mutable fields
 TEST(GenericLensTest, TwoMutableFields) {
   auto op_fn = [](PerPlayerSnakes snakes, std::map<PlayerId, int> scores) {
-    snakes["PLAYER_A"] = snake_model::initial(Point{5, 5}, Direction::UP, 1);
+    snakes["PLAYER_A"] = snake_authority::initial(Point{5, 5}, Direction::UP, 1);
     scores["PLAYER_A"] = 100;
     return std::make_tuple(snakes, scores);
   };
@@ -53,7 +53,7 @@ TEST(GenericLensTest, MutableWithReadonly) {
     EXPECT_EQ(board.height, 20);
     EXPECT_EQ(food.size(), 2u);
 
-    snakes["PLAYER_A"] = snake_model::initial(Point{10, 10}, Direction::RIGHT, 1);
+    snakes["PLAYER_A"] = snake_authority::initial(Point{10, 10}, Direction::RIGHT, 1);
     return snakes;
   };
 
@@ -64,7 +64,7 @@ TEST(GenericLensTest, MutableWithReadonly) {
 
   state = transform_fn(state);
 
-  EXPECT_EQ(snake_model::head(state.snakes["PLAYER_A"]).x, 10);
+  EXPECT_EQ(snake_authority::head(state.snakes["PLAYER_A"]).x, 10);
 }
 
 // Test: Additional output (threaded to next stage)

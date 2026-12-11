@@ -15,7 +15,7 @@ namespace classic_arena_authority {
  * The arena consists of snakes, scores, food and buffered steering intentions on a board.
  * This Authority owns the complete arena transition including its meaningful sequencing:
  * steering consumption, movement, collisions, food drops, eating, replenishment and
- * repositioning. Nested Authorities own local evolution: snake_model (body and life of
+ * repositioning. Nested Authorities own local evolution: snake_authority (body and life of
  * one snake) and direction_command_filter (buffered steering intentions).
  *
  * Out of scope: game lifecycle, pause, level progression and tick cadence. These are

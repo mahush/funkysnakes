@@ -1,6 +1,6 @@
 #include "snake/orbital_controls.hpp"
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 
 namespace snake {
 namespace orbital_controls {
@@ -71,7 +71,7 @@ Point moveCursor(Point p, Direction direction, const Board& board) {
 Cursors makeCursors(const orbital::game_boundary::Views& views) {
   Cursors cursors;
   for (const auto& [player, snake] : views.arena.snakes) {
-    cursors[player] = snake_model::head(snake);
+    cursors[player] = snake_authority::head(snake);
   }
   return cursors;
 }

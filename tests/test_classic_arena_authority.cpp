@@ -18,7 +18,7 @@
 #include "domain/classic/classic_arena_authority.hpp"
 #include "domain/classic/food_policy.hpp"
 #include "domain/classic/game_boundary.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "snake/game_messages.hpp"
 #include "test_printers.hpp"
 
@@ -36,8 +36,8 @@ const Board BOARD{60, 20};
 std::vector<Point> offBoardSegments(const PerPlayerSnakes& snakes, const Board& board) {
   std::vector<Point> off_board;
   for (const auto& [player, snake] : snakes) {
-    std::vector<Point> segments = snake_model::tail(snake);
-    segments.push_back(snake_model::head(snake));
+    std::vector<Point> segments = snake_authority::tail(snake);
+    segments.push_back(snake_authority::head(snake));
     for (const Point& segment : segments) {
       if (segment.x < 0 || segment.x >= board.width || segment.y < 0 || segment.y >= board.height) {
         off_board.push_back(segment);
@@ -113,9 +113,9 @@ FoodItems withoutFiller(FoodItems food) {
  * Body: (4,6) (5,6) (5,5) (4,5) (3,5); moving UP puts the head on (4,5).
  */
 Snake makeSnakeAboutToBiteItself() {
-  Snake s = snake_model::initial(Point{5, 5}, Direction::RIGHT, 5);
-  s = snake_model::move(s, Direction::DOWN, BOARD);
-  s = snake_model::move(s, Direction::LEFT, BOARD);
+  Snake s = snake_authority::initial(Point{5, 5}, Direction::RIGHT, 5);
+  s = snake_authority::move(s, Direction::DOWN, BOARD);
+  s = snake_authority::move(s, Direction::LEFT, BOARD);
   return s;
 }
 
@@ -130,11 +130,11 @@ TEST(ClassicArenaAuthority, PlacesBothPlayersAndMinimumFood) {
                                                  board_setup_policy::startLayout());
 
   // Then: both players and the minimum food are placed
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{6, 10}));
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_B)), (Point{6, 15}));
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_A)), 7u);
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_B)), 7u);
-  EXPECT_EQ(snake_model::currentDirection(state.snakes.at(PLAYER_A)), Direction::RIGHT);
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{6, 10}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_B)), (Point{6, 15}));
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 7u);
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_B)), 7u);
+  EXPECT_EQ(snake_authority::currentDirection(state.snakes.at(PLAYER_A)), Direction::RIGHT);
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 0}, {PLAYER_B, 0}}));
   EXPECT_EQ(state.food_items, (FoodItems{{30, 1}, {31, 1}, {32, 1}, {33, 1}, {34, 1}}));
 }
@@ -187,7 +187,7 @@ TEST(ClassicArenaAuthority, RejectsSetupWithOverlappingSnakes) {
 /// @brief Ensures that only the first of several steered turns is applied in one step
 TEST(ClassicArenaAuthority, AppliesOneSteeredTurnPerStep) {
   // Given: two turns were steered
-  State state = makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
+  State state = makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::LEFT));
 
@@ -195,13 +195,13 @@ TEST(ClassicArenaAuthority, AppliesOneSteeredTurnPerStep) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: only the first turn is applied
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{10, 9}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{10, 9}));
 }
 
 /// @brief Ensures that a second steered turn is applied in the following step
 TEST(ClassicArenaAuthority, AppliesSecondSteeredTurnOnSecondStep) {
   // Given: two turns were steered and one step done
-  State state = makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
+  State state = makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::LEFT));
   state = classic_arena_authority::tick(makeNoRandom(), state);
@@ -210,13 +210,13 @@ TEST(ClassicArenaAuthority, AppliesSecondSteeredTurnOnSecondStep) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: the second turn is applied
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{9, 9}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{9, 9}));
 }
 
 /// @brief Ensures that a snake keeps its last heading once all steered turns are applied
 TEST(ClassicArenaAuthority, ContinuesHeadingOnceAllTurnsAreApplied) {
   // Given: all steered turns were applied
-  State state = makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
+  State state = makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::LEFT));
   state = classic_arena_authority::tick(makeNoRandom(), state);
@@ -226,14 +226,14 @@ TEST(ClassicArenaAuthority, ContinuesHeadingOnceAllTurnsAreApplied) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: the snake continues in its heading
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{8, 9}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{8, 9}));
 }
 
 /// @brief Ensures that steering one player does not affect the other
 TEST(ClassicArenaAuthority, TurnsOnlySteeredSnake) {
   // Given: a turn was steered for player A
-  State state = makeArena({{PLAYER_A, snake_model::initial(Point{10, 5}, Direction::RIGHT, 3)},
-                           {PLAYER_B, snake_model::initial(Point{10, 15}, Direction::RIGHT, 3)}},
+  State state = makeArena({{PLAYER_A, snake_authority::initial(Point{10, 5}, Direction::RIGHT, 3)},
+                           {PLAYER_B, snake_authority::initial(Point{10, 15}, Direction::RIGHT, 3)}},
                           {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
 
@@ -241,8 +241,8 @@ TEST(ClassicArenaAuthority, TurnsOnlySteeredSnake) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: player B keeps its heading
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{10, 4}));
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_B)), (Point{11, 15}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{10, 4}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_B)), (Point{11, 15}));
 }
 
 /// @section classic_arena_authority::tick
@@ -254,16 +254,17 @@ TEST(ClassicArenaAuthority, TurnsOnlySteeredSnake) {
 /// @brief Ensures that dead snakes are not moved, even with a steered turn
 TEST(ClassicArenaAuthority, LeavesDeadSnakeInPlace) {
   // Given: a turn was steered for a dead snake
-  State state = makeArena({{PLAYER_A, snake_model::kill(snake_model::initial(Point{10, 5}, Direction::RIGHT, 3))},
-                           {PLAYER_B, snake_model::initial(Point{30, 15}, Direction::RIGHT, 3)}},
-                          {});
+  State state =
+      makeArena({{PLAYER_A, snake_authority::kill(snake_authority::initial(Point{10, 5}, Direction::RIGHT, 3))},
+                 {PLAYER_B, snake_authority::initial(Point{30, 15}, Direction::RIGHT, 3)}},
+                {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
 
   // When: the arena steps
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: the dead snake stays in place
-  EXPECT_EQ(snake_model::head(state.snakes.at(PLAYER_A)), (Point{10, 5}));
+  EXPECT_EQ(snake_authority::head(state.snakes.at(PLAYER_A)), (Point{10, 5}));
 }
 
 /// @subsection Eating
@@ -273,10 +274,10 @@ TEST(ClassicArenaAuthority, GrowsScoresAndReplenishesWhenEating) {
   // When: the arena steps with food at the next head
   State state = classic_arena_authority::tick(
       makeScriptedRandom({20, 3}),
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
 
   // Then: the snake grows and scores, and food is replenished
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_A)), 4u);
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 4u);
   EXPECT_EQ(state.scores.at(PLAYER_A), 10);
   EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{20, 3}}));
   EXPECT_EQ(state.food_items.size(), static_cast<size_t>(food_policy::MIN_FOOD_COUNT));
@@ -288,7 +289,7 @@ TEST(ClassicArenaAuthority, EatsOnlyOneOfDuplicateFoodItems) {
   // Eating drops below the minimum food count, so one replacement is placed at (20,3)
   State state = classic_arena_authority::tick(
       makeScriptedRandom({20, 3}),
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}, {11, 10}}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}, {11, 10}}));
 
   // Then: only one item is eaten
   EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{11, 10}, {20, 3}}));
@@ -300,8 +301,8 @@ TEST(ClassicArenaAuthority, DoesNotFeedDeadSnake) {
   // When: the arena steps with food under a dead snake's head
   State state = classic_arena_authority::tick(
       makeNoRandom(),
-      makeArena({{PLAYER_A, snake_model::kill(snake_model::initial(Point{10, 10}, Direction::RIGHT, 1))},
-                 {PLAYER_B, snake_model::initial(Point{30, 15}, Direction::RIGHT, 3)}},
+      makeArena({{PLAYER_A, snake_authority::kill(snake_authority::initial(Point{10, 10}, Direction::RIGHT, 1))},
+                 {PLAYER_B, snake_authority::initial(Point{30, 15}, Direction::RIGHT, 3)}},
                 {{10, 10}}));
 
   // Then: nothing is scored
@@ -313,17 +314,17 @@ TEST(ClassicArenaAuthority, DoesNotFeedDeadSnake) {
 /// @brief Ensures that biting yourself is fatal and costs points
 TEST(ClassicArenaAuthority, KillsSelfBitingSnake) {
   // Given: player A is steered into its own tail
-  State state = makeArena(
-      {{PLAYER_A, makeSnakeAboutToBiteItself()}, {PLAYER_B, snake_model::initial(Point{30, 15}, Direction::RIGHT, 3)}},
-      {});
+  State state = makeArena({{PLAYER_A, makeSnakeAboutToBiteItself()},
+                           {PLAYER_B, snake_authority::initial(Point{30, 15}, Direction::RIGHT, 3)}},
+                          {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
 
   // When: the arena steps
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: it dies and loses ten points
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_A)));
-  EXPECT_TRUE(snake_model::alive(state.snakes.at(PLAYER_B)));
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_A)));
+  EXPECT_TRUE(snake_authority::alive(state.snakes.at(PLAYER_B)));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, 0}}));
 }
 
@@ -336,16 +337,16 @@ TEST(ClassicArenaAuthority, CutsBittenTailOfPlayerB) {
   // A moves DOWN from (7,4) to (7,5); B moves RIGHT to body (11,5) (10,5) (9,5) (8,5) (7,5)
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{7, 4}, Direction::DOWN, 3)},
-                                               {PLAYER_B, snake_model::initial(Point{10, 5}, Direction::RIGHT, 5)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{7, 4}, Direction::DOWN, 3)},
+                                               {PLAYER_B, snake_authority::initial(Point{10, 5}, Direction::RIGHT, 5)}},
                                               {}));
 
   // Then: player B is cut and player A eats the first cut segment
-  EXPECT_TRUE(snake_model::alive(state.snakes.at(PLAYER_A)));
-  EXPECT_TRUE(snake_model::alive(state.snakes.at(PLAYER_B)));
-  EXPECT_EQ(snake_model::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}, {9, 5}, {8, 5}}));
+  EXPECT_TRUE(snake_authority::alive(state.snakes.at(PLAYER_A)));
+  EXPECT_TRUE(snake_authority::alive(state.snakes.at(PLAYER_B)));
+  EXPECT_EQ(snake_authority::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}, {9, 5}, {8, 5}}));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 10}, {PLAYER_B, -10}}));
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_A)), 3u);
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 3u);
   EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{}));
 }
 
@@ -354,12 +355,12 @@ TEST(ClassicArenaAuthority, CutsBittenTailOfPlayerA) {
   // When: the arena steps with player B biting player A's tail
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{10, 5}, Direction::RIGHT, 5)},
-                                               {PLAYER_B, snake_model::initial(Point{7, 4}, Direction::DOWN, 3)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{10, 5}, Direction::RIGHT, 5)},
+                                               {PLAYER_B, snake_authority::initial(Point{7, 4}, Direction::DOWN, 3)}},
                                               {}));
 
   // Then: player A is cut and player B eats the first cut segment
-  EXPECT_EQ(snake_model::tail(state.snakes.at(PLAYER_A)), (std::vector<Point>{{10, 5}, {9, 5}, {8, 5}}));
+  EXPECT_EQ(snake_authority::tail(state.snakes.at(PLAYER_A)), (std::vector<Point>{{10, 5}, {9, 5}, {8, 5}}));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, 10}}));
 }
 
@@ -369,12 +370,12 @@ TEST(ClassicArenaAuthority, KeepsRemainingCutSegmentsAsFood) {
   // A moves LEFT from (11,6) to (10,6); B moves UP to body (10,4) (10,5) (10,6) (10,7) (10,8)
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{11, 6}, Direction::LEFT, 3)},
-                                               {PLAYER_B, snake_model::initial(Point{10, 5}, Direction::UP, 5)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{11, 6}, Direction::LEFT, 3)},
+                                               {PLAYER_B, snake_authority::initial(Point{10, 5}, Direction::UP, 5)}},
                                               {}));
 
   // Then: the remaining cut segments stay as food
-  EXPECT_EQ(snake_model::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}}));
+  EXPECT_EQ(snake_authority::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}}));
   EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{10, 7}, {10, 8}}));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 10}, {PLAYER_B, -10}}));
 }
@@ -384,13 +385,13 @@ TEST(ClassicArenaAuthority, KillsBothSnakesInHeadOnCollision) {
   // When: the arena steps with a head-on approach
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{9, 5}, Direction::RIGHT, 2)},
-                                               {PLAYER_B, snake_model::initial(Point{11, 5}, Direction::LEFT, 2)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{9, 5}, Direction::RIGHT, 2)},
+                                               {PLAYER_B, snake_authority::initial(Point{11, 5}, Direction::LEFT, 2)}},
                                               {}));
 
   // Then: both die and their bodies become food
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_A)));
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_B)));
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_A)));
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_B)));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, -10}}));
   EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{10, 5}, {9, 5}, {11, 5}}));
 }
@@ -401,15 +402,15 @@ TEST(ClassicArenaAuthority, KillsBothSnakesInMutualTailBite) {
   // A moves DOWN from (5,5) to (5,6), B moves UP from (5,6) to (5,5): each head lands on the other's tail
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{5, 5}, Direction::DOWN, 4)},
-                                               {PLAYER_B, snake_model::initial(Point{5, 6}, Direction::UP, 4)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{5, 5}, Direction::DOWN, 4)},
+                                               {PLAYER_B, snake_authority::initial(Point{5, 6}, Direction::UP, 4)}},
                                               {}));
 
   // Then: both die and nothing is cut
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_A)));
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_B)));
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_A)), 4u);
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_B)), 4u);
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_A)));
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_B)));
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 4u);
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_B)), 4u);
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, -10}}));
 }
 
@@ -419,12 +420,12 @@ TEST(ClassicArenaAuthority, DoesNotCutDeadSnake) {
   // A moves DOWN from (7,4) onto the dead body (10,5) ... (6,5) of B
   State state = classic_arena_authority::tick(
       makeNoRandom(),
-      makeArena({{PLAYER_A, snake_model::initial(Point{7, 4}, Direction::DOWN, 3)},
-                 {PLAYER_B, snake_model::kill(snake_model::initial(Point{10, 5}, Direction::RIGHT, 5))}},
+      makeArena({{PLAYER_A, snake_authority::initial(Point{7, 4}, Direction::DOWN, 3)},
+                 {PLAYER_B, snake_authority::kill(snake_authority::initial(Point{10, 5}, Direction::RIGHT, 5))}},
                 {}));
 
   // Then: nothing is cut
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_B)), 5u);
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_B)), 5u);
   EXPECT_EQ(state.scores.at(PLAYER_B), 0);
 }
 
@@ -433,7 +434,7 @@ TEST(ClassicArenaAuthority, ResolvesSelfBiteBeforeSnakeVsSnake) {
   // Given: player A is steered into its own tail, which lies on player B
   // A's next head (4,5) is on its own tail and on B's body (4,8) (4,7) (4,6) (4,5) after B moves DOWN
   State state = makeArena(
-      {{PLAYER_A, makeSnakeAboutToBiteItself()}, {PLAYER_B, snake_model::initial(Point{4, 7}, Direction::DOWN, 4)}},
+      {{PLAYER_A, makeSnakeAboutToBiteItself()}, {PLAYER_B, snake_authority::initial(Point{4, 7}, Direction::DOWN, 4)}},
       {});
   state = classic_arena_authority::steer(state, steer(PLAYER_A, Direction::UP));
 
@@ -441,8 +442,8 @@ TEST(ClassicArenaAuthority, ResolvesSelfBiteBeforeSnakeVsSnake) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: only the self-bite counts
-  EXPECT_FALSE(snake_model::alive(state.snakes.at(PLAYER_A)));
-  EXPECT_EQ(snake_model::length(state.snakes.at(PLAYER_B)), 4u);
+  EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_A)));
+  EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_B)), 4u);
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, 0}}));
 }
 
@@ -452,9 +453,9 @@ namespace {
 
 // A dies in its next step by moving into its own tail; B stays far away
 State makeArenaWithSnakeAboutToDie() {
-  return makeArena(
-      {{PLAYER_A, makeSnakeAboutToBiteItself()}, {PLAYER_B, snake_model::initial(Point{30, 15}, Direction::RIGHT, 3)}},
-      {});
+  return makeArena({{PLAYER_A, makeSnakeAboutToBiteItself()},
+                    {PLAYER_B, snake_authority::initial(Point{30, 15}, Direction::RIGHT, 3)}},
+                   {});
 }
 
 }  // namespace
@@ -491,8 +492,8 @@ TEST(ClassicArenaAuthority, DropsNothingForAlreadyDeadSnake) {
   // When: the arena steps with an already dead snake
   State state = classic_arena_authority::tick(
       makeNoRandom(),
-      makeArena({{PLAYER_A, snake_model::kill(snake_model::initial(Point{10, 10}, Direction::RIGHT, 2))},
-                 {PLAYER_B, snake_model::initial(Point{30, 15}, Direction::RIGHT, 3)}},
+      makeArena({{PLAYER_A, snake_authority::kill(snake_authority::initial(Point{10, 10}, Direction::RIGHT, 2))},
+                 {PLAYER_B, snake_authority::initial(Point{30, 15}, Direction::RIGHT, 3)}},
                 {}));
 
   // Then: nothing is dropped
@@ -506,7 +507,8 @@ TEST(ClassicArenaAuthority, ReplenishesFoodUpToMinimum) {
   // When: the arena steps below the minimum food
   State state = classic_arena_authority::tick(
       makeScriptedRandom({1, 1, 2, 2, 3, 3}),
-      makeArenaWithExactFood({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{0, 1}, {0, 2}}));
+      makeArenaWithExactFood({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}},
+                             {{0, 1}, {0, 2}}));
 
   // Then: food is added up to the minimum
   EXPECT_EQ(state.food_items, (FoodItems{{0, 1}, {0, 2}, {1, 1}, {2, 2}, {3, 3}}));
@@ -517,7 +519,7 @@ TEST(ClassicArenaAuthority, DoesNotAddFoodAboveMinimum) {
   // When: the arena steps above the minimum food
   State state = classic_arena_authority::tick(
       makeNoRandom(),
-      makeArenaWithExactFood({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}},
+      makeArenaWithExactFood({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}},
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}}));
 
   // Then: no food is added
@@ -530,7 +532,7 @@ TEST(ClassicArenaAuthority, RetriesFoodPlacementOnSnakeCell) {
   // After moving, the snake occupies (11,10) (10,10) (9,10); first candidate (10,10) is retried
   State state = classic_arena_authority::tick(
       makeScriptedRandom({10, 10, 1, 1}),
-      makeArenaWithExactFood({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}},
+      makeArenaWithExactFood({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}},
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: placement is retried
@@ -543,7 +545,7 @@ TEST(ClassicArenaAuthority, RetriesFoodPlacementOnFoodCell) {
   // First candidate (0,1) already holds food -> retried with (0,5)
   State state = classic_arena_authority::tick(
       makeScriptedRandom({0, 1, 0, 5}),
-      makeArenaWithExactFood({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}},
+      makeArenaWithExactFood({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}},
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: placement is retried
@@ -561,7 +563,7 @@ TEST(ClassicArenaAuthority, PlacesNoFoodWhenNoCellIsFree) {
   }
   State state = classic_arena_authority::tick(
       makeScriptedRandom(draws),
-      makeArenaWithExactFood({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 1)}},
+      makeArenaWithExactFood({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 1)}},
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: no food is placed
@@ -572,7 +574,7 @@ TEST(ClassicArenaAuthority, PlacesNoFoodWhenNoCellIsFree) {
 TEST(ClassicArenaAuthority, KeepsFoodInPlaceWhenNoCellIsFree) {
   // Given: a reposition was requested
   State state = classic_arena_authority::requestFoodReposition(
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
 
   // When: the arena steps and all candidates are occupied
   // Draws: item index 0, then 100 candidates on existing food (51,0)
@@ -595,8 +597,8 @@ TEST(ClassicArenaAuthority, ReportsBiteBeforeEating) {
   // A bites B's tail and eats the first cut segment in the same step
   State state =
       classic_arena_authority::tick(makeNoRandom(),
-                                    makeArena({{PLAYER_A, snake_model::initial(Point{7, 4}, Direction::DOWN, 3)},
-                                               {PLAYER_B, snake_model::initial(Point{10, 5}, Direction::RIGHT, 5)}},
+                                    makeArena({{PLAYER_A, snake_authority::initial(Point{7, 4}, Direction::DOWN, 3)},
+                                               {PLAYER_B, snake_authority::initial(Point{10, 5}, Direction::RIGHT, 5)}},
                                               {}));
 
   // Then: the bite is reported before the eaten food
@@ -613,7 +615,7 @@ TEST(ClassicArenaAuthority, ReportsOnlyEventsOfLastStep) {
   // Given: a step with events was done
   State state = classic_arena_authority::tick(
       makeScriptedRandom({20, 3}),
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
 
   // When: the arena steps without incident
   state = classic_arena_authority::tick(makeNoRandom(), state);
@@ -630,7 +632,7 @@ TEST(ClassicArenaAuthority, ReportsOnlyEventsOfLastStep) {
 TEST(ClassicArenaAuthority, RepositionsRandomlySelectedFoodItemOnRequest) {
   // Given: a reposition was requested
   State state = classic_arena_authority::requestFoodReposition(
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
 
   // When: the arena steps
   // Draws: item index 1, then new position (40,7)
@@ -644,7 +646,7 @@ TEST(ClassicArenaAuthority, RepositionsRandomlySelectedFoodItemOnRequest) {
 TEST(ClassicArenaAuthority, RepositionsFoodOnlyOncePerRequest) {
   // Given: a requested reposition was applied
   State state = classic_arena_authority::requestFoodReposition(
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {}));
   state = classic_arena_authority::tick(makeScriptedRandom({0, 40, 7}), state);
 
   // When: the arena steps again
@@ -658,7 +660,7 @@ TEST(ClassicArenaAuthority, RepositionsFoodOnlyOncePerRequest) {
 TEST(ClassicArenaAuthority, RepositionsFoodAfterReplenishing) {
   // Given: a reposition was requested
   State state = classic_arena_authority::requestFoodReposition(
-      makeArena({{PLAYER_A, snake_model::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
+      makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}}));
 
   // When: the arena steps with food eaten
   // Draws: replenish one item at (20,3), then reposition index 4 (the replenished item) to (21,4)

@@ -4,7 +4,7 @@
 #include <chrono>
 #include <map>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 
 namespace snake {
 namespace orbital_frame {
@@ -55,14 +55,15 @@ CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors
   CellGrid cells(board.height, std::vector<Cell>(board.width));
 
   for (const auto& [player, route] : views.selected_routes) {
-    putRoute(cells, snake_model::head(views.arena.snakes.at(player)), route, board, CellRole::SELECTED_ROUTE, player);
+    putRoute(
+        cells, snake_authority::head(views.arena.snakes.at(player)), route, board, CellRole::SELECTED_ROUTE, player);
   }
   for (const auto& [player, route] : views.transmitted_routes) {
-    putRoute(cells, snake_model::head(views.arena.snakes.at(player)), route, board, CellRole::SENT_ROUTE, player);
+    putRoute(cells, snake_authority::head(views.arena.snakes.at(player)), route, board, CellRole::SENT_ROUTE, player);
   }
   for (const auto& [player, active] : views.arena.active) {
     putRoute(cells,
-             snake_model::head(views.arena.snakes.at(player)),
+             snake_authority::head(views.arena.snakes.at(player)),
              active.remaining_route,
              board,
              CellRole::ACTIVE_ROUTE,
@@ -81,12 +82,12 @@ CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors
     put(cells, active.target, Cell{CellRole::TARGET, player});
   }
   for (const auto& [player, snake] : views.arena.snakes) {
-    for (const Point& segment : snake_model::tail(snake)) {
+    for (const Point& segment : snake_authority::tail(snake)) {
       put(cells, segment, Cell{CellRole::SNAKE_BODY, player});
     }
     put(cells,
-        snake_model::head(snake),
-        Cell{snake_model::alive(snake) ? CellRole::SNAKE_HEAD : CellRole::DEAD_HEAD, player});
+        snake_authority::head(snake),
+        Cell{snake_authority::alive(snake) ? CellRole::SNAKE_HEAD : CellRole::DEAD_HEAD, player});
   }
   for (const auto& [player, cursor] : cursors) {
     put(cells, cursor, Cell{CellRole::CURSOR, player});
@@ -102,7 +103,7 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player, const std::ma
     panel.chain = score->second.chain;
     panel.next_handover = score->second.next_handover;
   }
-  panel.alive = snake_model::alive(views.arena.snakes.at(player));
+  panel.alive = snake_authority::alive(views.arena.snakes.at(player));
   if (auto active = views.arena.active.find(player); active != views.arena.active.end()) {
     panel.executing_target = active->second.target;
   }

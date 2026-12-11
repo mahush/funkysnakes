@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "domain/common/players.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "domain/common/snake_predicates.hpp"
 
 namespace snake {
@@ -20,7 +20,7 @@ PerPlayerAliveStates extractAliveStates(const PerPlayerSnakes& snakes) {
   PerPlayerAliveStates alive_states;
   std::transform(
       snakes.begin(), snakes.end(), std::inserter(alive_states, alive_states.begin()), [](const auto& entry) {
-        return std::make_pair(entry.first, snake_model::alive(entry.second));
+        return std::make_pair(entry.first, snake_authority::alive(entry.second));
       });
   return alive_states;
 }
@@ -35,7 +35,7 @@ std::tuple<PerPlayerSnakes, PerPlayerScores> addPlayer(PlayerId player_id,
                                                        int snake_length,
                                                        PerPlayerSnakes snakes,
                                                        PerPlayerScores scores) {
-  snakes[player_id] = snake_model::initial(start_position, initial_direction, snake_length);
+  snakes[player_id] = snake_authority::initial(start_position, initial_direction, snake_length);
   scores[player_id] = 0;
   return {std::move(snakes), std::move(scores)};
 }
@@ -43,8 +43,8 @@ std::tuple<PerPlayerSnakes, PerPlayerScores> addPlayer(PlayerId player_id,
 void requireValidStartLayout(const PerPlayerSnakes& snakes, const Board& board) {
   std::set<std::pair<int, int>> occupied;
   for (const auto& [player, snake] : snakes) {
-    std::vector<Point> segments = snake_model::tail(snake);
-    segments.push_back(snake_model::head(snake));
+    std::vector<Point> segments = snake_authority::tail(snake);
+    segments.push_back(snake_authority::head(snake));
     for (const Point& segment : segments) {
       if (segment.x < 0 || segment.x >= board.width || segment.y < 0 || segment.y >= board.height) {
         throw std::invalid_argument{"snake of " + player + " does not lie wholly on the board"};
@@ -65,18 +65,18 @@ PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
                            const FoodItems& food_items,
                            const PerPlayerDirection& consumed_directions) {
   for (auto& [player_id, snake] : snakes) {
-    if (!snake_model::alive(snake)) continue;
+    if (!snake_authority::alive(snake)) continue;
 
     auto dir_it = consumed_directions.find(player_id);
-    Direction dir = (dir_it != consumed_directions.end()) ? dir_it->second : snake_model::currentDirection(snake);
+    Direction dir = (dir_it != consumed_directions.end()) ? dir_it->second : snake_authority::currentDirection(snake);
 
-    Point next_head = snake_model::nextHead(snake, dir, board);
+    Point next_head = snake_authority::nextHead(snake, dir, board);
     bool is_eating = std::find(food_items.begin(), food_items.end(), next_head) != food_items.end();
 
     if (is_eating) {
-      snake = snake_model::grow(snake, dir, board);
+      snake = snake_authority::grow(snake, dir, board);
     } else {
-      snake = snake_model::move(snake, dir, board);
+      snake = snake_authority::move(snake, dir, board);
     }
   }
 
@@ -87,8 +87,8 @@ namespace {
 
 // Appends a snake's complete body (head first) to the dropped segments
 std::vector<Point> appendBody(std::vector<Point> segments, const Snake& snake) {
-  segments.push_back(snake_model::head(snake));
-  segments.insert(segments.end(), snake_model::tail(snake).begin(), snake_model::tail(snake).end());
+  segments.push_back(snake_authority::head(snake));
+  segments.insert(segments.end(), snake_authority::tail(snake).begin(), snake_authority::tail(snake).end());
   return segments;
 }
 
@@ -96,8 +96,8 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleSelfBites
   CollisionEvents events;
   std::vector<Point> dropped_segments;
   for (auto& [player_id, snake] : snakes) {
-    if (snake_model::alive(snake) && snakeBitesItself(snake)) {
-      snake = snake_model::kill(snake);
+    if (snake_authority::alive(snake) && snakeBitesItself(snake)) {
+      snake = snake_authority::kill(snake);
       events.push_back(SelfBitten{player_id});
       dropped_segments = appendBody(std::move(dropped_segments), snake);
     }
@@ -127,24 +127,24 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
   Snake& snake_a = it1->second;
   Snake& snake_b = it2->second;
 
-  if (!snake_model::alive(snake_a) || !snake_model::alive(snake_b)) {
+  if (!snake_authority::alive(snake_a) || !snake_authority::alive(snake_b)) {
     return {snakes, events, dropped_segments};
   }
 
   if (bothBiteEachOther(snake_a, snake_b)) {
-    snake_a = snake_model::kill(snake_a);
-    snake_b = snake_model::kill(snake_b);
+    snake_a = snake_authority::kill(snake_a);
+    snake_b = snake_authority::kill(snake_b);
     events.push_back(MutualBite{PLAYER_A, PLAYER_B});
     dropped_segments = appendBody(std::move(dropped_segments), snake_a);
     dropped_segments = appendBody(std::move(dropped_segments), snake_b);
   } else if (firstBitesSecond(snake_a, snake_b)) {
     events.push_back(Bitten{PLAYER_B, PLAYER_A});
-    auto [new_snake, cut] = snake_model::cutAt(snake_b, snake_model::head(snake_a));
+    auto [new_snake, cut] = snake_authority::cutAt(snake_b, snake_authority::head(snake_a));
     snake_b = new_snake;
     dropped_segments.insert(dropped_segments.end(), cut.begin(), cut.end());
   } else if (firstBitesSecond(snake_b, snake_a)) {
     events.push_back(Bitten{PLAYER_A, PLAYER_B});
-    auto [new_snake, cut] = snake_model::cutAt(snake_a, snake_model::head(snake_b));
+    auto [new_snake, cut] = snake_authority::cutAt(snake_a, snake_authority::head(snake_b));
     snake_a = new_snake;
     dropped_segments.insert(dropped_segments.end(), cut.begin(), cut.end());
   }
@@ -181,8 +181,8 @@ std::optional<Point> generateRandomFoodPosition(const Board& board,
 
     bool occupied_by_snake = std::any_of(snakes.begin(), snakes.end(), [&candidate](const auto& entry) {
       const Snake& snake = entry.second;
-      const std::vector<Point>& tail = snake_model::tail(snake);
-      return snake_model::head(snake) == candidate || std::find(tail.begin(), tail.end(), candidate) != tail.end();
+      const std::vector<Point>& tail = snake_authority::tail(snake);
+      return snake_authority::head(snake) == candidate || std::find(tail.begin(), tail.end(), candidate) != tail.end();
     });
     bool occupied_by_food = containsPoint(food_items, candidate);
 
@@ -204,9 +204,9 @@ FoodItems dropSegmentsAsFood(FoodItems food_items, const std::vector<Point>& dro
 std::tuple<FoodItems, std::vector<FoodEaten>> handleFoodEating(FoodItems food_items, const PerPlayerSnakes& snakes) {
   std::vector<FoodEaten> events;
   for (const auto& [player_id, snake] : snakes) {
-    if (!snake_model::alive(snake)) continue;
+    if (!snake_authority::alive(snake)) continue;
 
-    auto it = std::find(food_items.begin(), food_items.end(), snake_model::head(snake));
+    auto it = std::find(food_items.begin(), food_items.end(), snake_authority::head(snake));
 
     if (it != food_items.end()) {
       food_items.erase(it);

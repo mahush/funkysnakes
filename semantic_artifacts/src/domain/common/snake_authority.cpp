@@ -1,9 +1,9 @@
 #include <algorithm>
 
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 
 namespace snake {
-namespace snake_model {
+namespace snake_authority {
 
 namespace {
 
@@ -133,5 +133,5 @@ Snake kill(Snake s) {
   return s;
 }
 
-}  // namespace snake_model
+}  // namespace snake_authority
 }  // namespace snake

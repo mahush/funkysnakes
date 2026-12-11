@@ -19,7 +19,7 @@
 #include <variant>
 #include <vector>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/orbital_game_domain_application_test_access.hpp"
 #include "orbital_lanes.hpp"
@@ -48,7 +48,7 @@ using game_boundary::Views;
 auto viewedOutcome(const Views& views) {
   std::map<PlayerId, Point> heads;
   for (const auto& [player, snake] : views.arena.snakes) {
-    heads[player] = snake_model::head(snake);
+    heads[player] = snake_authority::head(snake);
   }
   std::map<PlayerId, Point> targets;
   for (const auto& [player, active] : views.arena.active) {
@@ -323,12 +323,12 @@ TEST_F(OrbitalGameDomainApplication, StartsOnSquareBoardWithSnakesSideBySide) {
   // Then: the board is 28x28 and both snakes start with seven segments heading right, five rows apart
   EXPECT_EQ(arena().board.width, 28);
   EXPECT_EQ(arena().board.height, 28);
-  EXPECT_EQ(snake_model::head(arena().snakes.at(PLAYER_A)), (Point{6, 11}));
-  EXPECT_EQ(snake_model::head(arena().snakes.at(PLAYER_B)), (Point{6, 16}));
-  EXPECT_EQ(snake_model::length(arena().snakes.at(PLAYER_A)), 7u);
-  EXPECT_EQ(snake_model::length(arena().snakes.at(PLAYER_B)), 7u);
-  EXPECT_EQ(snake_model::currentDirection(arena().snakes.at(PLAYER_A)), Direction::RIGHT);
-  EXPECT_EQ(snake_model::currentDirection(arena().snakes.at(PLAYER_B)), Direction::RIGHT);
+  EXPECT_EQ(snake_authority::head(arena().snakes.at(PLAYER_A)), (Point{6, 11}));
+  EXPECT_EQ(snake_authority::head(arena().snakes.at(PLAYER_B)), (Point{6, 16}));
+  EXPECT_EQ(snake_authority::length(arena().snakes.at(PLAYER_A)), 7u);
+  EXPECT_EQ(snake_authority::length(arena().snakes.at(PLAYER_B)), 7u);
+  EXPECT_EQ(snake_authority::currentDirection(arena().snakes.at(PLAYER_A)), Direction::RIGHT);
+  EXPECT_EQ(snake_authority::currentDirection(arena().snakes.at(PLAYER_B)), Direction::RIGHT);
 }
 
 /// @brief One Domain Application plays one game; a start while it runs must not silently replace it
@@ -406,7 +406,7 @@ TEST_F(OrbitalGameDomainApplication, LosesPointsOfOrderInterruptedByReplacement)
   EXPECT_EQ(executingOrderOf(PLAYER_A), g);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 0);
   EXPECT_EQ(scoreOf(PLAYER_A).held, 0);
-  EXPECT_EQ(snake_model::length(arena().snakes.at(PLAYER_A)), 5U);
+  EXPECT_EQ(snake_authority::length(arena().snakes.at(PLAYER_A)), 5U);
 }
 
 /// @brief Changing one's mind costs nothing until the replacement actually activates
@@ -1107,8 +1107,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAgainAfterItsReportFail
 
   // Then: A is shown the view from step 0 on, followed by the prospect the failed report did not reach
   EXPECT_EQ(player_a.calls, (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated"}));
-  EXPECT_EQ(player_a.selection_view,
-            (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
+  EXPECT_EQ(player_a.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 
 /// @brief A prospect is reported only when it changes, so one whose report failed is reported with the next input
@@ -1178,7 +1177,7 @@ TEST_F(OrbitalGameDomainApplication, ResumesFromBeforeAdvanceThatAnOwnerFailed) 
   EXPECT_EQ(shared_screen.steps.front().step, StepId{2});
   EXPECT_EQ(shared_screen.steps.back().step, StepId{3});
   EXPECT_EQ(shared_screen.views->arena.step, StepId{3});
-  EXPECT_EQ(snake_model::length(shared_screen.views->arena.snakes.at(PLAYER_A)), 4U);
+  EXPECT_EQ(snake_authority::length(shared_screen.views->arena.snakes.at(PLAYER_A)), 4U);
 }
 
 /// @subsection shared screen

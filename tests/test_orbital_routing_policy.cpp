@@ -4,7 +4,7 @@
 
 #include <vector>
 
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "domain/orbital/routing_policy.hpp"
 #include "test_printers.hpp"
 
@@ -121,19 +121,19 @@ class RoutingPolicyReach : public ::testing::TestWithParam<ReachCase> {};
 
 }  // namespace
 
-/// @brief The Arena Authority executes routes with the snake model, which ignores reversals for longer snakes
+/// @brief The Arena Authority executes routes with the Snake Authority, which ignores reversals for longer snakes
 TEST_P(RoutingPolicyReach, LeadsLongSnakeToTarget) {
   // Given: a snake of length four heading in some direction
-  snake_model::Snake snake = snake_model::initial(Point{3, 3}, GetParam().heading, 4);
+  snake_authority::Snake snake = snake_authority::initial(Point{3, 3}, GetParam().heading, 4);
 
   // When: the snake follows a planned route move by move
   Route route = routing_policy::planRoute(Point{3, 3}, GetParam().heading, GetParam().target, Board{7, 6});
   for (Direction move : route) {
-    snake = snake_model::move(snake, move, Board{7, 6});
+    snake = snake_authority::move(snake, move, Board{7, 6});
   }
 
   // Then: its head ends on the target
-  EXPECT_EQ(snake_model::head(snake), GetParam().target);
+  EXPECT_EQ(snake_authority::head(snake), GetParam().target);
 }
 
 INSTANTIATE_TEST_SUITE_P(TargetsAroundTheHead,

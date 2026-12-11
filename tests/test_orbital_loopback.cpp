@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "orbital_loopback/host_composition.hpp"
@@ -64,10 +64,10 @@ struct DirectDownlink : placement_link::HostToPhone {
 auto makeComparableViews(const Views& views) {
   std::map<PlayerId, std::tuple<Point, std::vector<Point>, Direction, bool>> snakes;
   for (const auto& [player, snake] : views.arena.snakes) {
-    snakes[player] = {snake_model::head(snake),
-                      snake_model::tail(snake),
-                      snake_model::currentDirection(snake),
-                      snake_model::alive(snake)};
+    snakes[player] = {snake_authority::head(snake),
+                      snake_authority::tail(snake),
+                      snake_authority::currentDirection(snake),
+                      snake_authority::alive(snake)};
   }
   std::map<PlayerId, std::pair<Point, std::vector<Direction>>> executing;
   for (const auto& [player, active] : views.arena.active) {

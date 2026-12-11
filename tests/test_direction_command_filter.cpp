@@ -6,7 +6,7 @@
 
 #include "domain/classic/direction_command_filter.hpp"
 #include "domain/classic/game_boundary.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "snake/game_messages.hpp"
 
 namespace snake {
@@ -15,7 +15,9 @@ namespace {
 
 DirectionCommand steer(const PlayerId& player_id, Direction dir) { return DirectionCommand{player_id, dir}; }
 
-PerPlayerSnakes oneSnake(Direction heading) { return {{PLAYER_A, snake_model::initial(Point{10, 10}, heading, 5)}}; }
+PerPlayerSnakes oneSnake(Direction heading) {
+  return {{PLAYER_A, snake_authority::initial(Point{10, 10}, heading, 5)}};
+}
 
 /**
  * @brief Read all queued turns of a player by draining a copy of the filter state
@@ -141,8 +143,8 @@ TEST(DirectionCommandFilter, RejectsTurnOfUnknownPlayer) {
 namespace {
 
 PerPlayerSnakes makeTwoSnakes() {
-  return {{PLAYER_A, snake_model::initial(Point{10, 5}, Direction::RIGHT, 5)},
-          {PLAYER_B, snake_model::initial(Point{10, 15}, Direction::RIGHT, 5)}};
+  return {{PLAYER_A, snake_authority::initial(Point{10, 5}, Direction::RIGHT, 5)},
+          {PLAYER_B, snake_authority::initial(Point{10, 15}, Direction::RIGHT, 5)}};
 }
 
 }  // namespace
