@@ -20,7 +20,7 @@ namespace {
 // An ended order's held points are banked or dropped as the Scoring Policy decides for its end reason
 Scores settleOrder(Scores scores, const PlayerId& player, OrderNumber order, EndReason reason) {
   std::optional<int> held;
-  std::tie(scores, held) = mechanics::takeHeld(std::move(scores), player, order);
+  std::tie(scores.held, held) = containers::takeEntry(std::move(scores.held), player, order);
   if (!held) {
     return scores;
   }
@@ -50,7 +50,7 @@ Scores scoreEvents(Scores scores, const ArenaEvents& events) {
 
 // Conclusion ends the round: every order still holding points ends with it
 Scores settleAtConclusion(Scores scores) {
-  for (const auto& [player, order] : mechanics::heldOrders(scores)) {
+  for (const auto& [player, order] : containers::nestedKeysOf(scores.held)) {
     scores = settleOrder(std::move(scores), player, order, EndReason::ROUND_ENDED);
   }
   return scores;
