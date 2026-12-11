@@ -684,9 +684,10 @@ bool mayBeCutOff(const OrderRecord& record, const ConcludingStep& concluding) {
   return concluding.includes(stepOf(record));
 }
 
-// A player's records on both shared screens: the realization's from the concluding step on are set aside, and so are
-// the reference's counterparts of the records the player's device made last and the realization's shared screen never
-// showed, as far as the conclusion may have cut them off; a record never shown before a shown one was skipped
+// A player's records on both shared screens: the realization's from the concluding step on are set aside if the
+// player's device made them, and so are the reference's counterparts of the records the player's device made last and
+// the realization's shared screen never showed, as far as the conclusion may have cut them off; a record never shown
+// before a shown one was skipped
 Comparison compareSharedScreenRecords(const PlayerId& player,
                                       const SharedScreenObservations& reference,
                                       const SharedScreenObservations& realization,
@@ -732,7 +733,8 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
   }
   Lines records;
   for (const OrderRecord& record : shownRecordsOf(realization, player)) {
-    if (concluding.includes(stepOf(record))) {
+    const bool made_by_device = std::find(device.records.begin(), device.records.end(), record) != device.records.end();
+    if (concluding.includes(stepOf(record)) && made_by_device) {
       comparison.set_aside.push_back("shared screen: " + describe(record));
     } else {
       records.push_back(describe(record));

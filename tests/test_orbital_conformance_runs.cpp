@@ -1234,6 +1234,27 @@ TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutDeviceAsDivergence
       << joinedLines(comparison.divergences);
 }
 
+/// @brief A record from the concluding step on is set aside only as a device's own, so one of a player without a device
+///        still diverges
+TEST(OrbitalConformanceRuns, ReportsRecordFromConcludingStepShownOfPlayerWithoutDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose shared screen also showed A's first transmission record as if
+  //        of a third player without a device, made in the concluding step
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  const StepId concluding = realization.shared_screen.steps.back().step;
+  OrderTransmitted record = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
+  record.player = "Player C";
+  record.transmitted_at = concluding;
+  realization.shared_screen.records.push_back(ShownRecord{record, concluding});
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the shared screen's records of that player diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, records, Player C"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
 }  // namespace loopback
 }  // namespace orbital
 }  // namespace snake

@@ -48,12 +48,12 @@ namespace loopback {
  *
  * Shared screen's end:
  * - Submission and transmission records: per player, in one order across both kinds, equal; the realization's from
- *   step C on are set aside. The realization's shared screen shows each record a device made. Records it never showed
- *   are acceptable only as the device's last ones, cut off by the conclusion: a submission record of step C - 1 or
- *   later, as under the timing contract a record arrives within a step interval of being made, and a transmission
- *   record from step C on, as it has no step left to take part in; their counterparts on the reference's shared
- *   screen are set aside. Without a conclusion, none is cut off. Another record never shown diverges, and one never
- *   shown before a shown one of the same device was skipped.
+ *   step C on are set aside if the player's device made them. The realization's shared screen shows each record a
+ *   device made. Records it never showed are acceptable only as the device's last ones, cut off by the conclusion: a
+ *   submission record of step C - 1 or later, as under the timing contract a record arrives within a step interval of
+ *   being made, and a transmission record from step C on, as it has no step left to take part in; their counterparts
+ *   on the reference's shared screen are set aside. Without a conclusion, none is cut off. Another record never shown
+ *   diverges, and one never shown before a shown one of the same device was skipped.
  * - Transmission records shown in time: the realization's shared screen shows each before the step it is scheduled
  *   to take part in (Transmission Schedule Policy); one it shows only after that step, or never shows by a scheduled
  *   step up to C, diverges.
