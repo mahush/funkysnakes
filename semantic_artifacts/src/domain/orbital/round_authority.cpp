@@ -70,8 +70,6 @@ Result decideResult(const PerPlayerScores& banked) {
   return Result{tied ? std::nullopt : leader};
 }
 
-using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
-
 // How a player's order executed, as far as the observed steps tell
 struct Execution {
   StepId activated_at;
@@ -213,25 +211,32 @@ Chain deriveChain(const PlayerId& player,
   return derivation.chain;
 }
 
+// Handovers of the derived chain that the known chain did not count, or counted differently
+std::vector<HandoverGranted> newlyGranted(const Chain& known, const Chain& derived) {
+  std::vector<HandoverGranted> granted;
+  for (const auto& [order, handover] : derived.handovers) {
+    auto counted = known.handovers.find(order);
+    if (counted == known.handovers.end() || !(counted->second == handover)) {
+      granted.push_back(handover);
+    }
+  }
+  return granted;
+}
+
 // Re-derive every player's chain from the known histories, bank the change of their bonus and report the
 // handovers counted for the first time
 std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGranted>> bankHandovers(
     PerPlayerScores banked,
     std::map<PlayerId, Chain> chains,
-    const Transmissions& transmissions,
+    const mechanics::Transmissions& transmissions,
     const std::vector<ObservedStep>& steps) {
   std::vector<HandoverGranted> granted;
   for (auto& [player, score] : banked) {
-    auto transmitted = transmissions.find(player);
-    const Chain derived = deriveChain(
-        player, transmitted == transmissions.end() ? std::vector<OrderTransmitted>{} : transmitted->second, steps);
+    const Chain derived = deriveChain(player, mechanics::transmissionsOf(transmissions, player), steps);
     Chain& chain = chains[player];
     score += derived.bonus_banked - chain.bonus_banked;
-    for (const auto& [order, handover] : derived.handovers) {
-      auto known = chain.handovers.find(order);
-      if (known == chain.handovers.end() || !(known->second == handover)) {
-        granted.push_back(handover);
-      }
+    for (const HandoverGranted& handover : newlyGranted(chain, derived)) {
+      granted.push_back(handover);
     }
     chain = derived;
   }
