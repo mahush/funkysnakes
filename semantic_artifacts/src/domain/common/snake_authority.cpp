@@ -1,6 +1,6 @@
-#include <algorithm>
+#include "domain/common/snake_authority.hpp"
 
-#include "domain/common/snake_authority_evolve.hpp"
+#include <algorithm>
 
 namespace snake {
 namespace snake_authority {

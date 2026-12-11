@@ -4,7 +4,7 @@
 
 #include "arena_authority_mechanics.hpp"
 #include "domain/common/game_logic.hpp"
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/orbital/food_policy.hpp"
 #include "domain/orbital/routing_policy.hpp"
 #include "funkypipes/bind_front.hpp"

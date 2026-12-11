@@ -18,7 +18,7 @@
 #include "domain/classic/classic_arena_authority.hpp"
 #include "domain/classic/food_policy.hpp"
 #include "domain/classic/game_boundary.hpp"
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "snake/game_messages.hpp"
 #include "test_printers.hpp"
 

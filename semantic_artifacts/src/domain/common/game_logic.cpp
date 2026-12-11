@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "domain/common/players.hpp"
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/common/snake_predicates.hpp"
 
 namespace snake {
