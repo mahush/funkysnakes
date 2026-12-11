@@ -119,8 +119,7 @@ Chain deriveChain(const PlayerId& player,
   Chain chain;
   std::map<OrderNumber, int> held_bonuses;  // Handover bonus held per handing over order until it ends
   std::map<OrderNumber, Execution> executions;
-  std::optional<OrderNumber> executed_last;                      // The player's order that executed most recently
-  std::map<OrderNumber, std::optional<Execution>> predecessors;  // Predecessor of each order when it activated
+  std::optional<OrderNumber> executed_last;  // The player's order that executed most recently
   for (const ObservedStep& step : steps) {
     for (const ActivationOutcome& outcome : step.activations) {
       const auto* activated = std::get_if<OrderActivated>(&outcome);
@@ -132,7 +131,6 @@ Chain deriveChain(const PlayerId& player,
       if (!activated->replaced && executed_last) {
         predecessor = executions.at(*executed_last);
       }
-      predecessors[activated->order] = predecessor;
       // Taking over is where a handover is decided; its bonus is held until the order ends
       if (handsOver(transmissions.at(activated->order), predecessor)) {
         ++chain.length;
