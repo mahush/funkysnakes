@@ -24,10 +24,9 @@ namespace phone_fact_reception_authority {
  * superseded is the Transmission Participation Policy's answer. What differs from a transmission taking part in its
  * scheduled step is reported: as a deviation, or as a refusal.
  *
- * It relies on the transport guarantee: each of a phone's facts, its submission and transmission records, arrives at
- * most once, and each phone's facts arrive in the order the phone sent them. Delay is not limited, and facts of
- * different phones may arrive in any order. A transport that resends, for instance after a reconnect, does not keep
- * the guarantee by itself.
+ * It relies on the Link Delivery Guarantee for a phone's facts, its submission and transmission records: those that
+ * arrived are the beginning of what the phone sent, each once and in order; facts of different phones arrive in any
+ * order.
  *
  * It owns no selection (Order Selection Authority), decides no activation (Arena Authority) and no points (Round
  * Authority), and keeps no outcome of an order it handed over.
@@ -138,8 +137,8 @@ State startRound(State state);
  * While the round runs, the transmission waits for its step, whether it arrives early, in time or late. Before the
  * start and after the conclusion it changes nothing.
  *
- * Admitted input: transmissions of one round, as the transport guarantee delivers them; in any order across players and
- * relative to the released steps.
+ * Admitted input: transmissions of one round, as the Link Delivery Guarantee delivers them; in any order across players
+ * and relative to the released steps.
  *
  * @param state Current reception state
  * @param transmitted The transmission that arrived
@@ -187,7 +186,7 @@ std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state);
  * The record takes effect only while the round runs. The Authority keeps no submission, so receiving one leaves the
  * state as it is.
  *
- * Admitted input: submission records of one round, as the transport guarantee delivers them.
+ * Admitted input: submission records of one round, as the Link Delivery Guarantee delivers them.
  *
  * @param state Current reception state
  * @param submitted The submission record that arrived
