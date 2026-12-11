@@ -18,24 +18,16 @@ namespace {
 
 // An ended order's held points are banked or dropped as the Scoring Policy decides for its end reason
 Scores settleOrder(Scores scores, const PlayerId& player, OrderNumber order, EndReason reason) {
-  auto player_held = scores.held.find(player);
-  if (player_held == scores.held.end()) {
-    return scores;
-  }
-  auto it = player_held->second.find(order);
-  if (it == player_held->second.end()) {
+  std::optional<int> held;
+  std::tie(scores, held) = mechanics::takeHeld(std::move(scores), player, order);
+  if (!held) {
     return scores;
   }
   switch (scoring_policy::settlementOf(reason)) {
     case scoring_policy::Settlement::BANK:
-      scores.banked[player] += it->second;
-      break;
+      return mechanics::applyEffect(std::move(scores), scoring_policy::Bank{player, *held});
     case scoring_policy::Settlement::DROP:
-      break;
-  }
-  player_held->second.erase(it);
-  if (player_held->second.empty()) {
-    scores.held.erase(player_held);
+      return scores;
   }
   return scores;
 }
@@ -57,13 +49,7 @@ Scores scoreEvents(Scores scores, const ArenaEvents& events) {
 
 // Conclusion ends the round: every order still holding points ends with it
 Scores settleAtConclusion(Scores scores) {
-  std::vector<std::pair<PlayerId, OrderNumber>> executing;
-  for (const auto& [player, player_held] : scores.held) {
-    for (const auto& [order, points] : player_held) {
-      executing.emplace_back(player, order);
-    }
-  }
-  for (const auto& [player, order] : executing) {
+  for (const auto& [player, order] : mechanics::heldOrders(scores)) {
     scores = settleOrder(std::move(scores), player, order, EndReason::ROUND_ENDED);
   }
   return scores;
