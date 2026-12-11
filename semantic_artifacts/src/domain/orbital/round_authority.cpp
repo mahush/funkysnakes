@@ -77,6 +77,7 @@ Result decideResult(const PerPlayerScores& banked) {
 
 // How a player's order executed, as far as the observed steps tell
 struct Execution {
+  OrderNumber order;
   StepId activated_at;
   std::optional<StepId> ended_at;
   std::optional<EndReason> end_reason;
@@ -102,17 +103,17 @@ bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>
 struct Derivation {
   Chain chain;
   std::map<OrderNumber, int> held_bonuses;  // Handover bonus held per handing over order until it ends
-  std::map<OrderNumber, Execution> executions;
-  std::optional<OrderNumber> executed_last;  // The player's order that executed most recently
+  // The player's order that executed most recently, the only one a successor can hand over from
+  std::optional<Execution> last_execution;
 };
 
 // An order activating over an executing one interrupts it, so it has no completed predecessor; otherwise its
 // predecessor is the order that executed last
 std::optional<Execution> predecessorOf(const Derivation& derivation, const OrderActivated& activated) {
-  if (activated.replaced || !derivation.executed_last) {
+  if (activated.replaced) {
     return std::nullopt;
   }
-  return derivation.executions.at(*derivation.executed_last);
+  return derivation.last_execution;
 }
 
 // A broken chain starts over, and no completion is open for a successor to hand over from
@@ -123,10 +124,9 @@ Derivation breakChain(Derivation derivation) {
 }
 
 Derivation recordEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
-  auto execution = derivation.executions.find(ended.order);
-  if (execution != derivation.executions.end()) {
-    execution->second.ended_at = at;
-    execution->second.end_reason = ended.reason;
+  if (derivation.last_execution && derivation.last_execution->order == ended.order) {
+    derivation.last_execution->ended_at = at;
+    derivation.last_execution->end_reason = ended.reason;
   }
   return derivation;
 }
@@ -159,8 +159,7 @@ Derivation followActivation(Derivation derivation,
   } else {
     derivation = breakChain(std::move(derivation));
   }
-  derivation.executions[activated.order] = Execution{at, std::nullopt, std::nullopt};
-  derivation.executed_last = activated.order;
+  derivation.last_execution = Execution{activated.order, at, std::nullopt, std::nullopt};
   derivation.chain.last_activation = at;
   derivation.chain.open_completion.reset();
   return derivation;
