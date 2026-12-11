@@ -37,8 +37,8 @@ namespace handover_authority {
  * Whether H hands over is decided when H activates: the handover then counts in the chain, is reported
  * as HandoverGranted and earns the
  * Scoring Policy's bonus for its position in it, held for H like its food points and settled with them when H ends,
- * as the Scoring Policy decides for H's end reason. H's completion opens the window for its own successor; any other
- * ending breaks the chain. An order activating without handing over, an
+ * as the Scoring Policy decides for H's end reason. H's completion opens the handover window for its own successor;
+ * any other ending breaks the chain. An order activating without handing over, an
  * interruption, the player's snake dying (whether or not an order was executing) and the end of the chains
  * break the chain; a rejected order never executed and changes nothing.
  * F's held bonus is settled by F's own ending and is not affected by its successor.
@@ -244,17 +244,18 @@ struct ProspectContext {
  *
  * The predecessor is the executing order, completing as expected, or else the last completed order
  * while its completion is open. A choice made now hands over if the opportunity of its submission is the
- * first opportunity after that completion (both Transmission Schedule Policy): the window. The
- * round concludes at the end of its duration (Pacing Policy) before anything is transmitted then, so a window whose
- * opportunity falls at or after that end offers nothing. A transmitted order waiting for activation takes over first,
- * so nothing chosen now hands over from the predecessor. A selection hands over only if it replaced none and was
- * submitted at or after the predecessor's activation, as for a counted handover.
+ * first opportunity after that completion (both Transmission Schedule Policy): the handover window. The
+ * round concludes at the end of its duration (Pacing Policy) before anything is transmitted then, so a handover
+ * window whose opportunity falls at or after that end offers nothing. A transmitted order waiting for activation takes
+ * over first, so nothing chosen now hands over from the predecessor. A selection hands over only if it replaced none
+ * and was submitted at or after the predecessor's activation, as for a counted handover.
  *
  * @param state Current chains
  * @param player The player
  * @param context The player's orders and current step as the other owners know them
- * @return NONE once the chains ended, for a player without a chain, outside the window and when nothing chosen now
- *         could hand over; CHOOSE_NOW in the window without a selection; SUCCESSOR_READY for a qualifying selection
+ * @return NONE once the chains ended, for a player without a chain, outside the handover window and when nothing
+ *         chosen now could hand over; CHOOSE_NOW in the handover window without a selection; SUCCESSOR_READY for a
+ *         qualifying selection
  */
 HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
 

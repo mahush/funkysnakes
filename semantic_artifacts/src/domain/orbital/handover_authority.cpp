@@ -98,8 +98,8 @@ Derivation followActivation(Derivation derivation,
   return derivation;
 }
 
-// An ending ends its order's execution and settles the order's handover bonus. Completion opens the window for a
-// successor's handover; any other ending breaks the chain
+// An ending ends its order's execution and settles the order's handover bonus. Completion opens the handover window
+// for a successor's handover; any other ending breaks the chain
 Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
   if (derivation.last_execution && derivation.last_execution->order == ended.order) {
     derivation.last_execution->ended_at = at;
