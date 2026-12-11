@@ -83,6 +83,13 @@ class RoleDeclarationTest(unittest.TestCase):
 
         self.assertEqual([d["id"] for d in declarations], ["x::a"])
 
+    def test_a_platform_guarantee_is_declared_like_an_owner(self):
+        header = "namespace a {\n/**\n * A guarantee\n *\n * @esa role Platform Guarantee\n */\n}\n"
+
+        declarations = self.declare(header, {(1, 7, "a")})
+
+        self.assertEqual([d["role"] for d in declarations], ["Platform Guarantee"])
+
     def test_a_second_role_for_the_same_namespace_is_refused(self):
         header = "namespace a {\n/**\n * @esa role Domain Policy\n */\n/**\n * @esa role Domain Authority\n */\n}\n"
 

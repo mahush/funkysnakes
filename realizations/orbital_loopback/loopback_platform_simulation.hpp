@@ -1,9 +1,14 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <functional>
+#include <map>
 #include <optional>
+#include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
@@ -21,10 +26,10 @@ namespace loopback {
  *
  * Platform code. It plays the host's step loop, the phones' opportunity timers and the players' taps, carries the
  * Platform Application's link messages, and supplies the host game clock and the randomness; every decision of the
- * product stays with the compositions and their owners. The timing contract (keepsTimingContract) is platform
- * semantics: it decides how the platform may behave for a run to give the Domain Application's observations. It is not
- * production code, but states the context in which production code runs. Every placement reads the same host game
- * clock: clock offsets between devices are not simulated.
+ * product stays with the compositions and their owners. The timing contract (keepsTimingContract) states when a run is
+ * to give the Domain Application's observations: the platform keeps the Timing Assumption, which states how late the
+ * platform may be, and the run meets the simulation's own conditions. Every placement reads the same host game clock:
+ * clock offsets between devices are not simulated.
  *
  * Everything happens as events of an EventQueue, each from a source (event_queue.hpp has the rule and its cases):
  * - The starting player's taps: the player starts the game at START_TIME on their phone. The host starts the game when
@@ -35,8 +40,8 @@ namespace loopback {
  *   lateness later.
  * - Each player's taps: a tap submits at its exact time.
  * - Each link, one per phone and direction: a message is delivered after a delay of its own. A source never goes back
- *   in time and keeps its order, so a link delivers its messages in the order they were sent and each once (transport
- *   guarantee), whatever the delays.
+ *   in time and keeps its order, so a link delivers its messages in the order they were sent and each once, whatever
+ *   the delays: it keeps the Link Delivery Guarantee.
  * Of events due at the same time, a TieBreaker picks the next: drawn from the variation seed, or following the picks
  * of an enumeration. A handover prospect the host tells a phone takes part in no tie: due at the same time as other
  * events, it arrives first. Its order against them changes no observation compared: the prospect changes nothing else
@@ -75,18 +80,40 @@ struct Timing {
 /**
  * @brief Whether a run keeps the timing contract, under which it is to give the Domain Application's observations
  *
- * Every transmission reaches the host before the step it takes part in: timer lateness and link delay stay below one
- * step interval. The start reaches the phones before the first tap the run plays. No delay is overridden, and the
- * integration is correct. The host's step loop stays less than a step interval late, so every step has its checkpoint.
+ * The timing is well formed and keeps the Timing Assumption with its largest lateness and delay, so every
+ * transmission reaches the host before its step and every step has its checkpoint. Beyond the assumption, the start
+ * reaches the phones before the first tap the run plays, no delay is overridden, and the integration is correct.
  */
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
+
+/**
+ * @brief One link of a run: the phone at its other end and the direction it carries
+ */
+struct LinkId {
+  PlayerId phone;
+  placement_link::LinkMessage::Direction direction;
+
+  bool operator<(const LinkId& other) const noexcept {
+    return std::tie(phone, direction) < std::tie(other.phone, other.direction);
+  }
+};
+
+/**
+ * @brief What one link carried, in the terms of the Link Delivery Guarantee
+ */
+struct LinkTraffic {
+  std::size_t sent{0};  // How many messages the link was given to send
+  std::vector<std::size_t>
+      delivered;  // For each message delivered, in order of delivery, its position in the order sent
+};
 
 /**
  * @brief What a run of the Platform Application did beside what its ends showed; never compared
  */
 struct PlatformDiagnosis {
-  Record host;                        // What the host recorded beside its reports
-  std::vector<std::string> link_log;  // When each link message was sent and delivered
+  Record host;                          // What the host recorded beside its reports
+  std::vector<std::string> link_log;    // When each link message was sent and delivered
+  std::map<LinkId, LinkTraffic> links;  // What each link that was given a message carried
 };
 
 /**

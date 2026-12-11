@@ -300,8 +300,8 @@ struct ProspectContext {
  *
  * The predecessor is the executing order, completing as expected, or else the last completed order
  * while its completion is open. A choice made now hands over if the opportunity of its submission is the
- * first opportunity after that completion (both Transmission Schedule Policy): the window. The
- * round concludes at the end of its duration before anything is transmitted then, so a window whose
+ * first opportunity after that completion (both Transmission Schedule Policy): the handover window. The
+ * round concludes at the end of its duration before anything is transmitted then, so a handover window whose
  * opportunity falls at or after that end offers nothing. A transmitted order waiting for activation takes over first,
  * so nothing chosen now hands over from the predecessor. A selection hands over only if it replaced none and was
  * submitted at or after the predecessor's activation, as for a counted handover.
@@ -309,8 +309,8 @@ struct ProspectContext {
  * @param state Current round state
  * @param player The player
  * @param context The player's orders and current step as the other owners know them
- * @return NONE after conclusion, outside the window and when nothing chosen now could hand over;
- *         CHOOSE_NOW in the window without a selection; SUCCESSOR_READY for a qualifying selection
+ * @return NONE after conclusion, outside the handover window and when nothing chosen now could hand over;
+ *         CHOOSE_NOW in the handover window without a selection; SUCCESSOR_READY for a qualifying selection
  */
 HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
 

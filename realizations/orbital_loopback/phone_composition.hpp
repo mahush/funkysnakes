@@ -43,6 +43,9 @@ namespace loopback {
  * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
  *   change, once the game started.
  *
+ * It takes the host's messages as the Link Delivery Guarantee delivers them, in the order the host sent them: the start
+ * before the prospects and the conclusion that follow it.
+ *
  * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
  * effect once the current one is complete. The callbacks must not throw: an exception is a bug, and the device is not

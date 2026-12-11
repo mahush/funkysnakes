@@ -402,7 +402,7 @@ TEST(OrbitalRoundAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSuccesso
   EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
 }
 
-/// @brief The window reaches past the predecessor's arrival up to the opportunity that sends the successor
+/// @brief The handover window reaches past the predecessor's arrival up to the opportunity that sends the successor
 TEST(OrbitalRoundAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBeforeOpportunity) {
   // Given: 1 completed in step 15; 2 was submitted in step 17, transmitted in step 21 and activated in step 22
   State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
@@ -763,7 +763,7 @@ TEST(OrbitalRoundAuthority, OffersNoHandoverAfterInterruption) {
   EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
 }
 
-/// @brief A successor chosen in the window is shown as ready, so the player knows not to change it
+/// @brief A successor chosen in the handover window is shown as ready, so the player knows not to change it
 TEST(OrbitalRoundAuthority, ShowsSuccessorReadyForQualifyingSelection) {
   // When: the prospect is queried in step 5 with a selection submitted then
   round_authority::HandoverProspect prospect = round_authority::handoverProspect(

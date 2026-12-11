@@ -33,9 +33,9 @@ come from).
 
 ## Role Declarations
 
-Each owner, Domain Application, Domain System Boundary and execution interface declares its ESA role in the doc
+Each owner, Platform Guarantee, Domain Application, Domain System Boundary and execution interface declares its ESA role in the doc
 comment that states it, inside its namespace, as the last line `@esa role <role>`. `<role>` is a term of the rule set's glossary: `Domain Authority`, `Domain Policy`,
-`Platform Authority`, `Platform Policy`, `Domain Application`, `Domain System Boundary` or `Execution interface`.
+`Platform Authority`, `Platform Policy`, `Platform Guarantee`, `Domain Application`, `Domain System Boundary` or `Execution interface`.
 
 ```cpp
 namespace scoring_policy {
