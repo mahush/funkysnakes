@@ -212,6 +212,7 @@ if(SNAKE_BUILD_TESTS)
   add_executable(test_snake
     tests/test_actors.cpp
     tests/test_generic_lens.cpp
+    tests/test_container_utils.cpp
     tests/test_classic_arena_authority.cpp
     tests/test_direction_command_filter.cpp
     tests/test_snake_model.cpp
