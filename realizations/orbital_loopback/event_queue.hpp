@@ -25,9 +25,9 @@ namespace loopback {
  *   Events happen in the order of their times. Events with the same time happen in any order if they come from
  *   different sources, and in the order their source produced them if they come from one source.
  *
- * Within one source the order is fixed as in reality: a link delivers in the order it was sent (transport guarantee),
- * a player taps one tap after another, a timer or the host's step loop fires one call after the next. Across sources
- * nothing fixes the order of events at the same time, so a run may take any of them.
+ * Within one source the order is fixed as in reality: a link delivers in the order it was sent (Link Delivery
+ * Guarantee), a player taps one tap after another, a timer or the host's step loop fires one call after the next.
+ * Across sources nothing fixes the order of events at the same time, so a run may take any of them.
  *
  *   a) Several sources, one event each, same time: any order
  *

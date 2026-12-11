@@ -103,13 +103,17 @@ class Simulation : public LinkTransport {
       carries_prospect_[message.phone].push_back(
           std::holds_alternative<game_boundary::HandoverProspectView>(message.message));
     }
-    const milliseconds arrival = events_.add(link, now() + delayOf(message), [this, message, to_host] {
-      if (!to_host) {
-        carries_prospect_[message.phone].pop_front();
-      }
-      elapseToNow();
-      application_.deliver(message);
-    });
+    const LinkId link_id{message.phone, message.direction};
+    const std::size_t position = diagnosis_.links[link_id].sent++;
+    const milliseconds arrival =
+        events_.add(link, now() + delayOf(message), [this, message, to_host, link_id, position] {
+          if (!to_host) {
+            carries_prospect_[message.phone].pop_front();
+          }
+          diagnosis_.links[link_id].delivered.push_back(position);
+          elapseToNow();
+          application_.deliver(message);
+        });
     logLinkMessage(message, arrival);
   }
 
