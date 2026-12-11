@@ -15,12 +15,14 @@
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/comparison.hpp"
 #include "orbital_loopback/conformance_runs.hpp"
+#include "platform/orbital/link_delivery_guarantee.hpp"
 
 namespace snake {
 namespace orbital {
 namespace loopback {
 
 using std::chrono::milliseconds;
+namespace link_delivery_guarantee = platform::link_delivery_guarantee;
 
 namespace {
 
@@ -140,6 +142,12 @@ std::string joinedLines(const std::vector<std::string>& lines) {
     text += line + "\n";
   }
   return text;
+}
+
+// A link by its ends, for a failure message
+std::string describe(const LinkId& link) {
+  return link.direction == placement_link::LinkMessage::Direction::TO_HOST ? link.phone + " to host"
+                                                                           : "host to " + link.phone;
 }
 
 // The submission records the host received from a player's device, in the order it received them
@@ -476,10 +484,25 @@ TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclus
                 "shared screen, never shown: submitted Player A #1 to (12,8) in step 599 replacing - round 1"}));
 }
 
-/// @subsection transport guarantee
+/// @subsection Link Delivery Guarantee
 
-/// @brief The links deliver each fact once and in order however the delays fall; a delay beyond the contract only
-///        makes the facts late
+/// @brief Every link, both ways, keeps the Link Delivery Guarantee however the delays fall; a delay beyond the timing
+///        contract only makes the messages late
+TEST(OrbitalConformanceRuns, KeepsLinkDeliveryGuaranteeOnEveryLinkUnderAnyDelay) {
+  // When: a whole game runs with delays of up to two seconds
+  Timing timing;
+  timing.variation_seed = 11;
+  timing.max_link_delay = milliseconds{2000};
+  const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(11), timing);
+
+  // Then: each phone's link to the host and the host's link to it carried messages and kept the guarantee
+  ASSERT_EQ(diagnosis.links.size(), 4U);
+  for (const auto& [link, traffic] : diagnosis.links) {
+    EXPECT_TRUE(link_delivery_guarantee::isKept(traffic.sent, traffic.delivered)) << describe(link);
+  }
+}
+
+/// @brief End to end over the links: the host received exactly the facts each device made, in the device's order
 TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
   // When: a whole game runs with delays of up to two seconds
   Timing timing;
@@ -495,6 +518,21 @@ TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
     EXPECT_EQ(transmissionRecordsReceivedFrom(diagnosis.host, player),
               transmissionRecordsOf(realization.devices.at(player).records))
         << player;
+  }
+}
+
+/// @brief The simulated links lose nothing: once the run has played out, every message sent has arrived
+TEST(OrbitalConformanceRuns, DeliversEveryLinkMessageByTheEndOfTheRun) {
+  // When: a whole game runs with delays of up to two seconds
+  Timing timing;
+  timing.variation_seed = 11;
+  timing.max_link_delay = milliseconds{2000};
+  const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(11), timing);
+
+  // Then: on every link as many messages arrived as were sent
+  ASSERT_EQ(diagnosis.links.size(), 4U);
+  for (const auto& [link, traffic] : diagnosis.links) {
+    EXPECT_EQ(traffic.delivered.size(), traffic.sent) << describe(link);
   }
 }
 

@@ -1,9 +1,14 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <functional>
+#include <map>
 #include <optional>
+#include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
@@ -82,11 +87,33 @@ struct Timing {
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
 
 /**
+ * @brief One link of a run: the phone at its other end and the direction it carries
+ */
+struct LinkId {
+  PlayerId phone;
+  placement_link::LinkMessage::Direction direction;
+
+  bool operator<(const LinkId& other) const noexcept {
+    return std::tie(phone, direction) < std::tie(other.phone, other.direction);
+  }
+};
+
+/**
+ * @brief What one link carried, in the terms of the Link Delivery Guarantee
+ */
+struct LinkTraffic {
+  std::size_t sent{0};  // How many messages the link was given to send
+  std::vector<std::size_t>
+      delivered;  // For each message delivered, in order of delivery, its position in the order sent
+};
+
+/**
  * @brief What a run of the Platform Application did beside what its ends showed; never compared
  */
 struct PlatformDiagnosis {
-  Record host;                        // What the host recorded beside its reports
-  std::vector<std::string> link_log;  // When each link message was sent and delivered
+  Record host;                          // What the host recorded beside its reports
+  std::vector<std::string> link_log;    // When each link message was sent and delivered
+  std::map<LinkId, LinkTraffic> links;  // What each link that was given a message carried
 };
 
 /**
