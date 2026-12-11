@@ -274,31 +274,17 @@ Comparison compareDevices(const Observations& reference,
     comparison =
         combined(std::move(comparison), compareOutcomes(player, reference_device, realization_device, concluding));
 
-    Lines submitted;
-    for (const OrderSubmitted& record : submissionRecordsOf(realization_device.records)) {
-      if (concluding.includes(record.submitted_at)) {
+    Lines records;
+    for (const OrderRecord& record : realization_device.records) {
+      if (concluding.includes(stepOf(record))) {
         comparison.set_aside.push_back("device of " + player + ": " + describe(record));
       } else {
-        submitted.push_back(describe(record));
+        records.push_back(describe(record));
       }
     }
-    comparison.divergences = appended(
-        std::move(comparison.divergences),
-        compareLines(
-            "submission records, " + player, describedAll(submissionRecordsOf(reference_device.records)), submitted));
-
-    Lines transmitted;
-    for (const OrderTransmitted& record : transmissionRecordsOf(realization_device.records)) {
-      if (concluding.includes(record.transmitted_at)) {
-        comparison.set_aside.push_back("device of " + player + ": " + describe(record));
-      } else {
-        transmitted.push_back(describe(record));
-      }
-    }
-    comparison.divergences = appended(std::move(comparison.divergences),
-                                      compareLines("transmission records, " + player,
-                                                   describedAll(transmissionRecordsOf(reference_device.records)),
-                                                   transmitted));
+    comparison.divergences =
+        appended(std::move(comparison.divergences),
+                 compareLines("records, " + player, describedAll(reference_device.records), records));
 
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareLines("conclusion, " + player,
@@ -710,45 +696,24 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
     return mayBeCutOff(record, concluding) &&
            std::find(unshown.cut_off.begin(), unshown.cut_off.end(), record) != unshown.cut_off.end();
   };
-  Lines reference_submitted;
-  for (const OrderSubmitted& record : submissionRecordsOf(shownRecordsOf(reference, player))) {
+  Lines reference_records;
+  for (const OrderRecord& record : shownRecordsOf(reference, player)) {
     if (cut_off_fn(record)) {
       comparison.set_aside.push_back("shared screen, never shown: " + describe(record));
     } else {
-      reference_submitted.push_back(describe(record));
+      reference_records.push_back(describe(record));
     }
   }
-  Lines submitted;
-  for (const OrderSubmitted& record : submissionRecordsOf(shownRecordsOf(realization, player))) {
-    if (concluding.includes(record.submitted_at)) {
+  Lines records;
+  for (const OrderRecord& record : shownRecordsOf(realization, player)) {
+    if (concluding.includes(stepOf(record))) {
       comparison.set_aside.push_back("shared screen: " + describe(record));
     } else {
-      submitted.push_back(describe(record));
+      records.push_back(describe(record));
     }
   }
-  comparison.divergences =
-      appended(std::move(comparison.divergences),
-               compareLines("shared screen, submission records, " + player, reference_submitted, submitted));
-
-  Lines reference_transmitted;
-  for (const OrderTransmitted& record : transmissionRecordsOf(shownRecordsOf(reference, player))) {
-    if (cut_off_fn(record)) {
-      comparison.set_aside.push_back("shared screen, never shown: " + describe(record));
-    } else {
-      reference_transmitted.push_back(describe(record));
-    }
-  }
-  Lines transmitted;
-  for (const OrderTransmitted& record : transmissionRecordsOf(shownRecordsOf(realization, player))) {
-    if (concluding.includes(record.transmitted_at)) {
-      comparison.set_aside.push_back("shared screen: " + describe(record));
-    } else {
-      transmitted.push_back(describe(record));
-    }
-  }
-  comparison.divergences =
-      appended(std::move(comparison.divergences),
-               compareLines("shared screen, transmission records, " + player, reference_transmitted, transmitted));
+  comparison.divergences = appended(std::move(comparison.divergences),
+                                    compareLines("shared screen, records, " + player, reference_records, records));
   return comparison;
 }
 

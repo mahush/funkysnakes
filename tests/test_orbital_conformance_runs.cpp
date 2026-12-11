@@ -738,6 +738,50 @@ TEST(OrbitalSimulatedLoopback, ReportsStartRefusalOnWrongDeviceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief Within one end the order counts across both kinds of record, as the end was shown them
+TEST(OrbitalSimulatedLoopback, ReportsRecordsShownInOtherOrderAsDivergence) {
+  // Given: an agreeing run of the handover chain whose shared screen showed A's first transmission record after A's
+  //        next record, a submission record, so each kind alone keeps its order
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  std::vector<ShownRecord>& shown = realization.shared_screen.records;
+  auto of_a_fn = [](const ShownRecord& record) { return playerOf(record.record) == PLAYER_A; };
+  auto transmission = std::find_if(shown.begin(), shown.end(), [&of_a_fn](const ShownRecord& record) {
+    return of_a_fn(record) && std::holds_alternative<OrderTransmitted>(record.record);
+  });
+  auto next = std::find_if(std::next(transmission), shown.end(), of_a_fn);
+  ASSERT_TRUE(std::holds_alternative<OrderSubmitted>(next->record));
+  std::iter_swap(transmission, next);
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the shared screen's records of A diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"shared screen, records, "} + PLAYER_A), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief Within one end the order counts across both kinds of record, as the side was told them
+TEST(OrbitalSimulatedLoopback, ReportsRecordsToldInOtherOrderAsDivergence) {
+  // Given: an agreeing run of the handover chain whose device of A reported its first transmission record after its
+  //        next record, a submission record, so each kind alone keeps its order
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  std::vector<OrderRecord>& told = realization.devices.at(PLAYER_A).records;
+  auto transmission = std::find_if(told.begin(), told.end(), [](const OrderRecord& record) {
+    return std::holds_alternative<OrderTransmitted>(record);
+  });
+  ASSERT_TRUE(std::holds_alternative<OrderSubmitted>(*std::next(transmission)));
+  std::iter_swap(transmission, std::next(transmission));
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: A's records diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"records, "} + PLAYER_A), 1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief The shared screen is a counterpart of its own: what it shows is compared, not only what the players learn
 TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsDivergence) {
   // Given: an agreeing run of the handover chain whose host never showed A's first transmission record
@@ -751,10 +795,8 @@ TEST(OrbitalSimulatedLoopback, ReportsTransmissionRecordMissingOnSharedScreenAsD
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: only the shared screen's transmission records of A diverge, and the record is reported as skipped before A's
-  //       later ones
-  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"shared screen, transmission records, "} + PLAYER_A),
-            1U)
+  // Then: only the shared screen's records of A diverge, and the record is reported as skipped before A's later ones
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"shared screen, records, "} + PLAYER_A), 1U)
       << joinedLines(comparison.divergences);
   EXPECT_EQ(countStartingWith(comparison.divergences,
                               std::string{"shared screen, never shown before a later record of "} + PLAYER_A +
@@ -1108,8 +1150,8 @@ TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutDeviceAsDivergence
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the shared screen's transmission records of that player diverge
-  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, transmission records, Player C"), 1U)
+  // Then: the shared screen's records of that player diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences, "shared screen, records, Player C"), 1U)
       << joinedLines(comparison.divergences);
 }
 

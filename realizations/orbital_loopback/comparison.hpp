@@ -34,7 +34,8 @@ namespace loopback {
  * player its facts name.
  * - Start refusals: equal, in order.
  * - Submission outcomes: one per tap, equal; a tap the device accepted from step C on is set aside.
- * - Submission and transmission records: in order, equal; the device's from step C on are set aside.
+ * - Submission and transmission records: in one order across both kinds, equal; the device's from step C on are set
+ *   aside.
  * - Conclusion: once, equal; a device reports the conclusion it learned from the host.
  * - Views of the player's selection before step C, one to one in order: as many in both runs; the step, the
  *   opportunity and the step interval equal; the selection equal if the view's step is settled. A device's views
@@ -45,8 +46,8 @@ namespace loopback {
  *   step from which it holds, so when it reached the device does not matter.
  *
  * Shared screen's end:
- * - Submission and transmission records: per player, in order, equal; the realization's from step C on are set aside.
- *   The realization's shared screen shows each record a device made, in the device's order. Records it never showed
+ * - Submission and transmission records: per player, in one order across both kinds, equal; the realization's from
+ *   step C on are set aside. The realization's shared screen shows each record a device made. Records it never showed
  *   are acceptable only as the device's last ones, cut off by the conclusion: any submission record, as it has no
  *   step to arrive by, and a transmission record from step C on, as it has no step left to take part in; their
  *   counterparts on the reference's shared screen are set aside. A record never shown before a shown one of the same
