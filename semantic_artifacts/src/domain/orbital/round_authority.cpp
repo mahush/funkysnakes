@@ -201,20 +201,8 @@ Chain deriveChain(const PlayerId& player, const Transmissions& learned, const st
   return derivation.chain;
 }
 
-// Handovers of the derived chain that the known chain did not count, or counted differently
-std::vector<HandoverGranted> newlyGranted(const Chain& known, const Chain& derived) {
-  std::vector<HandoverGranted> granted;
-  for (const auto& [order, handover] : derived.handovers) {
-    auto counted = known.handovers.find(order);
-    if (counted == known.handovers.end() || !(counted->second == handover)) {
-      granted.push_back(handover);
-    }
-  }
-  return granted;
-}
-
 // Re-derive every player's chain from the known histories, bank the change of their bonus and report the
-// handovers counted for the first time
+// handovers counted for the first time or counted differently; a withdrawn handover is not reported
 std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGranted>> bankHandovers(
     PerPlayerScores banked,
     std::map<PlayerId, Chain> chains,
@@ -225,9 +213,8 @@ std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGrant
     const Chain derived = deriveChain(player, transmissions, steps);
     Chain& chain = chains[player];
     score += derived.bonus_banked - chain.bonus_banked;
-    for (const HandoverGranted& handover : newlyGranted(chain, derived)) {
-      granted.push_back(handover);
-    }
+    const std::vector<HandoverGranted> counted_now = containers::changedValues(chain.handovers, derived.handovers);
+    granted.insert(granted.end(), counted_now.begin(), counted_now.end());
     chain = derived;
   }
   return {std::move(banked), std::move(chains), std::move(granted)};
