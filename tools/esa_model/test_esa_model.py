@@ -57,7 +57,7 @@ class SemanticArtifactsTest(unittest.TestCase):
         self.assertEqual(model.undeclared_namespaces(), [])
 
     def test_a_statement_spanning_two_lines_is_read_whole(self):
-        statement = model.declarations["direction_command_filter"]["statement"]
+        statement = model.declarations["steering_authority"]["statement"]
 
         self.assertTrue(statement.endswith("queue limit and handing out one turn per player at a time"), statement)
 
@@ -111,7 +111,7 @@ class DependenciesTest(unittest.TestCase):
 
     def test_an_authority_that_holds_another_authoritys_state_nests_it(self):
         self.assertIn(("nests", "snake_authority"), relations("orbital::arena_authority"))
-        self.assertIn(("nests", "direction_command_filter"), relations("classic_arena_authority"))
+        self.assertIn(("nests", "steering_authority"), relations("classic_arena_authority"))
 
     def test_holding_the_state_is_nesting_even_when_no_call_reaches_the_nested_authority(self):
         self.assertIn(("nests", "snake_authority"), relations("classic_arena_authority"))
@@ -126,7 +126,7 @@ class DependenciesTest(unittest.TestCase):
         self.assertEqual(list(esa_model.state_references(stub)), [])
 
     def test_an_authority_that_only_reads_another_authoritys_state_references_it(self):
-        self.assertIn(("references", "snake_authority"), relations("direction_command_filter"))
+        self.assertIn(("references", "snake_authority"), relations("steering_authority"))
 
     def test_every_dependency_carries_the_location_of_a_reference(self):
         lines = esa_model.dependency_lines(esa_model.dependencies(model, "orbital::round_authority"), evidence=False)

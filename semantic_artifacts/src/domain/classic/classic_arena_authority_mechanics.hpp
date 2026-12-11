@@ -24,13 +24,13 @@ namespace mechanics {
 // Each lens focuses one game-rule helper on part of the arena state.
 
 template <typename TOp>
-auto over_direction_command_filter_state(TOp op_fn) {
-  return lens(mutate<&State::direction_command_filter_state>, read<>, std::move(op_fn));
+auto over_steering_authority_state(TOp op_fn) {
+  return lens(mutate<&State::steering_authority_state>, read<>, std::move(op_fn));
 }
 
 template <typename TOp>
-auto over_direction_command_filter_state_viewing_snakes(TOp op_fn) {
-  return lens(mutate<&State::direction_command_filter_state>, read<&State::snakes>, std::move(op_fn));
+auto over_steering_authority_state_viewing_snakes(TOp op_fn) {
+  return lens(mutate<&State::steering_authority_state>, read<&State::snakes>, std::move(op_fn));
 }
 
 template <typename TOp>

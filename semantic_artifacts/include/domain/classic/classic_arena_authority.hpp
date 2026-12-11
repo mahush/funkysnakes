@@ -1,7 +1,7 @@
 #pragma once
 
 #include "domain/classic/classic_arena_events.hpp"
-#include "domain/classic/direction_command_filter.hpp"
+#include "domain/classic/steering_authority.hpp"
 #include "domain/common/game_types.hpp"
 #include "domain/common/random_source.hpp"
 #include "domain/common/start_layout.hpp"
@@ -16,7 +16,7 @@ namespace classic_arena_authority {
  * This Authority owns the complete arena transition including its meaningful sequencing:
  * steering consumption, movement, collisions, food drops, eating, replenishment and
  * repositioning. Nested Authorities own local evolution: snake_authority (body and life of
- * one snake) and direction_command_filter (buffered steering intentions).
+ * one snake) and steering_authority (buffered steering intentions).
  *
  * Out of scope: game lifecycle, pause, level progression and tick cadence. These are
  * owned outside the arena and reach it only as inputs (when ticks happen, reposition
@@ -34,14 +34,14 @@ namespace classic_arena_authority {
 struct State {
   explicit State(Board arena_board) : board{arena_board} {}
 
-  Board board;                                                     // Board dimensions
-  PerPlayerSnakes snakes;                                          // Snakes for each player
-  PerPlayerScores scores;                                          // Scores for each player
-  FoodItems food_items;                                            // Food items on the board
-  direction_command_filter::State direction_command_filter_state;  // Buffered steering intentions
-  CollisionMode collision_mode{CollisionMode::BITE_DROP_FOOD};     // Collision handling mode
-  bool should_reposition_food{false};                              // Reposition requested for next step
-  ArenaEvents events;                                              // What happened during the last step
+  Board board;                                                  // Board dimensions
+  PerPlayerSnakes snakes;                                       // Snakes for each player
+  PerPlayerScores scores;                                       // Scores for each player
+  FoodItems food_items;                                         // Food items on the board
+  steering_authority::State steering_authority_state;           // Buffered steering intentions
+  CollisionMode collision_mode{CollisionMode::BITE_DROP_FOOD};  // Collision handling mode
+  bool should_reposition_food{false};                           // Reposition requested for next step
+  ArenaEvents events;                                           // What happened during the last step
 };
 
 /**

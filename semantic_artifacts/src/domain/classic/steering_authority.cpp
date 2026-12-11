@@ -1,9 +1,9 @@
-#include "domain/classic/direction_command_filter.hpp"
+#include "domain/classic/steering_authority.hpp"
 
 #include "domain/classic/game_boundary.hpp"
 
 namespace snake {
-namespace direction_command_filter {
+namespace steering_authority {
 
 bool is_opposite(Direction a, Direction b) {
   return (a == Direction::UP && b == Direction::DOWN) || (a == Direction::DOWN && b == Direction::UP) ||
@@ -72,5 +72,5 @@ std::tuple<State, PerPlayerDirection> try_consume_next(State state) {
   return std::make_tuple(std::move(state), std::move(next_directions));
 }
 
-}  // namespace direction_command_filter
+}  // namespace steering_authority
 }  // namespace snake
