@@ -288,7 +288,7 @@ auto with_combining_effects(StateWithEffect<TState, TEffect> x, TF f_fn) -> Stat
 /**
  * @brief Snake with score effect (for snake-specific operations)
  */
-using SnakeWithScoreEffect = StateWithEffect<snake_model::Snake, ScoreDelta>;
+using SnakeWithScoreEffect = StateWithEffect<snake_authority::Snake, ScoreDelta>;
 
 /**
  * @brief Game state with composite game effect

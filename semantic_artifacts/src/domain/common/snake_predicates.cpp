@@ -2,24 +2,25 @@
 
 #include <algorithm>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 
 namespace snake {
 
 bool snakeBitesItself(const Snake& snake) {
-  return std::find(snake_model::tail(snake).begin(), snake_model::tail(snake).end(), snake_model::head(snake)) !=
-         snake_model::tail(snake).end();
+  return std::find(snake_authority::tail(snake).begin(),
+                   snake_authority::tail(snake).end(),
+                   snake_authority::head(snake)) != snake_authority::tail(snake).end();
 }
 
 bool firstBitesSecond(const Snake& first, const Snake& second) {
-  const Point& attacker_head = snake_model::head(first);
+  const Point& attacker_head = snake_authority::head(first);
 
-  if (attacker_head == snake_model::head(second)) {
+  if (attacker_head == snake_authority::head(second)) {
     return true;
   }
 
-  return std::find(snake_model::tail(second).begin(), snake_model::tail(second).end(), attacker_head) !=
-         snake_model::tail(second).end();
+  return std::find(snake_authority::tail(second).begin(), snake_authority::tail(second).end(), attacker_head) !=
+         snake_authority::tail(second).end();
 }
 
 bool bothBiteEachOther(const Snake& a, const Snake& b) { return firstBitesSecond(a, b) && firstBitesSecond(b, a); }

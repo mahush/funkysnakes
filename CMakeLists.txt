@@ -71,7 +71,7 @@ add_executable(snake_actors
   src/input_actor.cpp
   src/stdin_reader.cpp
   src/renderer_actor.cpp
-  semantic_artifacts/src/domain/common/snake_model.cpp
+  semantic_artifacts/src/domain/common/snake_authority.cpp
   src/utility.cpp
   src/logger.cpp
 )
@@ -99,7 +99,7 @@ add_executable(orbital_domain_runner
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
-  semantic_artifacts/src/domain/common/snake_model.cpp
+  semantic_artifacts/src/domain/common/snake_authority.cpp
   semantic_artifacts/src/domain/common/snake_predicates.cpp
 )
 
@@ -138,7 +138,7 @@ set(ORBITAL_LOOPBACK_SOURCES
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
-  semantic_artifacts/src/domain/common/snake_model.cpp
+  semantic_artifacts/src/domain/common/snake_authority.cpp
   semantic_artifacts/src/domain/common/snake_predicates.cpp
 )
 
@@ -176,7 +176,7 @@ add_executable(orbital_snake
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
-  semantic_artifacts/src/domain/common/snake_model.cpp
+  semantic_artifacts/src/domain/common/snake_authority.cpp
   semantic_artifacts/src/domain/common/snake_predicates.cpp
 )
 target_include_directories(orbital_snake PRIVATE
@@ -214,7 +214,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_generic_lens.cpp
     tests/test_classic_arena_authority.cpp
     tests/test_direction_command_filter.cpp
-    tests/test_snake_model.cpp
+    tests/test_snake_authority.cpp
     tests/test_classic_game_lifecycle_authority.cpp
     tests/test_scoring_policy.cpp
     tests/test_difficulty_policy.cpp
@@ -274,7 +274,7 @@ if(SNAKE_BUILD_TESTS)
     src/input_actor.cpp
     src/stdin_reader.cpp
     src/renderer_actor.cpp
-    semantic_artifacts/src/domain/common/snake_model.cpp
+    semantic_artifacts/src/domain/common/snake_authority.cpp
     src/utility.cpp
     src/logger.cpp
   )

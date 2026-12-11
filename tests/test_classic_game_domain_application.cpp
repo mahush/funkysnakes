@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "domain/classic/classic_game_domain_application.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "test_printers.hpp"
 
 namespace snake {
@@ -39,7 +39,7 @@ std::tuple<app::State, app::Observations> wait(app::State state, milliseconds du
 }
 
 Point headOf(const app::State& state, const PlayerId& player) {
-  return snake_model::head(state.arena.snakes.at(player));
+  return snake_authority::head(state.arena.snakes.at(player));
 }
 
 }  // namespace
@@ -55,10 +55,10 @@ TEST(ClassicGameDomainApplication, StartsOnClassicBoardWithSnakesSideBySide) {
   EXPECT_EQ(state.arena.board.height, 20);
   EXPECT_EQ(headOf(state, PLAYER_A), (Point{6, 10}));
   EXPECT_EQ(headOf(state, PLAYER_B), (Point{6, 15}));
-  EXPECT_EQ(snake_model::length(state.arena.snakes.at(PLAYER_A)), 7u);
-  EXPECT_EQ(snake_model::length(state.arena.snakes.at(PLAYER_B)), 7u);
-  EXPECT_EQ(snake_model::currentDirection(state.arena.snakes.at(PLAYER_A)), Direction::RIGHT);
-  EXPECT_EQ(snake_model::currentDirection(state.arena.snakes.at(PLAYER_B)), Direction::RIGHT);
+  EXPECT_EQ(snake_authority::length(state.arena.snakes.at(PLAYER_A)), 7u);
+  EXPECT_EQ(snake_authority::length(state.arena.snakes.at(PLAYER_B)), 7u);
+  EXPECT_EQ(snake_authority::currentDirection(state.arena.snakes.at(PLAYER_A)), Direction::RIGHT);
+  EXPECT_EQ(snake_authority::currentDirection(state.arena.snakes.at(PLAYER_B)), Direction::RIGHT);
 }
 
 /// @section Start

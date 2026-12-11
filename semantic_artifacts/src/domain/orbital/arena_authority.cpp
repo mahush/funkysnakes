@@ -4,7 +4,7 @@
 
 #include "arena_authority_mechanics.hpp"
 #include "domain/common/game_logic.hpp"
-#include "domain/common/snake_model_evolve.hpp"
+#include "domain/common/snake_authority_evolve.hpp"
 #include "domain/orbital/food_policy.hpp"
 #include "domain/orbital/routing_policy.hpp"
 #include "funkypipes/bind_front.hpp"
@@ -36,7 +36,7 @@ std::optional<RejectionReason> rejectionOf(
     return RejectionReason::ROUND_ENDED;
   }
   auto snake = snakes.find(order.player);
-  if (snake == snakes.end() || !snake_model::alive(snake->second)) {
+  if (snake == snakes.end() || !snake_authority::alive(snake->second)) {
     return RejectionReason::SNAKE_DEAD;
   }
   if (!isOnBoard(order.target, board)) {
@@ -57,8 +57,8 @@ std::tuple<ActiveOrders, ActivationOutcome, ArenaEvents> tryActivate(ActiveOrder
   }
 
   const Snake& snake = snakes.at(order.player);
-  std::vector<Direction> route =
-      routing_policy::planRoute(snake_model::head(snake), snake_model::currentDirection(snake), order.target, board);
+  std::vector<Direction> route = routing_policy::planRoute(
+      snake_authority::head(snake), snake_authority::currentDirection(snake), order.target, board);
 
   ArenaEvents events;
   std::optional<OrderNumber> replaced;
@@ -123,7 +123,7 @@ std::tuple<PerPlayerSnakes, FoodItems, ArenaEvents> resolveCollisions(PerPlayerS
 std::tuple<ActiveOrders, ArenaEvents> endOrdersOfDeadSnakes(ActiveOrders active, const PerPlayerSnakes& snakes) {
   ArenaEvents events;
   for (auto it = active.begin(); it != active.end();) {
-    if (!snake_model::alive(snakes.at(it->first))) {
+    if (!snake_authority::alive(snakes.at(it->first))) {
       events.push_back(OrderEnded{it->second.id, it->first, EndReason::ELIMINATED, std::nullopt});
       it = active.erase(it);
     } else {
@@ -144,7 +144,7 @@ std::tuple<FoodItems, ArenaEvents> collectFood(FoodItems food,
     auto executing = active.find(player);
     std::optional<OrderNumber> during =
         executing != active.end() ? std::optional<OrderNumber>{executing->second.id} : std::nullopt;
-    events.push_back(FoodCollected{player, snake_model::head(snakes.at(player)), during});
+    events.push_back(FoodCollected{player, snake_authority::head(snakes.at(player)), during});
   }
   return {std::move(new_food), std::move(events)};
 }
@@ -154,7 +154,7 @@ std::tuple<ActiveOrders, ArenaEvents> completeFulfilledOrders(ActiveOrders activ
   ArenaEvents events;
   for (auto it = active.begin(); it != active.end();) {
     const Snake& snake = snakes.at(it->first);
-    if (snake_model::alive(snake) && snake_model::head(snake) == it->second.target) {
+    if (snake_authority::alive(snake) && snake_authority::head(snake) == it->second.target) {
       events.push_back(OrderEnded{it->second.id, it->first, EndReason::COMPLETED, std::nullopt});
       it = active.erase(it);
     } else {
@@ -171,7 +171,7 @@ StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup) {
   State state{setup.round, setup.layout.board};
   for (const auto& [player, snake] : setup.layout.snakes) {
-    state.snakes_.emplace(player, snake_model::initial(snake.head, snake.heading, snake.length));
+    state.snakes_.emplace(player, snake_authority::initial(snake.head, snake.heading, snake.length));
   }
   requireValidStartLayout(state.snakes_, state.board_);
   state.food_ = replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.food, state.board_, state.snakes_);
@@ -222,14 +222,15 @@ std::tuple<State, ArenaEvents> endRound(State state) {
 }
 
 bool anySnakeAlive(const State& state) {
-  return std::any_of(
-      state.snakes_.begin(), state.snakes_.end(), [](const auto& entry) { return snake_model::alive(entry.second); });
+  return std::any_of(state.snakes_.begin(), state.snakes_.end(), [](const auto& entry) {
+    return snake_authority::alive(entry.second);
+  });
 }
 
 std::set<PlayerId> alivePlayers(const State& state) {
   std::set<PlayerId> alive;
   for (const auto& [player, snake] : state.snakes_) {
-    if (snake_model::alive(snake)) {
+    if (snake_authority::alive(snake)) {
       alive.insert(player);
     }
   }
@@ -250,12 +251,12 @@ std::optional<StepId> expectedCompletionStep(const State& state, const PlayerId&
 
 std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, const PlayerId& player, Point target) {
   auto snake = state.snakes_.find(player);
-  if (state.ended_ || snake == state.snakes_.end() || !snake_model::alive(snake->second) ||
+  if (state.ended_ || snake == state.snakes_.end() || !snake_authority::alive(snake->second) ||
       !isOnBoard(target, state.board_)) {
     return std::nullopt;
   }
   return routing_policy::planRoute(
-      snake_model::head(snake->second), snake_model::currentDirection(snake->second), target, state.board_);
+      snake_authority::head(snake->second), snake_authority::currentDirection(snake->second), target, state.board_);
 }
 
 View view(const State& state) {

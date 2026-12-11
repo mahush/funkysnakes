@@ -6,7 +6,7 @@
 
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 
 namespace snake {
 
@@ -20,8 +20,8 @@ enum class CollisionMode {
   BITE_DROP_FOOD     // Cut tail segments become food items
 };
 
-// Domain type alias for snake_model::Snake
-using Snake = snake_model::Snake;
+// Domain type alias for snake_authority::Snake
+using Snake = snake_authority::Snake;
 
 // Type aliases for per-player game data
 using PerPlayerSnakes = std::map<PlayerId, Snake>;

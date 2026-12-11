@@ -30,8 +30,8 @@ const Board BOARD{20, 10};
 std::vector<Point> offBoardSegments(const PerPlayerSnakes& snakes, const Board& board) {
   std::vector<Point> off_board;
   for (const auto& [player, snake] : snakes) {
-    std::vector<Point> segments = snake_model::tail(snake);
-    segments.push_back(snake_model::head(snake));
+    std::vector<Point> segments = snake_authority::tail(snake);
+    segments.push_back(snake_authority::head(snake));
     for (const Point& segment : segments) {
       if (segment.x < 0 || segment.x >= board.width || segment.y < 0 || segment.y >= board.height) {
         off_board.push_back(segment);
@@ -90,7 +90,7 @@ State makeArena(SnakeSetup snake_a, SnakeSetup snake_b, FoodItems food) {
 
 Order orderOfA(int id, Point target) { return Order{ROUND, OrderNumber{id}, PLAYER_A, target}; }
 
-Point headOfA(const State& state) { return snake_model::head(arena_authority::view(state).snakes.at(PLAYER_A)); }
+Point headOfA(const State& state) { return snake_authority::head(arena_authority::view(state).snakes.at(PLAYER_A)); }
 
 }  // namespace
 
@@ -255,7 +255,7 @@ TEST(OrbitalArenaAuthority, AttributesCollectionToExecutingOrder) {
 
   // Then: the food was collected during the order, and the snake grew
   EXPECT_EQ(next_events, (ArenaEvents{FoodCollected{PLAYER_A, Point{7, 5}, OrderNumber{1}}}));
-  EXPECT_EQ(snake_model::length(arena_authority::view(next).snakes.at(PLAYER_A)), 4U);
+  EXPECT_EQ(snake_authority::length(arena_authority::view(next).snakes.at(PLAYER_A)), 4U);
 }
 
 TEST(OrbitalArenaAuthority, ReportsCollectionWithoutOrderWhenNoneExecutes) {
@@ -403,7 +403,7 @@ TEST(OrbitalArenaAuthority, CutsBittenSnakeAndDropsItsTailAsFood) {
 
   // Then: A bit B at (4,3), B lost its tail from there, and A collected the dropped segment
   EXPECT_EQ(events, (ArenaEvents{Bitten{PLAYER_B, PLAYER_A}, FoodCollected{PLAYER_A, Point{4, 3}, std::nullopt}}));
-  EXPECT_EQ(snake_model::length(arena_authority::view(next).snakes.at(PLAYER_B)), 3U);
+  EXPECT_EQ(snake_authority::length(arena_authority::view(next).snakes.at(PLAYER_B)), 3U);
 }
 
 /// @brief A nonlethal bite leaves the biter's executing order in place

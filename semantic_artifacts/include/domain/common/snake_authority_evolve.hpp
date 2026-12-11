@@ -3,10 +3,10 @@
 #include <tuple>
 #include <vector>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 
 namespace snake {
-namespace snake_model {
+namespace snake_authority {
 
 /**
  * @brief Create a snake with initial body extending backwards from head
@@ -81,5 +81,5 @@ Snake kill(Snake s);
  */
 Point nextHead(const Snake& s, Direction dir, const Board& board);
 
-}  // namespace snake_model
+}  // namespace snake_authority
 }  // namespace snake

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "snake/control_messages.hpp"
 #include "snake/process_helpers.hpp"
 
@@ -109,15 +109,15 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
   // Draw snakes (drawn after food so snakes appear on top)
   for (const auto& [player_id, snake] : state.snakes) {
-    if (snake_model::alive(snake)) {
+    if (snake_authority::alive(snake)) {
       // Draw head
-      Point h = snake_model::head(snake);
+      Point h = snake_authority::head(snake);
       if (h.y >= 0 && h.y < state.board.height && h.x >= 0 && h.x < state.board.width) {
         board[h.y][h.x] = (player_id == PLAYER_A) ? 'A' : 'B';
       }
 
       // Draw tail
-      for (const Point& segment : snake_model::tail(snake)) {
+      for (const Point& segment : snake_authority::tail(snake)) {
         if (segment.y >= 0 && segment.y < state.board.height && segment.x >= 0 && segment.x < state.board.width) {
           board[segment.y][segment.x] = (player_id == PLAYER_A) ? 'a' : 'b';
         }
@@ -263,9 +263,10 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     }
     std::cout << "║";
     std::cout << std::left << std::setw(10) << player_id << " │ " << std::setw(5)
-              << (snake_model::alive(snake) ? "ALIVE" : "DEAD") << " │ " << std::right << std::setw(5) << score << " │ "
-              << std::setw(6) << snake_model::length(snake) << " │ " << std::setw(2) << snake_model::head(snake).x
-              << "," << std::left << std::setw(2) << snake_model::head(snake).y << std::string(17, ' ');
+              << (snake_authority::alive(snake) ? "ALIVE" : "DEAD") << " │ " << std::right << std::setw(5) << score
+              << " │ " << std::setw(6) << snake_authority::length(snake) << " │ " << std::setw(2)
+              << snake_authority::head(snake).x << "," << std::left << std::setw(2) << snake_authority::head(snake).y
+              << std::string(17, ' ');
     std::cout << "║\n";
   }
   std::cout << "╚" << separator << "╝\n";

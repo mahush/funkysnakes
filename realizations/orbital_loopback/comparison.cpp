@@ -9,7 +9,7 @@
 #include <utility>
 #include <variant>
 
-#include "domain/common/snake_model.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 
 namespace snake {
@@ -324,12 +324,12 @@ Lines worldLines(const game_boundary::Views& views) {
   Lines lines{"step " + std::to_string(arena.step.value) + (arena.ended ? ", ended" : "") + ", board " +
               std::to_string(arena.board.width) + "x" + std::to_string(arena.board.height)};
   for (const auto& [player, snake] : arena.snakes) {
-    std::string body = pointText(snake_model::head(snake));
-    for (Point point : snake_model::tail(snake)) {
+    std::string body = pointText(snake_authority::head(snake));
+    for (Point point : snake_authority::tail(snake)) {
       body += pointText(point);
     }
-    lines.push_back("snake of " + player + (snake_model::alive(snake) ? ", alive" : ", dead") + ", heading " +
-                    directionText(snake_model::currentDirection(snake)) + ", " + body);
+    lines.push_back("snake of " + player + (snake_authority::alive(snake) ? ", alive" : ", dead") + ", heading " +
+                    directionText(snake_authority::currentDirection(snake)) + ", " + body);
   }
   std::string food = "food";
   for (Point point : arena.food) {

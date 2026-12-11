@@ -24,7 +24,7 @@ namespace arena_authority {
  * It decides whether a released order actually activates, and owns the complete sequence of one
  * step: activation, movement along routes (or straight on), collisions with dropped segments,
  * food collection, order completion and food replenishment. Growth and collision rules are classic's. The nested
- * snake_model owns the body and life of one snake.
+ * snake_authority owns the body and life of one snake.
  *
  * Out of scope: selected orders (Order Selection Authority), the transmission opportunities and the step a transmitted
  * order first takes part in (Transmission Schedule Policy), points, round duration and conclusion (Round Authority).

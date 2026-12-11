@@ -110,11 +110,11 @@ class DependenciesTest(unittest.TestCase):
         self.assertIn(("exposes", "orbital::game_boundary"), found)
 
     def test_an_authority_that_holds_another_authoritys_state_nests_it(self):
-        self.assertIn(("nests", "snake_model"), relations("orbital::arena_authority"))
+        self.assertIn(("nests", "snake_authority"), relations("orbital::arena_authority"))
         self.assertIn(("nests", "direction_command_filter"), relations("classic_arena_authority"))
 
     def test_holding_the_state_is_nesting_even_when_no_call_reaches_the_nested_authority(self):
-        self.assertIn(("nests", "snake_model"), relations("classic_arena_authority"))
+        self.assertIn(("nests", "snake_authority"), relations("classic_arena_authority"))
 
     def test_a_state_field_of_another_authoritys_types_other_than_its_state_is_no_nesting(self):
         state_fields = [{"file": "a.hpp", "line": 1, "namespace": "x", "type": "std::vector<snake::y::Event>"},
@@ -126,7 +126,7 @@ class DependenciesTest(unittest.TestCase):
         self.assertEqual(list(esa_model.state_references(stub)), [])
 
     def test_an_authority_that_only_reads_another_authoritys_state_references_it(self):
-        self.assertIn(("references", "snake_model"), relations("direction_command_filter"))
+        self.assertIn(("references", "snake_authority"), relations("direction_command_filter"))
 
     def test_every_dependency_carries_the_location_of_a_reference(self):
         lines = esa_model.dependency_lines(esa_model.dependencies(model, "orbital::round_authority"), evidence=False)
