@@ -82,12 +82,18 @@ struct Execution {
   std::optional<EndReason> end_reason;
 };
 
-// An activating order hands over when its predecessor completed, and the order, submitted at or after the
-// predecessor activated and replacing no earlier selection, was sent at the first opportunity at or after
-// the predecessor's completion: a choice made earlier would have been sent before and interrupted it
+// A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
+// replaced no earlier selection
+bool choseAfterActivation(bool replaced, StepId submitted_at, StepId predecessor_activated_at) {
+  return !replaced && predecessor_activated_at <= submitted_at;
+}
+
+// An activating order hands over when its predecessor completed, the order was chosen for it, and it was sent
+// at the first opportunity at or after the predecessor's completion: a choice made earlier would have been sent
+// before and interrupted it
 bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>& predecessor) {
-  return predecessor && predecessor->end_reason == EndReason::COMPLETED && !successor.replaced &&
-         predecessor->activated_at <= successor.submitted_at &&
+  return predecessor && predecessor->end_reason == EndReason::COMPLETED &&
+         choseAfterActivation(successor.replaced.has_value(), successor.submitted_at, predecessor->activated_at) &&
          successor.transmitted_at ==
              transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
 }
@@ -359,7 +365,8 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
     return HandoverProspect::CHOOSE_NOW;
   }
   const std::optional<StepId>& activated = chain->second.last_activation;
-  const bool qualifies = !context.selection_replaced && activated && *activated <= *context.selected_at;
+  const bool qualifies =
+      activated && choseAfterActivation(context.selection_replaced, *context.selected_at, *activated);
   return qualifies ? HandoverProspect::SUCCESSOR_READY : HandoverProspect::NONE;
 }
 
