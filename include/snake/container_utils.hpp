@@ -2,8 +2,12 @@
 
 // Container operations with the meaning of standard functional ones: selecting, folding, indexing, taking and
 // comparing elements of vectors and maps. They know nothing of any domain; whoever uses them chooses the keys,
-// predicates and reducers, and so every decision. Each guarantee is stated here and pinned by
-// tests/test_container_utils.cpp.
+// predicates, reducers and the order of folding, and so every decision.
+//
+// They lie beneath a delegation boundary. Each guarantee is stated with its operation and pinned by
+// tests/test_container_utils.cpp, the oracle of these operations: an implementation may change freely as long
+// as every guarantee holds, without a review of the code that uses it. Changing a guarantee or its test changes
+// a contract that users rely on, and needs their review.
 
 #include <functional>
 #include <map>
