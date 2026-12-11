@@ -15,7 +15,7 @@ struct Steer;
 // A player's intended turn, as received at the Domain System Boundary
 using DirectionCommand = game_boundary::Steer;
 
-namespace direction_command_filter {
+namespace steering_authority {
 
 /**
  * Steering Authority - owns the evolution of each player's buffered steering intentions: acceptance, cancellation,
@@ -31,9 +31,9 @@ constexpr size_t MAX_QUEUE_SIZE = 2;
 using PerPlayerDirectionQueue = std::map<PlayerId, std::deque<Direction>>;
 
 /**
- * @brief Module state for direction command filtering
+ * @brief State of the Steering Authority
  *
- * Encapsulates the internal state of the direction command filter module.
+ * Holds each player's buffered steering intentions.
  * Domain code should treat this as an opaque type.
  */
 struct State {
@@ -70,6 +70,6 @@ State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand
  */
 std::tuple<State, PerPlayerDirection> try_consume_next(State state);
 
-}  // namespace direction_command_filter
+}  // namespace steering_authority
 
 }  // namespace snake

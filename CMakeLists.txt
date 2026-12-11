@@ -63,7 +63,7 @@ add_executable(snake_actors
   semantic_artifacts/src/domain/classic/classic_game_lifecycle_authority.cpp
   semantic_artifacts/src/domain/classic/scoring_policy.cpp
   semantic_artifacts/src/domain/classic/classic_game_domain_application.cpp
-  semantic_artifacts/src/domain/classic/direction_command_filter.cpp
+  semantic_artifacts/src/domain/classic/steering_authority.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
   semantic_artifacts/src/domain/common/snake_predicates.cpp
   src/game_manager_actor.cpp
@@ -213,7 +213,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_actors.cpp
     tests/test_generic_lens.cpp
     tests/test_classic_arena_authority.cpp
-    tests/test_direction_command_filter.cpp
+    tests/test_steering_authority.cpp
     tests/test_snake_authority.cpp
     tests/test_classic_game_lifecycle_authority.cpp
     tests/test_scoring_policy.cpp
@@ -266,7 +266,7 @@ if(SNAKE_BUILD_TESTS)
     semantic_artifacts/src/domain/classic/classic_game_lifecycle_authority.cpp
     semantic_artifacts/src/domain/classic/scoring_policy.cpp
     semantic_artifacts/src/domain/classic/classic_game_domain_application.cpp
-    semantic_artifacts/src/domain/classic/direction_command_filter.cpp
+    semantic_artifacts/src/domain/classic/steering_authority.cpp
     semantic_artifacts/src/domain/common/game_logic.cpp
     semantic_artifacts/src/domain/common/snake_predicates.cpp
     src/game_manager_actor.cpp
