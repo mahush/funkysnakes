@@ -298,9 +298,7 @@ View view(const State& state) {
     result.players[player] = PlayerScore{banked, 0, length, scoring_policy::handoverBonus(length + 1)};
   }
   for (const auto& [player, player_held] : state.scores_.held) {
-    for (const auto& [order, points] : player_held) {
-      result.players[player].held += points;
-    }
+    result.players[player].held += containers::sumOfValues(player_held);
   }
   for (const auto& [player, chain] : state.chains_) {
     result.players[player].held += chain.bonus_held;
