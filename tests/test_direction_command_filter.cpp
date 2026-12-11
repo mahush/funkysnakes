@@ -6,7 +6,7 @@
 
 #include "domain/classic/direction_command_filter.hpp"
 #include "domain/classic/game_boundary.hpp"
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "snake/game_messages.hpp"
 
 namespace snake {

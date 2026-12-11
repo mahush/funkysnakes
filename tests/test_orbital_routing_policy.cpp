@@ -4,7 +4,7 @@
 
 #include <vector>
 
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "domain/orbital/routing_policy.hpp"
 #include "test_printers.hpp"
 

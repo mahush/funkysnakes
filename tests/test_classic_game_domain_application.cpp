@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "domain/classic/classic_game_domain_application.hpp"
-#include "domain/common/snake_authority_evolve.hpp"
+#include "domain/common/snake_authority.hpp"
 #include "test_printers.hpp"
 
 namespace snake {
