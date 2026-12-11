@@ -68,50 +68,6 @@ inline std::vector<std::pair<PlayerId, OrderNumber>> heldOrders(const Scores& sc
   return orders;
 }
 
-// ============================================================================
-// Observed histories - selection and indexing
-// ============================================================================
-
-// A player's order activations among a step's activation outcomes, in order
-inline std::vector<OrderActivated> activationsOf(const PlayerId& player,
-                                                 const std::vector<ActivationOutcome>& outcomes) {
-  std::vector<OrderActivated> activations;
-  for (const ActivationOutcome& outcome : outcomes) {
-    const auto* activated = std::get_if<OrderActivated>(&outcome);
-    if (activated != nullptr && activated->player == player) {
-      activations.push_back(*activated);
-    }
-  }
-  return activations;
-}
-
-// A player's order endings among a step's events, in order
-inline std::vector<OrderEnded> endingsOf(const PlayerId& player, const ArenaEvents& events) {
-  std::vector<OrderEnded> endings;
-  for (const ArenaEvent& event : events) {
-    const auto* ended = std::get_if<OrderEnded>(&event);
-    if (ended != nullptr && ended->player == player) {
-      endings.push_back(*ended);
-    }
-  }
-  return endings;
-}
-
-using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
-
-// A player's learned transmissions by their order; the first record of an order counts
-inline std::map<OrderNumber, OrderTransmitted> knownOrdersOf(const Transmissions& learned, const PlayerId& player) {
-  std::map<OrderNumber, OrderTransmitted> known;
-  auto transmitted = learned.find(player);
-  if (transmitted == learned.end()) {
-    return known;
-  }
-  for (const OrderTransmitted& transmission : transmitted->second) {
-    known.emplace(transmission.order, transmission);
-  }
-  return known;
-}
-
 }  // namespace mechanics
 }  // namespace round_authority
 }  // namespace orbital

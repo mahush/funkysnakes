@@ -76,6 +76,8 @@ Result decideResult(const PerPlayerScores& banked) {
   return Result{tied ? std::nullopt : leader};
 }
 
+using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
+
 // How a player's order executed, as far as the observed steps tell
 struct Execution {
   OrderNumber order;
@@ -162,22 +164,22 @@ Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId a
   return derivation;
 }
 
-// The chain follows the player's orders whose transmission is known: their activations, then their endings,
-// then the player's elimination, which breaks the chain also when no order was executing
+// The chain follows the player's orders whose transmission is known. Within a step it follows their activations,
+// then their endings, then the player's elimination, which breaks the chain also when no order was executing
 Derivation followStep(Derivation derivation,
                       const PlayerId& player,
-                      const std::map<OrderNumber, OrderTransmitted>& transmissions,
+                      const std::map<OrderNumber, OrderTransmitted>& known,
                       const ObservedStep& step) {
-  for (const OrderActivated& activated : mechanics::activationsOf(player, step.activations)) {
-    auto transmission = transmissions.find(activated.order);
-    if (transmission != transmissions.end()) {
-      derivation = followActivation(std::move(derivation), activated, transmission->second, step.at);
-    }
+  auto is_followed_fn = [&player, &known](const auto& fact) {
+    return fact.player == player && known.count(fact.order) > 0;
+  };
+  for (const OrderActivated& activated :
+       containers::filtered(containers::alternativesOf<OrderActivated>(step.activations), is_followed_fn)) {
+    derivation = followActivation(std::move(derivation), activated, known.at(activated.order), step.at);
   }
-  for (const OrderEnded& ended : mechanics::endingsOf(player, step.events)) {
-    if (transmissions.count(ended.order) > 0) {
-      derivation = followEnding(std::move(derivation), ended, step.at);
-    }
+  for (const OrderEnded& ended :
+       containers::filtered(containers::alternativesOf<OrderEnded>(step.events), is_followed_fn)) {
+    derivation = followEnding(std::move(derivation), ended, step.at);
   }
   if (step.alive.count(player) == 0) {
     derivation = breakChain(std::move(derivation));
@@ -185,18 +187,17 @@ Derivation followStep(Derivation derivation,
   return derivation;
 }
 
-// The player's chain as the known histories determine it, with the bonus it earned over the round
-Chain deriveChain(const PlayerId& player,
-                  const mechanics::Transmissions& learned,
-                  const std::vector<ObservedStep>& steps) {
-  const std::map<OrderNumber, OrderTransmitted> transmissions = mechanics::knownOrdersOf(learned, player);
-  Derivation derivation;
-  for (const ObservedStep& step : steps) {
-    derivation = followStep(std::move(derivation), player, transmissions, step);
-  }
-  for (const auto& [order, bonus] : derivation.held_bonuses) {
-    derivation.chain.bonus_held += bonus;
-  }
+// The player's chain as the known histories determine it, with the bonus it earned over the round: the steps in
+// order, each followed from the chain the steps before left. The player's transmissions are indexed by order
+// without loss, as an order's transmission is learned once (isNewTransmission)
+Chain deriveChain(const PlayerId& player, const Transmissions& learned, const std::vector<ObservedStep>& steps) {
+  const std::map<OrderNumber, OrderTransmitted> known =
+      containers::indexedBy(containers::valueOr(learned, player, {}), &OrderTransmitted::order);
+  auto follow_step_fn = [&player, &known](Derivation derivation, const ObservedStep& step) {
+    return followStep(std::move(derivation), player, known, step);
+  };
+  Derivation derivation = containers::foldLeft(steps, Derivation{}, follow_step_fn);
+  derivation.chain.bonus_held = containers::sumOfValues(derivation.held_bonuses);
   return derivation.chain;
 }
 
@@ -217,7 +218,7 @@ std::vector<HandoverGranted> newlyGranted(const Chain& known, const Chain& deriv
 std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGranted>> bankHandovers(
     PerPlayerScores banked,
     std::map<PlayerId, Chain> chains,
-    const mechanics::Transmissions& transmissions,
+    const Transmissions& transmissions,
     const std::vector<ObservedStep>& steps) {
   std::vector<HandoverGranted> granted;
   for (auto& [player, score] : banked) {
