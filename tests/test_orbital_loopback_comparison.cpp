@@ -80,11 +80,11 @@ TEST_F(SettledTest, LeavesCheckpointUnsettledWhenRecordOfLaterStepWasShownBefore
   EXPECT_FALSE(is_settled);
 }
 
-/// @brief From the concluding step on, a device's records have no counterpart in the reference
-TEST_F(SettledTest, IgnoresRecordsFromConcludingStepOnAtIt) {
-  // Given: A's device made a transmission record in step 3, never shown; the shared screen showed step 3, the
+/// @brief The conclusion fixes which records took effect and clears every selection, whatever is still on its way
+TEST_F(SettledTest, SettlesFromConcludingStepOn) {
+  // Given: A's device made a submission record in step 2, never shown; the shared screen showed step 3, the
   //        conclusion and the views
-  device_a_.orderTransmitted(makeOrderTransmitted(1, 3));
+  device_a_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.stepReported(makeStepReport(3));
   shared_screen_.concluded(round_authority::RoundConcluded{RoundId{1}, {}});
   shared_screen_.viewsUpdated(makeViews());

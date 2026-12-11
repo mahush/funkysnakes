@@ -577,6 +577,31 @@ TEST(OrbitalConformanceRuns, SetsAsideTransmissionRecordFromConcludingStepNeverS
   EXPECT_EQ(comparison.set_aside, (std::vector<std::string>{"device of Player A: " + describe(cut_off)}));
 }
 
+/// @brief The conclusion clears every selection, so the concluding checkpoint shows none, whatever records were cut off
+TEST(OrbitalConformanceRuns, ReportsSelectionKeptAtConcludingCheckpointAsDivergence) {
+  // Given: the run in which A's last submission record arrives after the conclusion, whose realization still shows
+  //        that selection at the concluding checkpoint
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::GAME_DURATION - milliseconds{50}}}};
+  Timing timing;
+  timing.min_link_delay = milliseconds{110};
+  timing.max_link_delay = milliseconds{110};
+  Observations realization = playInPlatformApplication(inputs, timing);
+  const StepId concluding = realization.shared_screen.steps.back().step;
+  const OrderSubmitted kept = submissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  realization.shared_screen.checkpoints.at(concluding).views.selections.selections[PLAYER_A] =
+      order_selection_authority::Selection{
+          Order{kept.round, kept.order, kept.player, kept.target}, kept.submitted_at, kept.replaced};
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: the selections at the concluding checkpoint diverge
+  EXPECT_EQ(countStartingWith(comparison.divergences,
+                              "shared screen, checkpoint " + std::to_string(concluding.value) + ", selections"),
+            1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief Under the timing contract a submission record arrives within a step interval, so only one of the step before
 ///        the concluding one or later may be cut off by the conclusion
 TEST(OrbitalConformanceRuns, ReportsSubmissionRecordNeverShownLongBeforeConclusionAsDivergence) {

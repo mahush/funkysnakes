@@ -399,11 +399,6 @@ Lines selectionLines(const game_boundary::Views& views) {
 // Whether the devices' records were settled at a step, as settled() below answers
 using SettledFn = std::function<bool(StepId)>;
 
-// Whether a record counts for settling at the step: at or after the concluding step, records from it on do not
-bool countsAt(StepId step, const OrderRecord& record, const ConcludingStep& concluding) {
-  return !(concluding.includes(step) && concluding.includes(stepOf(record)));
-}
-
 // The records a run's devices made, per player whose order they are of, each in the order made
 std::map<PlayerId, std::vector<OrderRecord>> recordsMadeIn(const Observations& run) {
   std::map<PlayerId, std::vector<OrderRecord>> made;
@@ -415,20 +410,16 @@ std::map<PlayerId, std::vector<OrderRecord>> recordsMadeIn(const Observations& r
   return made;
 }
 
-// Whether, per player, the first count shown records that keep_shown_fn keeps are, in order, exactly that player's made
-// records that keep_made_fn keeps; one walk over the shown records, with a cursor into each player's made ones
-template <typename TKeepShownFn, typename TKeepMadeFn>
+// Whether, per player, the first count shown records are, in order, exactly that player's made records that
+// keep_made_fn keeps; one walk over the shown records, with a cursor into each player's made ones
+template <typename TKeepMadeFn>
 bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
                             std::size_t count,
                             const std::map<PlayerId, std::vector<OrderRecord>>& made,
-                            TKeepShownFn&& keep_shown_fn,
                             TKeepMadeFn&& keep_made_fn) {
   std::map<PlayerId, std::size_t> matched;  // Per player, how many of the made records the walk has passed
   for (std::size_t i = 0; i < std::min(count, shown.size()); ++i) {
     const OrderRecord& record = shown[i].record;
-    if (!keep_shown_fn(record)) {
-      continue;
-    }
     auto of_player = made.find(playerOf(record));
     if (of_player == made.end()) {
       return false;
@@ -455,7 +446,8 @@ bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
 
 // Whether the devices' records were settled at the shared screen's checkpoint of the step: before its views, the
 // shared screen showed each player's records of the step or earlier, as the devices made them, and none of a later
-// step; records that do not count at the step are left out. Without a checkpoint of the step, they were not settled.
+// step. From the concluding step on they are settled, as the conclusion fixes which records took effect. Without a
+// checkpoint of the step, they were not settled.
 bool settled(StepId step,
              const std::map<PlayerId, std::vector<OrderRecord>>& made,
              const SharedScreenObservations& shared_screen,
@@ -464,12 +456,11 @@ bool settled(StepId step,
   if (checkpoint == shared_screen.checkpoints.end()) {
     return false;
   }
-  auto counts_fn = [step, &concluding](const OrderRecord& record) { return countsAt(step, record, concluding); };
-  auto made_by_step_fn = [step, &counts_fn](const OrderRecord& record) {
-    return stepOf(record) <= step && counts_fn(record);
-  };
-  return showedExactlyPerPlayer(
-      shared_screen.records, checkpoint->second.records_before, made, counts_fn, made_by_step_fn);
+  if (concluding.includes(step)) {
+    return true;
+  }
+  auto made_by_step_fn = [step](const OrderRecord& record) { return stepOf(record) <= step; };
+  return showedExactlyPerPlayer(shared_screen.records, checkpoint->second.records_before, made, made_by_step_fn);
 }
 
 Lines compareCheckpoints(const SharedScreenObservations& reference,

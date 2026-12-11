@@ -26,9 +26,10 @@ namespace loopback {
  *
  * Settled at a step: the realization's devices' records, at the shared screen's checkpoint of the step (its views
  * after the step and every input before the next). Before the checkpoint's views, the shared screen showed per player
- * the records the devices made of the step or earlier, as they made them, and none of a later step; at or after step
- * C, records from step C on do not count. Without a checkpoint of the step, the records were not settled. Only the
- * steps records carry and the order of what one end was shown count, never the order across ends.
+ * the records the devices made of the step or earlier, as they made them, and none of a later step. From step C on
+ * the records are settled: the conclusion fixes which of them took effect, and clears every selection. Without a
+ * checkpoint of the step, the records were not settled. Only the steps records carry and the order of what one end
+ * was shown count, never the order across ends.
  *
  * Players' end: a side per player in both runs; each player's side is compared with the same player's, whichever
  * player its facts name.
