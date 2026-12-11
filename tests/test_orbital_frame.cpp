@@ -346,7 +346,7 @@ TEST_F(OrbitalFrame, ClosesHandoverPromptAtOpportunityAfterArrival) {
   EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
 }
 
-/// @brief A successor chosen in the window is shown as ready, so the player knows not to change it
+/// @brief A successor chosen in the handover window is shown as ready, so the player knows not to change it
 TEST_F(OrbitalFrame, ShowsSuccessorReadyForQualifyingSelection) {
   // Given: A ordered the snake to (19,2), arriving at 3000 ms
   start();
@@ -386,7 +386,7 @@ TEST_F(OrbitalFrame, PromisesNoHandoverForSelectionBeforePredecessorActivated) {
   elapse(200);
   submit(PLAYER_A, Point{6, 4});
 
-  // When: time passes to 1000 ms, within the window around the arrival at 3000 ms
+  // When: time passes to 1000 ms, within the handover window around the arrival at 3000 ms
   elapse(800);
   Frame frame = orbital_frame::build(views(), {});
 
