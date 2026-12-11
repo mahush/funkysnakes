@@ -55,6 +55,11 @@ Scores settleAtConclusion(Scores scores) {
   return scores;
 }
 
+// The round is over with the Pacing Policy's last step or when no snake is alive any more
+bool roundIsOver(StepId now, const std::set<PlayerId>& alive) {
+  return now >= pacing_policy::LAST_STEP || alive.empty();
+}
+
 // Highest banked score wins; equal highest scores draw
 Result decideResult(const PerPlayerScores& banked) {
   std::optional<PlayerId> leader;
@@ -243,6 +248,21 @@ std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGrant
   return {std::move(banked), std::move(chains), std::move(granted)};
 }
 
+// Conclusion ends every chain and drops the handover bonus held for orders still executing
+std::map<PlayerId, Chain> endChains(std::map<PlayerId, Chain> chains) {
+  for (auto& [player, chain] : chains) {
+    chain.length = 0;
+    chain.bonus_held = 0;
+  }
+  return chains;
+}
+
+// An order's transmission counts once: a later record of a known order is not new
+bool isNewTransmission(const std::vector<OrderTransmitted>& known, const OrderTransmitted& transmitted) {
+  auto same_order = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
+  return std::none_of(known.begin(), known.end(), same_order);
+}
+
 }  // namespace
 
 State startRound(RoundId round, const std::vector<PlayerId>& players) {
@@ -271,15 +291,12 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
   std::tie(state.scores_.banked, state.chains_, granted) =
       bankHandovers(std::move(state.scores_.banked), std::move(state.chains_), state.transmissions_, state.steps_);
 
-  if (now < pacing_policy::LAST_STEP && !alive.empty()) {
+  if (!roundIsOver(now, alive)) {
     return {std::move(state), std::move(granted), std::nullopt};
   }
 
   state.scores_ = settleAtConclusion(std::move(state.scores_));
-  for (auto& [player, chain] : state.chains_) {
-    chain.length = 0;
-    chain.bonus_held = 0;
-  }
+  state.chains_ = endChains(std::move(state.chains_));
   state.result_ = decideResult(state.scores_.banked);
   return {state, std::move(granted), RoundConcluded{state.round_, *state.result_}};
 }
@@ -289,8 +306,7 @@ std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state,
     return {std::move(state), {}};
   }
   std::vector<OrderTransmitted>& known = state.transmissions_[transmitted.player];
-  auto same_order = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
-  if (std::any_of(known.begin(), known.end(), same_order)) {
+  if (!isNewTransmission(known, transmitted)) {
     return {std::move(state), {}};
   }
   known.push_back(transmitted);
