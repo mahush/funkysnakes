@@ -9,6 +9,7 @@
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "round_authority_mechanics.hpp"
+#include "snake/container_utils.hpp"
 
 namespace snake {
 namespace orbital {
@@ -18,24 +19,16 @@ namespace {
 
 // An ended order's held points are banked or dropped as the Scoring Policy decides for its end reason
 Scores settleOrder(Scores scores, const PlayerId& player, OrderNumber order, EndReason reason) {
-  auto player_held = scores.held.find(player);
-  if (player_held == scores.held.end()) {
-    return scores;
-  }
-  auto it = player_held->second.find(order);
-  if (it == player_held->second.end()) {
+  std::optional<int> held;
+  std::tie(scores.held, held) = containers::takeEntry(std::move(scores.held), player, order);
+  if (!held) {
     return scores;
   }
   switch (scoring_policy::settlementOf(reason)) {
     case scoring_policy::Settlement::BANK:
-      scores.banked[player] += it->second;
-      break;
+      return mechanics::applyEffect(std::move(scores), scoring_policy::Bank{player, *held});
     case scoring_policy::Settlement::DROP:
-      break;
-  }
-  player_held->second.erase(it);
-  if (player_held->second.empty()) {
-    scores.held.erase(player_held);
+      return scores;
   }
   return scores;
 }
@@ -57,16 +50,15 @@ Scores scoreEvents(Scores scores, const ArenaEvents& events) {
 
 // Conclusion ends the round: every order still holding points ends with it
 Scores settleAtConclusion(Scores scores) {
-  std::vector<std::pair<PlayerId, OrderNumber>> executing;
-  for (const auto& [player, player_held] : scores.held) {
-    for (const auto& [order, points] : player_held) {
-      executing.emplace_back(player, order);
-    }
-  }
-  for (const auto& [player, order] : executing) {
+  for (const auto& [player, order] : containers::nestedKeysOf(scores.held)) {
     scores = settleOrder(std::move(scores), player, order, EndReason::ROUND_ENDED);
   }
   return scores;
+}
+
+// The round is over with the Pacing Policy's last step or when no snake is alive any more
+bool roundIsOver(StepId now, const std::set<PlayerId>& alive) {
+  return now >= pacing_policy::LAST_STEP || alive.empty();
 }
 
 // Highest banked score wins; equal highest scores draw
@@ -88,102 +80,129 @@ using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
 
 // How a player's order executed, as far as the observed steps tell
 struct Execution {
+  OrderNumber order;
   StepId activated_at;
   std::optional<StepId> ended_at;
   std::optional<EndReason> end_reason;
 };
 
-// An activating order hands over when its predecessor completed, and the order, submitted at or after the
-// predecessor activated and replacing no earlier selection, was sent at the first opportunity at or after
-// the predecessor's completion: a choice made earlier would have been sent before and interrupted it
+// A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
+// replaced no earlier selection
+bool choseAfterActivation(bool replaced, StepId submitted_at, StepId predecessor_activated_at) {
+  return !replaced && predecessor_activated_at <= submitted_at;
+}
+
+// An activating order hands over when its predecessor completed, the order was chosen for it, and it was sent
+// at the first opportunity at or after the predecessor's completion: a choice made earlier would have been sent
+// before and interrupted it
 bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>& predecessor) {
-  return predecessor && predecessor->end_reason == EndReason::COMPLETED && !successor.replaced &&
-         predecessor->activated_at <= successor.submitted_at &&
+  return predecessor && predecessor->end_reason == EndReason::COMPLETED &&
+         choseAfterActivation(successor.replaced.has_value(), successor.submitted_at, predecessor->activated_at) &&
          successor.transmitted_at ==
              transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
 }
 
-// The player's chain as the known histories determine it, with the bonus it earned over the round
-Chain deriveChain(const PlayerId& player,
-                  const std::vector<OrderTransmitted>& transmitted,
-                  const std::vector<ObservedStep>& steps) {
-  std::map<OrderNumber, OrderTransmitted> transmissions;
-  for (const OrderTransmitted& transmission : transmitted) {
-    transmissions.emplace(transmission.order, transmission);
-  }
-  // The chain follows the player's orders whose transmission is known
-  auto isKnownOrderOfPlayer = [&transmissions, &player](const PlayerId& order_player, OrderNumber order) {
-    return order_player == player && transmissions.count(order) > 0;
-  };
-
+// The player's chain while it is derived step by step, with what the derivation tracks beside it
+struct Derivation {
   Chain chain;
   std::map<OrderNumber, int> held_bonuses;  // Handover bonus held per handing over order until it ends
-  std::map<OrderNumber, Execution> executions;
-  std::optional<OrderNumber> executed_last;                      // The player's order that executed most recently
-  std::map<OrderNumber, std::optional<Execution>> predecessors;  // Predecessor of each order when it activated
-  for (const ObservedStep& step : steps) {
-    for (const ActivationOutcome& outcome : step.activations) {
-      const auto* activated = std::get_if<OrderActivated>(&outcome);
-      if (activated == nullptr || !isKnownOrderOfPlayer(activated->player, activated->order)) {
-        continue;
-      }
-      // An order activating over an executing one interrupts it, so it has no completed predecessor
-      std::optional<Execution> predecessor;
-      if (!activated->replaced && executed_last) {
-        predecessor = executions.at(*executed_last);
-      }
-      predecessors[activated->order] = predecessor;
-      // Taking over is where a handover is decided; its bonus is held until the order ends
-      if (handsOver(transmissions.at(activated->order), predecessor)) {
-        ++chain.length;
-        held_bonuses[activated->order] = scoring_policy::handoverBonus(chain.length);
-        chain.handovers[activated->order] =
-            HandoverGranted{player, activated->order, chain.length, held_bonuses[activated->order]};
-      } else {
-        chain.length = 0;
-      }
-      executions[activated->order] = Execution{step.at, std::nullopt, std::nullopt};
-      chain.last_activation = step.at;
-      executed_last = activated->order;
-      chain.open_completion.reset();
-    }
-    for (const ArenaEvent& event : step.events) {
-      const auto* ended = std::get_if<OrderEnded>(&event);
-      if (ended == nullptr || !isKnownOrderOfPlayer(ended->player, ended->order)) {
-        continue;
-      }
-      auto execution = executions.find(ended->order);
-      if (execution != executions.end()) {
-        execution->second.ended_at = step.at;
-        execution->second.end_reason = ended->reason;
-      }
-      // A handover's held bonus is banked by completion; any other ending drops it and breaks the chain
-      auto held = held_bonuses.find(ended->order);
-      if (held != held_bonuses.end()) {
-        if (ended->reason == EndReason::COMPLETED) {
-          chain.bonus_banked += held->second;
-        }
-        held_bonuses.erase(held);
-      }
-      if (ended->reason != EndReason::COMPLETED) {
-        chain.length = 0;
-      }
-      chain.open_completion = ended->reason == EndReason::COMPLETED ? std::optional<StepId>{step.at} : std::nullopt;
-    }
-    // Elimination ends the chain, also when the snake died with no order executing
-    if (step.alive.count(player) == 0) {
-      chain.length = 0;
-      chain.open_completion.reset();
-    }
+  // The player's order that executed most recently, the only one a successor can hand over from
+  std::optional<Execution> last_execution;
+};
+
+// An order activating over an executing one interrupts it, so it has no completed predecessor; otherwise its
+// predecessor is the order that executed last
+std::optional<Execution> predecessorOf(const Derivation& derivation, const OrderActivated& activated) {
+  if (activated.replaced) {
+    return std::nullopt;
   }
-  for (const auto& [order, bonus] : held_bonuses) {
-    chain.bonus_held += bonus;
+  return derivation.last_execution;
+}
+
+// A broken chain starts over, and no completion is open for a successor to hand over from
+Derivation breakChain(Derivation derivation) {
+  derivation.chain.length = 0;
+  derivation.chain.open_completion.reset();
+  return derivation;
+}
+
+// Taking over is where a handover is decided. A handover extends the chain, and the bonus for its position in
+// the chain is held until the order ends; any other activation breaks the chain. Either way the activated order
+// executes from now on, which closes the completion a successor could have handed over from
+Derivation followActivation(Derivation derivation,
+                            const OrderActivated& activated,
+                            const OrderTransmitted& transmission,
+                            StepId at) {
+  if (handsOver(transmission, predecessorOf(derivation, activated))) {
+    const int position = ++derivation.chain.length;
+    const int bonus = scoring_policy::handoverBonus(position);
+    derivation.held_bonuses[activated.order] = bonus;
+    derivation.chain.handovers[activated.order] = HandoverGranted{activated.player, activated.order, position, bonus};
+  } else {
+    derivation = breakChain(std::move(derivation));
   }
-  return chain;
+  derivation.last_execution = Execution{activated.order, at, std::nullopt, std::nullopt};
+  derivation.chain.last_activation = at;
+  derivation.chain.open_completion.reset();
+  return derivation;
+}
+
+// An ending ends its order's execution and settles the order's handover bonus: completion banks it, any other
+// ending drops it. Completion opens the window for a successor's handover; any other ending breaks the chain
+Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
+  if (derivation.last_execution && derivation.last_execution->order == ended.order) {
+    derivation.last_execution->ended_at = at;
+    derivation.last_execution->end_reason = ended.reason;
+  }
+  std::optional<int> bonus;
+  std::tie(derivation.held_bonuses, bonus) = containers::takeEntry(std::move(derivation.held_bonuses), ended.order);
+  if (ended.reason != EndReason::COMPLETED) {
+    return breakChain(std::move(derivation));
+  }
+  derivation.chain.bonus_banked += bonus.value_or(0);
+  derivation.chain.open_completion = at;
+  return derivation;
+}
+
+// The chain follows the player's orders whose transmission is known. Within a step it follows their activations,
+// then their endings, then the player's elimination, which breaks the chain also when no order was executing
+Derivation followStep(Derivation derivation,
+                      const PlayerId& player,
+                      const std::map<OrderNumber, OrderTransmitted>& known,
+                      const ObservedStep& step) {
+  auto is_followed_fn = [&player, &known](const auto& fact) {
+    return fact.player == player && known.count(fact.order) > 0;
+  };
+  for (const OrderActivated& activated :
+       containers::filtered(containers::alternativesOf<OrderActivated>(step.activations), is_followed_fn)) {
+    derivation = followActivation(std::move(derivation), activated, known.at(activated.order), step.at);
+  }
+  for (const OrderEnded& ended :
+       containers::filtered(containers::alternativesOf<OrderEnded>(step.events), is_followed_fn)) {
+    derivation = followEnding(std::move(derivation), ended, step.at);
+  }
+  if (step.alive.count(player) == 0) {
+    derivation = breakChain(std::move(derivation));
+  }
+  return derivation;
+}
+
+// The player's chain as the known histories determine it, with the bonus it earned over the round: the steps in
+// order, each followed from the chain the steps before left. The player's transmissions are indexed by order
+// without loss, as an order's transmission is learned once (isNewTransmission)
+Chain deriveChain(const PlayerId& player, const Transmissions& learned, const std::vector<ObservedStep>& steps) {
+  const std::map<OrderNumber, OrderTransmitted> known =
+      containers::indexedBy(containers::valueOr(learned, player, {}), &OrderTransmitted::order);
+  auto follow_step_fn = [&player, &known](Derivation derivation, const ObservedStep& step) {
+    return followStep(std::move(derivation), player, known, step);
+  };
+  Derivation derivation = containers::foldLeft(steps, Derivation{}, follow_step_fn);
+  derivation.chain.bonus_held = containers::sumOfValues(derivation.held_bonuses);
+  return derivation.chain;
 }
 
 // Re-derive every player's chain from the known histories, bank the change of their bonus and report the
-// handovers counted for the first time
+// handovers counted for the first time or counted differently; a withdrawn handover is not reported
 std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGranted>> bankHandovers(
     PerPlayerScores banked,
     std::map<PlayerId, Chain> chains,
@@ -191,20 +210,29 @@ std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGrant
     const std::vector<ObservedStep>& steps) {
   std::vector<HandoverGranted> granted;
   for (auto& [player, score] : banked) {
-    auto transmitted = transmissions.find(player);
-    const Chain derived = deriveChain(
-        player, transmitted == transmissions.end() ? std::vector<OrderTransmitted>{} : transmitted->second, steps);
+    const Chain derived = deriveChain(player, transmissions, steps);
     Chain& chain = chains[player];
     score += derived.bonus_banked - chain.bonus_banked;
-    for (const auto& [order, handover] : derived.handovers) {
-      auto known = chain.handovers.find(order);
-      if (known == chain.handovers.end() || !(known->second == handover)) {
-        granted.push_back(handover);
-      }
-    }
+    const std::vector<HandoverGranted> counted_now = containers::changedValues(chain.handovers, derived.handovers);
+    granted.insert(granted.end(), counted_now.begin(), counted_now.end());
     chain = derived;
   }
   return {std::move(banked), std::move(chains), std::move(granted)};
+}
+
+// Conclusion ends every chain and drops the handover bonus held for orders still executing
+std::map<PlayerId, Chain> endChains(std::map<PlayerId, Chain> chains) {
+  for (auto& [player, chain] : chains) {
+    chain.length = 0;
+    chain.bonus_held = 0;
+  }
+  return chains;
+}
+
+// An order's transmission counts once: a later record of a known order is not new
+bool isNewTransmission(const std::vector<OrderTransmitted>& known, const OrderTransmitted& transmitted) {
+  auto same_order = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
+  return std::none_of(known.begin(), known.end(), same_order);
 }
 
 }  // namespace
@@ -235,15 +263,12 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
   std::tie(state.scores_.banked, state.chains_, granted) =
       bankHandovers(std::move(state.scores_.banked), std::move(state.chains_), state.transmissions_, state.steps_);
 
-  if (now < pacing_policy::LAST_STEP && !alive.empty()) {
+  if (!roundIsOver(now, alive)) {
     return {std::move(state), std::move(granted), std::nullopt};
   }
 
   state.scores_ = settleAtConclusion(std::move(state.scores_));
-  for (auto& [player, chain] : state.chains_) {
-    chain.length = 0;
-    chain.bonus_held = 0;
-  }
+  state.chains_ = endChains(std::move(state.chains_));
   state.result_ = decideResult(state.scores_.banked);
   return {state, std::move(granted), RoundConcluded{state.round_, *state.result_}};
 }
@@ -253,8 +278,7 @@ std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state,
     return {std::move(state), {}};
   }
   std::vector<OrderTransmitted>& known = state.transmissions_[transmitted.player];
-  auto same_order = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
-  if (std::any_of(known.begin(), known.end(), same_order)) {
+  if (!isNewTransmission(known, transmitted)) {
     return {std::move(state), {}};
   }
   known.push_back(transmitted);
@@ -274,9 +298,7 @@ View view(const State& state) {
     result.players[player] = PlayerScore{banked, 0, length, scoring_policy::handoverBonus(length + 1)};
   }
   for (const auto& [player, player_held] : state.scores_.held) {
-    for (const auto& [order, points] : player_held) {
-      result.players[player].held += points;
-    }
+    result.players[player].held += containers::sumOfValues(player_held);
   }
   for (const auto& [player, chain] : state.chains_) {
     result.players[player].held += chain.bonus_held;
@@ -307,7 +329,8 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
     return HandoverProspect::CHOOSE_NOW;
   }
   const std::optional<StepId>& activated = chain->second.last_activation;
-  const bool qualifies = !context.selection_replaced && activated && *activated <= *context.selected_at;
+  const bool qualifies =
+      activated && choseAfterActivation(context.selection_replaced, *context.selected_at, *activated);
   return qualifies ? HandoverProspect::SUCCESSOR_READY : HandoverProspect::NONE;
 }
 
