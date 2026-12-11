@@ -674,9 +674,9 @@ StepId scheduledStepOf(const OrderRecord& record) {
 }
 
 // Whether a record the shared screen never showed may have been cut off by the conclusion. A transmission record from
-// the concluding step on has no step left to take part in. Under the timing contract a record arrives within a step
-// interval of being made, so a submission record of a step s arrives before step s + 2 runs: only one of the step
-// before the concluding one or later may arrive after the conclusion.
+// the concluding step on has no step left to take part in. Under the Timing Assumption a record arrives within the
+// transmission window of being made, which is one step interval, so a submission record of a step s arrives before step
+// s + 2 runs: only one of the step before the concluding one or later may arrive after the conclusion.
 bool mayBeCutOff(const OrderRecord& record, const ConcludingStep& concluding) {
   if (std::holds_alternative<OrderSubmitted>(record)) {
     return concluding.includes(StepId{stepOf(record).value + 1});

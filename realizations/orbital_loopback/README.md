@@ -47,7 +47,8 @@ or a link, goes through one event queue in simulated time.
 | What travels between host and device | [`placement_link.hpp`](placement_link.hpp) |
 | What a run plays, the same in both applications | [`run_inputs.hpp`](run_inputs.hpp) |
 | The events of a run and the order of simultaneous ones | [`event_queue.hpp`](event_queue.hpp) |
-| How the platform is simulated, and the timing contract (platform semantics) | [`loopback_platform_simulation.hpp`](loopback_platform_simulation.hpp) |
+| What every link delivers, and how late the platform may be (Platform Guarantees) | [`link_delivery_guarantee.hpp`](../../semantic_artifacts/include/platform/orbital/link_delivery_guarantee.hpp), [`timing_assumption.hpp`](../../semantic_artifacts/include/platform/orbital/timing_assumption.hpp) |
+| How the platform is simulated, and the timing contract under which a run is to agree | [`loopback_platform_simulation.hpp`](loopback_platform_simulation.hpp) |
 | How the Domain Application is run, the counterpart of the platform simulation | [`domain_execution_simulation.hpp`](domain_execution_simulation.hpp) |
 | How a run is played in the Platform Application and in the Domain Application | [`conformance_runs.hpp`](conformance_runs.hpp) |
 | What a run reports | [`observations.hpp`](observations.hpp) |
