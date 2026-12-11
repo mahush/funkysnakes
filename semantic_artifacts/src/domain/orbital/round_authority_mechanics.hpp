@@ -99,21 +99,17 @@ inline std::vector<OrderEnded> endingsOf(const PlayerId& player, const ArenaEven
 
 using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
 
-// A player's learned transmissions; none if none are known
-inline const std::vector<OrderTransmitted>& transmissionsOf(const Transmissions& transmissions,
-                                                            const PlayerId& player) {
-  static const std::vector<OrderTransmitted> NONE;
-  auto transmitted = transmissions.find(player);
-  return transmitted == transmissions.end() ? NONE : transmitted->second;
-}
-
-// Transmissions by their order; the first record of an order counts
-inline std::map<OrderNumber, OrderTransmitted> byOrder(const std::vector<OrderTransmitted>& transmitted) {
-  std::map<OrderNumber, OrderTransmitted> transmissions;
-  for (const OrderTransmitted& transmission : transmitted) {
-    transmissions.emplace(transmission.order, transmission);
+// A player's learned transmissions by their order; the first record of an order counts
+inline std::map<OrderNumber, OrderTransmitted> knownOrdersOf(const Transmissions& learned, const PlayerId& player) {
+  std::map<OrderNumber, OrderTransmitted> known;
+  auto transmitted = learned.find(player);
+  if (transmitted == learned.end()) {
+    return known;
   }
-  return transmissions;
+  for (const OrderTransmitted& transmission : transmitted->second) {
+    known.emplace(transmission.order, transmission);
+  }
+  return known;
 }
 
 }  // namespace mechanics

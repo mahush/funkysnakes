@@ -209,9 +209,9 @@ Derivation followStep(Derivation derivation,
 
 // The player's chain as the known histories determine it, with the bonus it earned over the round
 Chain deriveChain(const PlayerId& player,
-                  const std::vector<OrderTransmitted>& transmitted,
+                  const mechanics::Transmissions& learned,
                   const std::vector<ObservedStep>& steps) {
-  const std::map<OrderNumber, OrderTransmitted> transmissions = mechanics::byOrder(transmitted);
+  const std::map<OrderNumber, OrderTransmitted> transmissions = mechanics::knownOrdersOf(learned, player);
   Derivation derivation;
   for (const ObservedStep& step : steps) {
     derivation = followStep(std::move(derivation), player, transmissions, step);
@@ -243,7 +243,7 @@ std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGrant
     const std::vector<ObservedStep>& steps) {
   std::vector<HandoverGranted> granted;
   for (auto& [player, score] : banked) {
-    const Chain derived = deriveChain(player, mechanics::transmissionsOf(transmissions, player), steps);
+    const Chain derived = deriveChain(player, transmissions, steps);
     Chain& chain = chains[player];
     score += derived.bonus_banked - chain.bonus_banked;
     for (const HandoverGranted& handover : newlyGranted(chain, derived)) {
