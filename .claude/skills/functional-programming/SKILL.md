@@ -36,8 +36,8 @@ Conventions for the functional core: state transformations, lenses, views, decor
 
 **Examples**
 ```cpp
-// Lens (modifier): updates direction_command, views snakes as context
-GameState new_state = over_direction_command_filter_state_viewing_snakes(state, filter_op);
+// Lens (modifier): updates steering_authority_state, views snakes as context
+GameState new_state = over_steering_authority_state_viewing_snakes(state, try_add_fn);
 
 // Lens (modifier): updates snakes, views board and food as context
 GameState new_state = over_snakes_viewing_board_and_food(state, moveSnakes);

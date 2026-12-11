@@ -70,7 +70,7 @@ Group tests with Doxygen `@section` headings named after the public function und
 obvious from the test name, for example a pinned behavior or a rule decision.
 
 ```cpp
-/// @section direction_command_filter::try_add
+/// @section steering_authority::try_add
 ///
 /// Optional description of this group
 

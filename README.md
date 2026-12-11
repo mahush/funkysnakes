@@ -58,7 +58,7 @@ Pure functions eliminate unnecessary interactions with external state: the core 
 
 ```cpp
 auto tick_pipeline_fn = makePipe(
-    over_direction_command_filter_state(direction_command_filter::try_consume_next),
+    over_steering_authority_state(steering_authority::try_consume_next),
     over_snakes_viewing_board_and_food(moveSnakes),
     over_snakes_and_events(handleCollisions),
     when<0>(isBiteDropFoodMode, over_food(dropSegmentsAsFood)),
@@ -82,8 +82,8 @@ Each `over_*` adapter is a lens that focuses one operation on part of the arena 
 
 State is passed to pure functions and returned as new state, so every transition is visible at the call site. Where state carries invariants, a protected module reduces the number of places that can influence it to exactly one:
 
-- [`snake_model.hpp`](semantic_artifacts/include/domain/common/snake_model.hpp) keeps a snake body a connected chain and stops dead snakes from moving.
-- [`direction_command_filter.hpp`](semantic_artifacts/include/domain/classic/direction_command_filter.hpp) owns buffered inputs behind an opaque queue.
+- [`snake_authority.hpp`](semantic_artifacts/include/domain/common/snake_authority.hpp) keeps a snake body a connected chain and stops dead snakes from moving.
+- [`steering_authority.hpp`](semantic_artifacts/include/domain/classic/steering_authority.hpp) owns buffered inputs behind an opaque queue.
 
 > **Why keep state explicit instead of hiding it in objects?**
 > The *Mastering State* trilogy —
@@ -128,7 +128,7 @@ Actors reduce interaction complexity by replacing direct shared-state coordinati
 
 ## Project structure
 
-The semantic artifacts of classic snake (its Authorities, Policies, boundary and Domain Application) live under `semantic_artifacts/include/domain/classic/` and `semantic_artifacts/src/domain/classic/` and are included as `domain/classic/...`. Semantic building blocks shared between game variants (snake model, rule helpers, vocabulary) live under `semantic_artifacts/{include,src}/domain/common/` and are included as `domain/common/...`. Everything else sits flat under `include/snake/` and `src/`. Grouping the files by architectural responsibility is a *logical view* of the code:
+The semantic artifacts of classic snake (its Authorities, Policies, boundary and Domain Application) live under `semantic_artifacts/include/domain/classic/` and `semantic_artifacts/src/domain/classic/` and are included as `domain/classic/...`. Semantic building blocks shared between game variants (the Snake Authority, rule helpers, vocabulary) live under `semantic_artifacts/{include,src}/domain/common/` and are included as `domain/common/...`. Everything else sits flat under `include/snake/` and `src/`. Grouping the files by architectural responsibility is a *logical view* of the code:
 
 ```
 Semantic artifacts     (semantic_artifacts/{include,src}/domain/classic/ — classic snake's meaning)
@@ -139,10 +139,10 @@ Semantic artifacts     (semantic_artifacts/{include,src}/domain/classic/ — cla
   classic_arena_events.hpp  what happened in a classic arena step
   game_boundary.hpp        the game's external interactions
   classic_game_domain_application.*  the whole game without actors (reference)
-  direction_command_filter.*  encapsulated state module: buffered inputs
+  steering_authority.*     encapsulated state module: buffered inputs
 
 Shared semantic blocks (semantic_artifacts/{include,src}/domain/common/ — used by the game variants)
-  snake_model*.hpp, snake_model.cpp  protected state module: snake bodies
+  snake_authority.*        protected state module: snake bodies
   game_logic.*             rules, movement, collisions, food (reported as events)
   snake_predicates.*       collision checks between snake bodies
   game_types.hpp, game_primitives.hpp, players.hpp  arena vocabulary
@@ -177,8 +177,8 @@ Each interaction problem, the design technique that reduces it, the post that de
 | Hidden dependencies on external state | Pure functions — [Handling Side Effects](https://funkyposts.dev/posts/handling-side-effects-in-modern-cpp-designing-systems-around-pure-functions) | [`game_logic.hpp`](semantic_artifacts/include/domain/common/game_logic.hpp) / [`game_logic.cpp`](semantic_artifacts/src/domain/common/game_logic.cpp) |
 | State changes scattered and implicit | Explicit state — [Mastering State: Making It Explicit](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-explicit) | `GameState` in [`game_messages.hpp`](include/snake/game_messages.hpp) |
 | Updates to nested state tangle callers | Lenses & views — [Mastering State: Making It Explicit](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-explicit) | [`game_state_lenses.hpp`](include/snake/game_state_lenses.hpp), [`game_state_views.hpp`](include/snake/game_state_views.hpp), [`generic_lens.hpp`](include/snake/generic_lens.hpp) |
-| Implementation details leak across modules | Encapsulated state module — [Mastering State: Making It Encapsulated](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-encapsulated) | [`direction_command_filter.hpp`](semantic_artifacts/include/domain/classic/direction_command_filter.hpp) |
-| Invariants influenced from many places | Protected state module — [Mastering State: Making It Protected](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-protected) | [`snake_model.hpp`](semantic_artifacts/include/domain/common/snake_model.hpp) |
+| Implementation details leak across modules | Encapsulated state module — [Mastering State: Making It Encapsulated](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-encapsulated) | [`steering_authority.hpp`](semantic_artifacts/include/domain/classic/steering_authority.hpp) |
+| Invariants influenced from many places | Protected state module — [Mastering State: Making It Protected](https://funkyposts.dev/posts/mastering-state-in-modern-cpp-making-it-protected) | [`snake_authority.hpp`](semantic_artifacts/include/domain/common/snake_authority.hpp) |
 | Effects hidden inside function bodies | Effects as data — [Effects: Making Them Explicit](https://funkyposts.dev/posts/effects-in-modern-cpp-making-them-explicit) | [`state_with_effect.hpp`](include/snake/state_with_effect.hpp) |
 | Effect handling tangled with logic | Effect interpreter — [Effects: Making Them Explicit](https://funkyposts.dev/posts/effects-in-modern-cpp-making-them-explicit) | [`process_helpers.hpp`](include/snake/process_helpers.hpp) |
 | Shared mutable coordination across threads | Actors / message boundaries — [When One Shell Isn't Enough](https://funkyposts.dev/posts/when-one-shell-isnt-enough-scaling-the-functional-core-imperative-shell-pattern-with-actors-in-cpp) | `GameEngineActor` in [`game_engine_actor.hpp`](include/snake/game_engine_actor.hpp) |
