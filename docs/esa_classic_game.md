@@ -17,8 +17,8 @@ Authorities and carries out their intents.
 | Artifact | ESA form | Code | Owns |
 |---|---|---|---|
 | [Classic Arena Authority](#classic-arena-authority) | Authority | [`classic_arena_authority`](../semantic_artifacts/include/domain/classic/classic_arena_authority.hpp) | Snakes, scores, food, steering intentions and the complete arena step |
-| Snake Authority | Nested Authority | [`snake_model`](../semantic_artifacts/include/domain/common/snake_model.hpp) | Evolution of one snake's body and life: move, grow, cut, kill, edge wrapping, ignoring reverse turns |
-| Steering Authority | Nested Authority | [`direction_command_filter`](../semantic_artifacts/include/domain/classic/direction_command_filter.hpp) | Evolution of buffered steering intentions: acceptance, cancellation, queue limit, one turn per step |
+| Snake Authority | Nested Authority | [`snake_authority`](../semantic_artifacts/include/domain/common/snake_authority.hpp) | Evolution of one snake's body and life: move, grow, cut, kill, edge wrapping, ignoring reverse turns |
+| Steering Authority | Nested Authority | [`steering_authority`](../semantic_artifacts/include/domain/classic/steering_authority.hpp) | Evolution of buffered steering intentions: acceptance, cancellation, queue limit, one turn per step |
 | [Scoring Policy](#scoring-policy) | Policy, used by the arena | [`scoring_policy`](../semantic_artifacts/include/domain/classic/scoring_policy.hpp) | What arena events are worth |
 | [Board Setup Policy](#board-setup-policy) | Policy, its start layout passed to the arena by composition | [`board_setup_policy`](../semantic_artifacts/include/domain/classic/board_setup_policy.hpp) | Board size and how the snakes start on it |
 | [Food Policy](#food-policy) | Policy, used by the arena | [`food_policy`](../semantic_artifacts/include/domain/classic/food_policy.hpp) | How much food the board holds |
@@ -82,7 +82,7 @@ which the resulting state cannot otherwise show).
 `State` is a plain struct: fields are freely readable, but changes go through these transitions by convention. The
 lenses over its fields are private to the Authority implementation, so the arena step can only be composed in
 [`classic_arena_authority.cpp`](../semantic_artifacts/src/domain/classic/classic_arena_authority.cpp). Stronger
-protection (opaque state with friend queries, as in `snake_model::Snake`) is a possible later step.
+protection (opaque state with friend queries, as in `snake_authority::Snake`) is a possible later step.
 
 ### Arena step (`tick`)
 
@@ -335,8 +335,8 @@ implemented internally:
 | Test file | Under test |
 |---|---|
 | [`test_classic_arena_authority.cpp`](../tests/test_classic_arena_authority.cpp) | Classic Arena Authority: `initial`, `steer`, `requestFoodReposition`, `tick` |
-| [`test_snake_model.cpp`](../tests/test_snake_model.cpp) | Snake Authority (`snake_model`) |
-| [`test_direction_command_filter.cpp`](../tests/test_direction_command_filter.cpp) | Steering Authority (`direction_command_filter`) |
+| [`test_snake_authority.cpp`](../tests/test_snake_authority.cpp) | Snake Authority (`snake_authority`) |
+| [`test_steering_authority.cpp`](../tests/test_steering_authority.cpp) | Steering Authority (`steering_authority`) |
 | [`test_scoring_policy.cpp`](../tests/test_scoring_policy.cpp) | Scoring Policy |
 | [`test_classic_game_lifecycle_authority.cpp`](../tests/test_classic_game_lifecycle_authority.cpp) | Classic Game Lifecycle Authority |
 | [`test_difficulty_policy.cpp`](../tests/test_difficulty_policy.cpp) | Difficulty Policy |

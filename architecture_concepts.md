@@ -17,8 +17,8 @@ When designing functional modules that thread state explicitly, maintain strong 
 Internal state types should be defined **within the module**, not at domain level. Wrap internal representation in a module-specific `State` struct. Domain code should never directly access or understand the internal structure.
 
 ```cpp
-// In direction_command_filter.hpp (module level)
-namespace direction_command_filter {
+// In steering_authority.hpp (module level)
+namespace steering_authority {
   // Internal type - not exposed to domain
   using PerPlayerDirectionQueue = std::map<PlayerId, std::deque<Direction>>;
 
@@ -30,7 +30,7 @@ namespace direction_command_filter {
 
 // In game_messages.hpp (domain level)
 struct GameState {
-  direction_command_filter::State direction_command_filter_state;  // Opaque!
+  steering_authority::State steering_authority_state;  // Opaque!
   // Domain code cannot see the queues inside
 };
 ```
@@ -39,14 +39,14 @@ struct GameState {
 
 At the domain level, use explicit naming to make it obvious that state belongs to a specific module:
 
-- **Type name**: Use fully qualified module namespace (`direction_command_filter::State`)
-- **Variable name**: Use module prefix (`direction_command_filter_state`)
+- **Type name**: Use fully qualified module namespace (`steering_authority::State`)
+- **Variable name**: Use module prefix (`steering_authority_state`)
 
 This immediately communicates: "This is not domain-level state with semantic meaning—this is internal state that belongs to a specific module."
 
 ```cpp
 struct GameState {
-  direction_command_filter::State direction_command_filter_state;
+  steering_authority::State steering_authority_state;
 };
 ```
 
