@@ -13,6 +13,7 @@
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_loopback/platform_application.hpp"
 #include "orbital_loopback/uniform_int.hpp"
+#include "platform/orbital/timing_assumption.hpp"
 
 namespace snake {
 namespace orbital {
@@ -21,6 +22,7 @@ namespace loopback {
 namespace {
 
 using std::chrono::milliseconds;
+namespace timing_assumption = platform::timing_assumption;
 
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }
 
@@ -214,11 +216,12 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
   const std::vector<Tap> taps = tapsWithinRun(inputs);
   const bool taps_after_start_arrives =
       std::all_of(taps.begin(), taps.end(), [&timing](const Tap& tap) { return tap.at > timing.max_link_delay; });
-  return timing.max_timer_lateness >= zero && timing.max_step_lateness >= zero && timing.min_link_delay >= zero &&
-         timing.min_link_delay <= timing.max_link_delay &&
-         timing.max_timer_lateness + timing.max_link_delay < pacing_policy::STEP_INTERVAL &&
-         timing.max_step_lateness < pacing_policy::STEP_INTERVAL && !timing.link_delay_fn &&
-         timing.step_clock_ahead == zero && taps_after_start_arrives;
+  const bool well_formed = timing.max_timer_lateness >= zero && timing.max_step_lateness >= zero &&
+                           timing.min_link_delay >= zero && timing.min_link_delay <= timing.max_link_delay;
+  return well_formed &&
+         timing_assumption::holds(
+             timing_assumption::Bounds{timing.max_timer_lateness, timing.max_link_delay, timing.max_step_lateness}) &&
+         !timing.link_delay_fn && timing.step_clock_ahead == zero && taps_after_start_arrives;
 }
 
 LoopbackRun simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker tie_breaker) {
