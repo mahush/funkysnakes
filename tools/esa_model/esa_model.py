@@ -37,6 +37,8 @@ ROLES = (
     "Domain Policy",
     "Platform Authority",
     "Platform Policy",
+    "Platform Guarantee",
+    "Platform Assumption",
     "Domain Application",
     "Domain System Boundary",
     "Execution interface",
