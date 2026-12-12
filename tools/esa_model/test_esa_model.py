@@ -101,7 +101,9 @@ class DependenciesTest(unittest.TestCase):
     def test_the_reverse_names_the_authorities_that_apply_a_policy(self):
         found = relations("orbital::scoring_policy", reverse=True)
 
-        self.assertEqual(found, {("applied by", "orbital::round_authority")})
+        self.assertEqual(
+            found, {("applied by", "orbital::handover_authority"), ("applied by", "orbital::round_authority")}
+        )
 
     def test_a_domain_application_composes_owners_and_exposes_its_boundary(self):
         found = relations("orbital::orbital_game_domain_application")
@@ -112,6 +114,7 @@ class DependenciesTest(unittest.TestCase):
     def test_an_authority_that_holds_another_authoritys_state_nests_it(self):
         self.assertIn(("nests", "snake_model"), relations("orbital::arena_authority"))
         self.assertIn(("nests", "direction_command_filter"), relations("classic_arena_authority"))
+        self.assertIn(("nests", "orbital::handover_authority"), relations("orbital::round_authority"))
 
     def test_holding_the_state_is_nesting_even_when_no_call_reaches_the_nested_authority(self):
         self.assertIn(("nests", "snake_model"), relations("classic_arena_authority"))
@@ -180,7 +183,10 @@ class SitesTest(unittest.TestCase):
 
     def test_a_policy_without_sites_is_reached_through_the_authority_that_applies_it(self):
         self.assertEqual(esa_model.composition_sites(model, "orbital::scoring_policy"), [])
-        self.assertEqual(esa_model.reached_through(model, "orbital::scoring_policy"), ["orbital::round_authority"])
+        self.assertEqual(
+            esa_model.reached_through(model, "orbital::scoring_policy"),
+            ["orbital::handover_authority", "orbital::round_authority"],
+        )
 
 
 class ContextTest(unittest.TestCase):

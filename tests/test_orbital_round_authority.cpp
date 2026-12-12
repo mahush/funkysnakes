@@ -189,6 +189,18 @@ TEST(OrbitalRoundAuthority, SettlesHeldPointsOfEachPlayersOrderApart) {
   EXPECT_EQ(view.players.at(PLAYER_B).held, 10);
 }
 
+/// @brief Points of a player that did not start with the round are shown without a handover chain
+TEST(OrbitalRoundAuthority, ShowsPlayerOutsideRoundWithoutChain) {
+  // When: player C, who did not start with the round, collects food without an order
+  State observed = step(runningRound(), 1, {}, {FoodCollected{PlayerId{"Player C"}, Point{1, 1}, std::nullopt}});
+
+  // Then: C's points are shown, without a chain or a next handover bonus
+  round_authority::PlayerScore score = round_authority::view(observed).players.at(PlayerId{"Player C"});
+  EXPECT_EQ(score.banked, 5);
+  EXPECT_EQ(score.chain, 0);
+  EXPECT_EQ(score.next_handover, 0);
+}
+
 TEST(OrbitalRoundAuthority, CountsDownRemainingSteps) {
   // When: step 150 is observed
   auto [state, state_handovers, concluded] =
@@ -303,10 +315,11 @@ TEST(OrbitalRoundAuthority, IgnoresStepsAfterConclusion) {
   EXPECT_EQ(round_authority::view(later).result, (Result{PlayerId{PLAYER_B}}));
 }
 
-/// @subsection handover chain
+/// @subsection handover bonus
 ///
-/// Opportunities come in steps 1, 21, 40, 59 and 77. A successor is sent at the first opportunity at or after its
-/// predecessor's completion.
+/// The Handover Authority decides the handovers and their bonus; the Round Authority banks the bonus it reports and
+/// shows the bonus it holds. Opportunities come in steps 1, 21, 40, 59 and 77. A successor is sent at the first
+/// opportunity at or after its predecessor's completion.
 
 /// @brief The successor earns the bonus with its own completion, when it took over from a predecessor that completed
 TEST(OrbitalRoundAuthority, AwardsBaseBonusWhenSuccessorCompletes) {
@@ -333,287 +346,6 @@ TEST(OrbitalRoundAuthority, HoldsBonusWhenSuccessorTakesOver) {
   EXPECT_EQ(score.chain, 1);
   EXPECT_EQ(score.held, 10);
   EXPECT_EQ(score.banked, 0);
-}
-
-/// @brief A held handover bonus shares the fate of the successor's held food points
-TEST(OrbitalRoundAuthority, DropsHeldBonusWhenSuccessorFails) {
-  // Given: successor 2 took over and holds the handover bonus
-  State state = withSuccessorExecuting();
-
-  // When: A's snake dies while executing 2
-  State observed =
-      step(std::move(state),
-           23,
-           {},
-           {SelfBitten{PLAYER_A}, OrderEnded{OrderNumber{2}, PLAYER_A, EndReason::ELIMINATED, std::nullopt}});
-
-  // Then: the bonus is dropped, only the bite penalty counts, and the chain is broken
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.held, 0);
-  EXPECT_EQ(score.banked, -10);
-  EXPECT_EQ(score.chain, 0);
-}
-
-/// @brief A takeover that is no handover breaks the chain at once, not only when that order ends
-TEST(OrbitalRoundAuthority, BreaksChainWhenOrderTakesOverWithoutHandover) {
-  // Given: the chain has one handover; 3 was submitted in step 40, after that step's opportunity that followed 2's
-  //        completion, and transmitted in step 59
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 40, 59)));
-
-  // When: 3 activates
-  State observed = step(std::move(state), 60, {activated(3)}, {});
-
-  // Then: the chain is broken while the earned bonus stays banked
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.chain, 0);
-  EXPECT_EQ(score.banked, 10);
-}
-
-TEST(OrbitalRoundAuthority, DoublesBonusForConsecutiveHandover) {
-  // Given: 1 handed over to 2, which executed from step 22 to step 25; successor 3 was submitted in step 23,
-  //        transmitted in step 40 and activated in step 41
-  State state = std::get<0>(round_authority::observeTransmission(withSuccessorExecuting(), transmittedByA(3, 23, 40)));
-  state = step(std::move(state), 25, {}, {completed(2)});
-  state = step(std::move(state), 41, {activated(3)}, {});
-
-  // When: 3 completes
-  State observed = step(std::move(state), 45, {}, {completed(3)});
-
-  // Then: the second handover earns twice the base bonus
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 10 + 20);
-  EXPECT_EQ(score.chain, 2);
-}
-
-/// @brief The successor need not take over right away; driving straight in between is no reason to lose the handover
-TEST(OrbitalRoundAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSuccessor) {
-  // Given: 1 completed in step 5; successor 2, submitted in step 3, was transmitted in step 21 and activated at
-  //        step 22
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 5, {}, {completed(1)});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 3, 21)));
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the handover counts
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
-}
-
-/// @brief The window reaches past the predecessor's arrival up to the opportunity that sends the successor
-TEST(OrbitalRoundAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBeforeOpportunity) {
-  // Given: 1 completed in step 15; 2 was submitted in step 17, transmitted in step 21 and activated in step 22
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 17, 21)));
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the handover counts
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
-}
-
-/// @brief Submitting too late: the first opportunity after the predecessor's completion has passed
-TEST(OrbitalRoundAuthority, DeniesHandoverToSuccessorSentAfterFirstOpportunityFromCompletion) {
-  // Given: 1 completed in step 15; 2 was submitted in step 21, after that step's opportunity, transmitted in step 40
-  //        and activated in step 41
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 21, 40)));
-  state = step(std::move(state), 41, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 45, {}, {completed(2)});
-
-  // Then: the completion is no handover
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 0);
-  EXPECT_EQ(score.chain, 0);
-}
-
-/// @brief The opportunity in a step comes after that step's completions, so it sends the successor in time
-TEST(OrbitalRoundAuthority, AwardsBonusToSuccessorSentAtOpportunityOfCompletionStep) {
-  // Given: 1 completed in step 21; 2, submitted in step 15, was transmitted at that step's opportunity and activated
-  //        in step 22
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 21, {}, {completed(1)});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 15, 21)));
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the handover counts
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
-}
-
-/// @brief A submission in the step of the activation was made after the step's movement, so the predecessor executed
-/// then
-TEST(OrbitalRoundAuthority, AwardsBonusToSuccessorSubmittedInStepOfPredecessorActivation) {
-  // Given: 1 activated in step 2 and completed in step 15; 2 was submitted in step 2, transmitted in step 21 and
-  //        activated in step 22
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 2, 21)));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the handover counts
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
-}
-
-/// @brief An order chosen after its predecessor was sent but before it activated follows it without interrupting;
-/// still, it was not chosen while the predecessor executed
-TEST(OrbitalRoundAuthority, DeniesHandoverToSuccessorSubmittedBeforePredecessorActivated) {
-  // Given: 1 was transmitted in step 1, activated in step 2 and completed in step 15; 2 was submitted in step 1,
-  //        transmitted in step 21 and activated in step 22
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 1, 21)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the completion is no handover
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 0);
-}
-
-/// @brief Changing one's mind about the successor costs its handover, even though only the last choice was sent
-TEST(OrbitalRoundAuthority, DeniesHandoverToSuccessorThatReplacedSelection) {
-  // Given: 1 completed in step 15; successor 2 replaced selection 9 before it was transmitted, and executes
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(
-      std::move(state),
-      OrderTransmitted{ROUND, OrderNumber{2}, PLAYER_A, Point{0, 0}, StepId{10}, StepId{21}, OrderNumber{9}}));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-
-  // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
-
-  // Then: the completion is no handover
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 0);
-  EXPECT_EQ(score.chain, 0);
-}
-
-/// @brief The chain follows what executed: a second order submitted during the same predecessor follows the first
-/// successor, during which it was not submitted
-TEST(OrbitalRoundAuthority, DeniesHandoverToSecondOrderSubmittedDuringSamePredecessor) {
-  // Given: 1 handed over to 2, which completed in step 25; 3, submitted in step 12 while 1 executed, was transmitted
-  //        at step 40 and activated in step 41
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 12, 40)));
-  state = step(std::move(state), 41, {activated(3)}, {});
-
-  // When: 3 completes
-  State observed = step(std::move(state), 45, {}, {completed(3)});
-
-  // Then: only 2's handover counts and the chain is broken
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 10);
-  EXPECT_EQ(score.chain, 0);
-}
-
-/// @brief A successor that activates too early interrupts instead of taking over, and cannot hand over later
-TEST(OrbitalRoundAuthority, BreaksChainWhenSuccessorInterruptsExecutingOrder) {
-  // Given: the chain has one handover; 3 executes from step 41; 4, submitted in step 41 and transmitted in step 59,
-  //        interrupted 3 at step 60
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 25, 40)));
-  state = step(std::move(state), 41, {activated(3)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(4, 41, 59)));
-  state = step(std::move(state),
-               60,
-               {OrderActivated{OrderNumber{4}, PLAYER_A, OrderNumber{3}, {}}},
-               {OrderEnded{OrderNumber{3}, PLAYER_A, EndReason::INTERRUPTED, OrderNumber{4}}});
-
-  // When: 4 completes
-  State observed = step(std::move(state), 64, {}, {completed(4)});
-
-  // Then: the chain is broken and 4 earned nothing
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.chain, 0);
-  EXPECT_EQ(score.banked, 10);
-}
-
-TEST(OrbitalRoundAuthority, BreaksChainOnCompletionWithoutHandover) {
-  // Given: the chain has one handover; 3 was submitted in step 40, after that step's opportunity that followed 2's
-  //        completion, transmitted in step 59 and executes
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 40, 59)));
-  state = step(std::move(state), 60, {activated(3)}, {});
-
-  // When: 3 completes
-  State observed = step(std::move(state), 63, {}, {completed(3)});
-
-  // Then: no further bonus is banked and the chain is broken
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 10);
-  EXPECT_EQ(score.chain, 0);
-  EXPECT_EQ(score.next_handover, 10);
-}
-
-TEST(OrbitalRoundAuthority, BreaksChainWhenExecutingOrderIsEliminated) {
-  // Given: the chain has one handover and 3 executes
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 25, 40)));
-  state = step(std::move(state), 41, {activated(3)}, {});
-
-  // When: A's snake dies while executing 3
-  State observed =
-      step(std::move(state),
-           42,
-           {},
-           {SelfBitten{PLAYER_A}, OrderEnded{OrderNumber{3}, PLAYER_A, EndReason::ELIMINATED, std::nullopt}});
-
-  // Then: the chain is broken
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).chain, 0);
-}
-
-/// @brief A snake can die between orders, right after a handover; no order ending is reported then
-TEST(OrbitalRoundAuthority, BreaksChainWhenSnakeDiesWithoutExecutingOrder) {
-  // Given: the chain has one handover and no order executes
-  State state = withOneHandover();
-
-  // When: A's snake dies in the next step
-  auto [observed, observed_handovers, concluded] =
-      round_authority::observeStep(std::move(state), StepId{26}, {}, {SelfBitten{PLAYER_A}}, {PLAYER_B});
-
-  // Then: the chain is broken, while the earned bonus stays banked
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.chain, 0);
-  EXPECT_EQ(score.banked, 10 - 10);
-}
-
-/// @brief A rejected order never executed: it neither breaks the chain nor becomes anyone's predecessor
-TEST(OrbitalRoundAuthority, PassesOverRejectedOrderInChain) {
-  // Given: the chain has one handover; 3 executes from step 41 to step 63; 4 was rejected in step 60; 5, submitted at
-  //        step 59 while 3 executed, was transmitted in step 77 and activated in step 78
-  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 23, 40)));
-  state = step(std::move(state), 41, {activated(3)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(4, 41, 59)));
-  state = step(std::move(state), 60, {OrderRejected{OrderNumber{4}, PLAYER_A, RejectionReason::TARGET_OFF_BOARD}}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(5, 59, 77)));
-  state = step(std::move(state), 63, {}, {completed(3)});
-  state = step(std::move(state), 78, {activated(5)}, {});
-
-  // When: 5 completes
-  State observed = step(std::move(state), 80, {}, {completed(5)});
-
-  // Then: 3 and 5 both handed over, so the chain has three handovers
-  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
-  EXPECT_EQ(score.banked, 10 + 20 + 40);
-  EXPECT_EQ(score.chain, 3);
 }
 
 /// @brief The successor's held points are its own: its handover bonus comes in addition to them
@@ -675,36 +407,6 @@ TEST(OrbitalRoundAuthority, ReportsHandoverWhenSuccessorTakesOver) {
   EXPECT_EQ(handovers, (std::vector<round_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
 }
 
-/// @brief A player's chain follows only that player's orders, also where another player's order has the same number
-TEST(OrbitalRoundAuthority, ReportsNoHandoverForOtherPlayersOrderWithSameNumber) {
-  // Given: 1 executed from step 2 and completed in step 15; successor 2, submitted in step 10, was sent in step 21
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-  state = step(std::move(state), 15, {}, {completed(1)});
-
-  // When: B's order 2 activates in step 22
-  auto [observed, handovers, concluded] = round_authority::observeStep(
-      std::move(state), StepId{22}, {OrderActivated{OrderNumber{2}, PLAYER_B, std::nullopt, {}}}, {}, BOTH_ALIVE);
-
-  // Then: no handover is reported
-  EXPECT_TRUE(handovers.empty());
-}
-
-TEST(OrbitalRoundAuthority, ReportsNoHandoverForInterruption) {
-  // Given: A's order 1 executes and successor 2 was sent before 1 arrived
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 1, 21)));
-
-  // When: 2 activates over 1 at step 22
-  auto [observed, handovers, concluded] = round_authority::observeStep(
-      std::move(state), StepId{22}, {OrderActivated{OrderNumber{2}, PLAYER_A, OrderNumber{1}, {}}}, {}, BOTH_ALIVE);
-
-  // Then: no handover is reported
-  EXPECT_TRUE(handovers.empty());
-}
-
 /// @section round_authority::handoverProspect
 
 namespace {
@@ -714,9 +416,6 @@ State withOrderExecuting() {
   State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
   return step(std::move(state), 2, {activated(1)}, {});
 }
-
-// Round in which A's order 1 executed from step 2 and completed in step 15; the next opportunity comes at step 21
-State withOrderCompleted() { return step(withOrderExecuting(), 15, {}, {completed(1)}); }
 
 }  // namespace
 
@@ -730,86 +429,16 @@ TEST(OrbitalRoundAuthority, PromptsHandoverBeforeExpectedCompletion) {
   EXPECT_EQ(prospect, round_authority::HandoverProspect::CHOOSE_NOW);
 }
 
-/// @brief After the arrival a successor still hands over until the opportunity that would send it
-TEST(OrbitalRoundAuthority, KeepsHandoverPromptAfterCompletionUntilOpportunity) {
-  // When: the prospect is queried in step 17, after 1 completed and before the opportunity at step 21
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderCompleted(), PLAYER_A, {StepId{17}, std::nullopt, std::nullopt, false, false});
+/// @brief Conclusion ends the chains, also when it comes before the end of the round's duration
+TEST(OrbitalRoundAuthority, OffersNoHandoverAfterConclusion) {
+  // Given: A's order 1 executes, and the round concluded in step 3 as no snake was alive any more
+  State state = std::get<0>(round_authority::observeStep(withOrderExecuting(), StepId{3}, {}, {}, {}));
 
-  // Then: A is still prompted
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::CHOOSE_NOW);
-}
-
-/// @brief A completion stays open only until the opportunity after it; a choice made later cannot hand over
-TEST(OrbitalRoundAuthority, ClosesHandoverPromptAtOpportunityAfterCompletion) {
-  // When: the prospect is queried in step 30, after the opportunity at step 21
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderCompleted(), PLAYER_A, {StepId{30}, std::nullopt, std::nullopt, false, false});
-
-  // Then: A is not prompted
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
-}
-
-TEST(OrbitalRoundAuthority, OffersNoHandoverAfterInterruption) {
-  // Given: A's order 1 was interrupted in step 22
-  State state = step(
-      withOrderExecuting(), 22, {}, {OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::INTERRUPTED, OrderNumber{2}}});
-
-  // When: the prospect is queried in step 23
+  // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
   round_authority::HandoverProspect prospect =
-      round_authority::handoverProspect(state, PLAYER_A, {StepId{23}, std::nullopt, std::nullopt, false, false});
+      round_authority::handoverProspect(state, PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
 
   // Then: A is not prompted
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
-}
-
-/// @brief A successor chosen in the window is shown as ready, so the player knows not to change it
-TEST(OrbitalRoundAuthority, ShowsSuccessorReadyForQualifyingSelection) {
-  // When: the prospect is queried in step 5 with a selection submitted then
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{5}, false, false});
-
-  // Then: the successor is ready
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::SUCCESSOR_READY);
-}
-
-/// @brief Changing one's mind costs the handover, as for a counted handover
-TEST(OrbitalRoundAuthority, PromisesNoHandoverForReplacingSelection) {
-  // When: the prospect is queried with a selection that replaced another
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{5}, true, false});
-
-  // Then: no handover is promised
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
-}
-
-/// @brief The predecessor's observed activation counts, not an estimate of it
-TEST(OrbitalRoundAuthority, PromisesNoHandoverForSelectionBeforePredecessorActivated) {
-  // When: the prospect is queried with a selection submitted in step 1, before 1 activated in step 2
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{1}, false, false});
-
-  // Then: no handover is promised
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
-}
-
-/// @brief A transmitted order takes over next; whatever is chosen now follows that order
-TEST(OrbitalRoundAuthority, PromisesNoHandoverWhileTransmittedOrderWaits) {
-  // When: the prospect is queried while a transmitted order waits for activation
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, true});
-
-  // Then: no handover is promised
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
-}
-
-/// @brief The last opportunity of the round is in step 599; a choice made after it is never transmitted
-TEST(OrbitalRoundAuthority, PromisesNoHandoverWhoseTransmissionFallsAfterRoundEnd) {
-  // When: the prospect is queried in step 599 while the executing order is expected to complete in step 600
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
-      withOrderExecuting(), PLAYER_A, {StepId{599}, StepId{600}, std::nullopt, false, false});
-
-  // Then: no handover is promised
   EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
 }
 
@@ -852,18 +481,6 @@ TEST(OrbitalRoundAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLate)
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 10);
   EXPECT_EQ(score.chain, 1);
-}
-
-TEST(OrbitalRoundAuthority, BanksLateTransmissionOnlyOnce) {
-  // Given: 2's late transmission was learned and banked
-  State state =
-      std::get<0>(round_authority::observeTransmission(withSuccessorTransmissionUnknown(), transmittedByA(2, 10, 21)));
-
-  // When: the same transmission is learned again
-  State observed = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-
-  // Then: the bonus is not banked twice
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10);
 }
 
 TEST(OrbitalRoundAuthority, IgnoresTransmissionOfAnotherRound) {
@@ -917,19 +534,6 @@ TEST(OrbitalRoundAuthority, WithdrawsHandoverBonusWhenLateTransmissionRevealsOrd
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 0);
   EXPECT_EQ(score.chain, 0);
-}
-
-/// @brief Resending must not move a submission in time; its first record is the domain fact
-TEST(OrbitalRoundAuthority, KeepsFirstSubmissionStepOfAnOrder) {
-  // Given: 2's transmission with a submission at step 1, before 1 activated in step 2, was learned
-  State state =
-      std::get<0>(round_authority::observeTransmission(withSuccessorTransmissionUnknown(), transmittedByA(2, 1, 21)));
-
-  // When: a record for order 2 with a later submission step is learned
-  State observed = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-
-  // Then: the first step counts, so the completion stays no handover
-  EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 0);
 }
 
 }  // namespace orbital
