@@ -558,7 +558,7 @@ TEST(OrbitalHandoverAuthority, BreaksChainAtEnd) {
   State state = withOneHandover();
 
   // When: the chains end
-  State ended = handover_authority::endChains(std::move(state));
+  State ended = std::get<0>(handover_authority::endChains(std::move(state)));
 
   // Then: no chain is left
   EXPECT_EQ(chainOfA(ended).length, 0);
@@ -570,16 +570,17 @@ TEST(OrbitalHandoverAuthority, DropsHeldHandoverBonusAtEnd) {
   State state = withSuccessorExecuting();
 
   // When: the chains end
-  State ended = handover_authority::endChains(std::move(state));
+  auto [ended, banked] = handover_authority::endChains(std::move(state));
 
-  // Then: the bonus is dropped
+  // Then: the bonus is dropped, not banked
+  EXPECT_TRUE(banked.empty());
   EXPECT_EQ(chainOfA(ended).bonus_held, 0);
 }
 
 /// @brief Ended chains are final, also for a completion observed afterwards
 TEST(OrbitalHandoverAuthority, IgnoresStepsAfterEnd) {
   // Given: successor 2 took over as a handover, and the chains ended
-  State state = handover_authority::endChains(withSuccessorExecuting());
+  State state = std::get<0>(handover_authority::endChains(withSuccessorExecuting()));
 
   // When: 2's completion is observed
   auto [observed, granted, banked] =
@@ -593,7 +594,7 @@ TEST(OrbitalHandoverAuthority, IgnoresStepsAfterEnd) {
 /// @brief Ended chains are final, also for transmissions still on their way
 TEST(OrbitalHandoverAuthority, IgnoresTransmissionAfterEnd) {
   // Given: 1 and 2 executed and completed before 2's transmission is known, and the chains ended
-  State state = handover_authority::endChains(withSuccessorTransmissionUnknown());
+  State state = std::get<0>(handover_authority::endChains(withSuccessorTransmissionUnknown()));
 
   // When: 2's transmission is learned
   auto [observed, granted, banked] =
@@ -714,7 +715,7 @@ TEST(OrbitalHandoverAuthority, PromisesNoHandoverWhoseTransmissionFallsAfterRoun
 
 TEST(OrbitalHandoverAuthority, OffersNoHandoverAfterEnd) {
   // Given: A's order 1 executes, and the chains ended
-  State state = handover_authority::endChains(withOrderExecuting());
+  State state = std::get<0>(handover_authority::endChains(withOrderExecuting()));
 
   // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
   HandoverProspect prospect =

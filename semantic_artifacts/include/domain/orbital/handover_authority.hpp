@@ -36,8 +36,9 @@ namespace handover_authority {
  * - H replaced no earlier selection before it was transmitted.
  * Whether H hands over is decided when H activates: the handover then counts in the chain, is reported
  * as HandoverGranted and earns the
- * Scoring Policy's bonus for its position in it, held for H like its food points: banked when H completes,
- * dropped when H ends otherwise, which breaks the chain. An order activating without handing over, an
+ * Scoring Policy's bonus for its position in it, held for H like its food points and settled with them when H ends,
+ * as the Scoring Policy decides for H's end reason. H's completion opens the window for its own successor; any other
+ * ending breaks the chain. An order activating without handing over, an
  * interruption, the player's snake dying (whether or not an order was executing) and the end of the chains
  * break the chain; a rejected order never executed and changes nothing.
  * F's held bonus is settled by F's own ending and is not affected by its successor.
@@ -117,7 +118,7 @@ class State {
       State state, const ObservedStep& step);
   friend std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
       State state, const OrderTransmitted& transmitted);
-  friend State endChains(State state);
+  friend std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
 
   // Queries
   friend View view(const State& state);
@@ -181,13 +182,14 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
 /**
  * @brief End every chain
  *
- * Every chain breaks and the handover bonus held for orders still executing is dropped. Ended chains stay
- * ended: later steps and transmissions change nothing, and no handover is in prospect.
+ * Every chain breaks, and the handover bonus held for orders still executing is settled as the Scoring Policy
+ * decides for orders the end of the round ends. Ended chains stay ended: later steps and transmissions change
+ * nothing, and no handover is in prospect.
  *
  * @param state Current chains
- * @return Ended chains
+ * @return Tuple of (ended chains, handover bonus banked with the end per player)
  */
-State endChains(State state);
+std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
 
 // ============================================================================
 // Queries: read the state without evolving it
