@@ -658,6 +658,41 @@ TEST(OrbitalRoundAuthority, DropsHeldHandoverBonusAtConclusion) {
   EXPECT_EQ(score.chain, 0);
 }
 
+/// @subsection facts the Arena Authority does not report
+///
+/// The chain defines a result for them too: only an executing order ends, and an elimination ends the executing order.
+
+/// @brief Only an executing order ends; the ending of another order changes nothing
+TEST(OrbitalRoundAuthority, KeepsChainOnEndingOfOrderThatIsNotExecuting) {
+  // Given: the chain has one handover; 3 is transmitted but never activated
+  State state = std::get<0>(round_authority::observeTransmission(withOneHandover(), transmittedByA(3, 25, 40)));
+
+  // When: an interruption of 3 is reported in step 30
+  State observed =
+      step(std::move(state), 30, {}, {OrderEnded{OrderNumber{3}, PLAYER_A, EndReason::INTERRUPTED, std::nullopt}});
+
+  // Then: the chain keeps its handover
+  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
+  EXPECT_EQ(score.chain, 1);
+  EXPECT_EQ(score.next_handover, 20);
+}
+
+/// @brief A snake that dies ends its executing order, so the bonus held for that order is dropped
+TEST(OrbitalRoundAuthority, DropsHeldBonusWhenSnakeDiesWithoutReportedEnding) {
+  // Given: successor 2 took over and holds the handover bonus
+  State state = withSuccessorExecuting();
+
+  // When: A's snake dies in step 23 without an ending of 2
+  auto [observed, observed_handovers, concluded] =
+      round_authority::observeStep(std::move(state), StepId{23}, {}, {SelfBitten{PLAYER_A}}, {PLAYER_B});
+
+  // Then: the bonus is dropped, only the bite penalty counts, and the chain is broken
+  round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
+  EXPECT_EQ(score.held, 0);
+  EXPECT_EQ(score.banked, -10);
+  EXPECT_EQ(score.chain, 0);
+}
+
 /// @subsection handovers reported
 
 TEST(OrbitalRoundAuthority, ReportsHandoverWhenSuccessorTakesOver) {
@@ -810,6 +845,20 @@ TEST(OrbitalRoundAuthority, PromisesNoHandoverWhoseTransmissionFallsAfterRoundEn
       withOrderExecuting(), PLAYER_A, {StepId{599}, StepId{600}, std::nullopt, false, false});
 
   // Then: no handover is promised
+  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
+}
+
+/// @brief Only a completed order that executed opens a handover; the Arena Authority reports no other completion
+TEST(OrbitalRoundAuthority, OffersNoHandoverAfterCompletionOfOrderThatNeverExecuted) {
+  // Given: A's order 1 is transmitted, never activated, and reported completed in step 15
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
+  state = step(std::move(state), 15, {}, {completed(1)});
+
+  // When: the prospect is queried in step 17, before the opportunity at step 21
+  round_authority::HandoverProspect prospect =
+      round_authority::handoverProspect(state, PLAYER_A, {StepId{17}, std::nullopt, std::nullopt, false, false});
+
+  // Then: A is not prompted
   EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
 }
 

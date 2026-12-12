@@ -4,6 +4,7 @@
 #include <set>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
@@ -78,13 +79,30 @@ Result decideResult(const PerPlayerScores& banked) {
 
 using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
 
-// How a player's order executed, as far as the observed steps tell
-struct Execution {
-  OrderNumber order;
-  StepId activated_at;
-  std::optional<StepId> ended_at;
-  std::optional<EndReason> end_reason;
+// The facts a player's chain follows, one at a time
+struct Activation {
+  OrderTransmitted transmitted;  // The activating order's transmission
+  bool interrupts;               // Whether the order replaced an executing one
+  StepId at;
 };
+struct Ending {
+  OrderNumber order;
+  EndReason reason;
+  StepId at;
+};
+struct Elimination {};
+using ChainFact = std::variant<Activation, Ending, Elimination>;
+
+// Activation of the player's last executed order, if any
+std::optional<StepId> lastActivationOf(const ChainPhase& phase) {
+  if (const auto* executing = std::get_if<Executing>(&phase)) {
+    return executing->activated_at;
+  }
+  if (const auto* completed = std::get_if<Completed>(&phase)) {
+    return completed->activated_at;
+  }
+  return std::get<NoPredecessor>(phase).last_activation;
+}
 
 // A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
 // replaced no earlier selection
@@ -92,99 +110,119 @@ bool choseAfterActivation(bool replaced, StepId submitted_at, StepId predecessor
   return !replaced && predecessor_activated_at <= submitted_at;
 }
 
-// An activating order hands over when its predecessor completed, the order was chosen for it, and it was sent
-// at the first opportunity at or after the predecessor's completion: a choice made earlier would have been sent
-// before and interrupted it
-bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>& predecessor) {
-  return predecessor && predecessor->end_reason == EndReason::COMPLETED &&
-         choseAfterActivation(successor.replaced.has_value(), successor.submitted_at, predecessor->activated_at) &&
-         successor.transmitted_at ==
-             transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
+// An activating order hands over from a completed predecessor when it interrupted nothing, it was chosen for the
+// predecessor, and it was sent at the first opportunity at or after the predecessor's completion: a choice made
+// earlier would have been sent before and interrupted it
+bool handsOver(const Activation& successor, const Completed& predecessor) {
+  const OrderTransmitted& transmitted = successor.transmitted;
+  return !successor.interrupts &&
+         choseAfterActivation(transmitted.replaced.has_value(), transmitted.submitted_at, predecessor.activated_at) &&
+         transmitted.transmitted_at ==
+             transmission_schedule_policy::firstOpportunityAfterCompletion(predecessor.completed_at);
 }
 
-// The player's chain while it is derived step by step, with what the derivation tracks beside it
-struct Derivation {
-  Chain chain;
-  std::map<OrderNumber, int> held_bonuses;  // Handover bonus held per handing over order until it ends
-  // The player's order that executed most recently, the only one a successor can hand over from
-  std::optional<Execution> last_execution;
-};
-
-// An order activating over an executing one interrupts it, so it has no completed predecessor; otherwise its
-// predecessor is the order that executed last
-std::optional<Execution> predecessorOf(const Derivation& derivation, const OrderActivated& activated) {
-  if (activated.replaced) {
-    return std::nullopt;
-  }
-  return derivation.last_execution;
+// A broken chain starts over: no order is left a successor could hand over from, and a bonus held for an executing
+// order is dropped
+Chain breakChain(Chain chain) {
+  chain.length = 0;
+  chain.phase = NoPredecessor{lastActivationOf(chain.phase)};
+  return chain;
 }
 
-// A broken chain starts over, and no completion is open for a successor to hand over from
-Derivation breakChain(Derivation derivation) {
-  derivation.chain.length = 0;
-  derivation.chain.open_completion.reset();
-  return derivation;
+// A takeover without handover starts the chain over with the activated order
+Chain startOver(Chain chain, const Activation& activation) {
+  chain.length = 0;
+  chain.phase = Executing{activation.transmitted.order, activation.at, 0};
+  return chain;
 }
 
-// Taking over is where a handover is decided. A handover extends the chain, and the bonus for its position in
-// the chain is held until the order ends; any other activation breaks the chain. Either way the activated order
-// executes from now on, which closes the completion a successor could have handed over from
-Derivation followActivation(Derivation derivation,
-                            const OrderActivated& activated,
-                            const OrderTransmitted& transmission,
-                            StepId at) {
-  if (handsOver(transmission, predecessorOf(derivation, activated))) {
-    const int position = ++derivation.chain.length;
-    const int bonus = scoring_policy::handoverBonus(position);
-    derivation.held_bonuses[activated.order] = bonus;
-    derivation.chain.handovers[activated.order] = HandoverGranted{activated.player, activated.order, position, bonus};
-  } else {
-    derivation = breakChain(std::move(derivation));
-  }
-  derivation.last_execution = Execution{activated.order, at, std::nullopt, std::nullopt};
-  derivation.chain.last_activation = at;
-  derivation.chain.open_completion.reset();
-  return derivation;
+// ----------------------------------------------------------------------------
+// The chain's transitions: one row per phase and fact
+// ----------------------------------------------------------------------------
+
+// Without a completed predecessor, an activation hands over nothing
+Chain follow(Chain chain, const NoPredecessor& /*phase*/, const Activation& activation) {
+  return startOver(std::move(chain), activation);
 }
 
-// An ending ends its order's execution and settles the order's handover bonus: completion banks it, any other
-// ending drops it. Completion opens the window for a successor's handover; any other ending breaks the chain
-Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
-  if (derivation.last_execution && derivation.last_execution->order == ended.order) {
-    derivation.last_execution->ended_at = at;
-    derivation.last_execution->end_reason = ended.reason;
+// An activation over an executing order interrupts it: nothing is handed over, and the interrupted order's held bonus
+// is dropped
+Chain follow(Chain chain, const Executing& /*phase*/, const Activation& activation) {
+  return startOver(std::move(chain), activation);
+}
+
+// Taking over is where a handover is decided: a handover extends the chain and holds the bonus for its position in
+// the chain until the order ends; any other activation starts the chain over
+Chain follow(Chain chain, const Completed& predecessor, const Activation& activation) {
+  if (!handsOver(activation, predecessor)) {
+    return startOver(std::move(chain), activation);
   }
-  std::optional<int> bonus;
-  std::tie(derivation.held_bonuses, bonus) = containers::takeEntry(std::move(derivation.held_bonuses), ended.order);
-  if (ended.reason != EndReason::COMPLETED) {
-    return breakChain(std::move(derivation));
+  const OrderTransmitted& successor = activation.transmitted;
+  const int position = ++chain.length;
+  const int bonus = scoring_policy::handoverBonus(position);
+  chain.handovers[successor.order] = HandoverGranted{successor.player, successor.order, position, bonus};
+  chain.phase = Executing{successor.order, activation.at, bonus};
+  return chain;
+}
+
+// The executing order's ending settles its held bonus: completion banks it and lets a successor hand over from the
+// order; any other ending drops it and breaks the chain. Another order's ending is that of the order the executing
+// one interrupted, which already started the chain over
+Chain follow(Chain chain, const Executing& executing, const Ending& ending) {
+  if (ending.order != executing.order) {
+    return chain;
   }
-  derivation.chain.bonus_banked += bonus.value_or(0);
-  derivation.chain.open_completion = at;
-  return derivation;
+  if (ending.reason != EndReason::COMPLETED) {
+    return breakChain(std::move(chain));
+  }
+  chain.bonus_banked += executing.bonus_held;
+  chain.phase = Completed{executing.activated_at, ending.at};
+  return chain;
+}
+
+// Only an executing order ends: the Arena Authority reports no other ending, and such an ending changes nothing
+Chain follow(Chain chain, const NoPredecessor& /*phase*/, const Ending& /*ending*/) { return chain; }
+Chain follow(Chain chain, const Completed& /*phase*/, const Ending& /*ending*/) { return chain; }
+
+// The player's elimination breaks the chain, also when no order executes
+Chain follow(Chain chain, const NoPredecessor& /*phase*/, const Elimination& /*elimination*/) {
+  return breakChain(std::move(chain));
+}
+Chain follow(Chain chain, const Executing& /*phase*/, const Elimination& /*elimination*/) {
+  return breakChain(std::move(chain));
+}
+Chain follow(Chain chain, const Completed& /*phase*/, const Elimination& /*elimination*/) {
+  return breakChain(std::move(chain));
+}
+
+// A fact moves the chain by the row for the chain's phase and the fact
+Chain follow(Chain chain, const ChainFact& fact) {
+  const ChainPhase phase = chain.phase;
+  auto row_fn = [&chain](const auto& from, const auto& by) { return follow(std::move(chain), from, by); };
+  return std::visit(row_fn, phase, fact);
 }
 
 // The chain follows the player's orders whose transmission is known. Within a step it follows their activations,
-// then their endings, then the player's elimination, which breaks the chain also when no order was executing
-Derivation followStep(Derivation derivation,
-                      const PlayerId& player,
-                      const std::map<OrderNumber, OrderTransmitted>& known,
-                      const ObservedStep& step) {
+// then their endings, then the player's elimination
+Chain followStep(Chain chain,
+                 const PlayerId& player,
+                 const std::map<OrderNumber, OrderTransmitted>& known,
+                 const ObservedStep& step) {
   auto is_followed_fn = [&player, &known](const auto& fact) {
     return fact.player == player && known.count(fact.order) > 0;
   };
   for (const OrderActivated& activated :
        containers::filtered(containers::alternativesOf<OrderActivated>(step.activations), is_followed_fn)) {
-    derivation = followActivation(std::move(derivation), activated, known.at(activated.order), step.at);
+    chain = follow(std::move(chain), Activation{known.at(activated.order), activated.replaced.has_value(), step.at});
   }
   for (const OrderEnded& ended :
        containers::filtered(containers::alternativesOf<OrderEnded>(step.events), is_followed_fn)) {
-    derivation = followEnding(std::move(derivation), ended, step.at);
+    chain = follow(std::move(chain), Ending{ended.order, ended.reason, step.at});
   }
   if (step.alive.count(player) == 0) {
-    derivation = breakChain(std::move(derivation));
+    chain = follow(std::move(chain), Elimination{});
   }
-  return derivation;
+  return chain;
 }
 
 // The player's chain as the known histories determine it, with the bonus it earned over the round: the steps in
@@ -193,12 +231,10 @@ Derivation followStep(Derivation derivation,
 Chain deriveChain(const PlayerId& player, const Transmissions& learned, const std::vector<ObservedStep>& steps) {
   const std::map<OrderNumber, OrderTransmitted> known =
       containers::indexedBy(containers::valueOr(learned, player, {}), &OrderTransmitted::order);
-  auto follow_step_fn = [&player, &known](Derivation derivation, const ObservedStep& step) {
-    return followStep(std::move(derivation), player, known, step);
+  auto follow_step_fn = [&player, &known](Chain chain, const ObservedStep& step) {
+    return followStep(std::move(chain), player, known, step);
   };
-  Derivation derivation = containers::foldLeft(steps, Derivation{}, follow_step_fn);
-  derivation.chain.bonus_held = containers::sumOfValues(derivation.held_bonuses);
-  return derivation.chain;
+  return containers::foldLeft(steps, Chain{}, follow_step_fn);
 }
 
 // Re-derive every player's chain from the known histories, bank the change of their bonus and report the
@@ -223,10 +259,21 @@ std::tuple<PerPlayerScores, std::map<PlayerId, Chain>, std::vector<HandoverGrant
 // Conclusion ends every chain and drops the handover bonus held for orders still executing
 std::map<PlayerId, Chain> endChains(std::map<PlayerId, Chain> chains) {
   for (auto& [player, chain] : chains) {
-    chain.length = 0;
-    chain.bonus_held = 0;
+    chain = breakChain(std::move(chain));
   }
   return chains;
+}
+
+// Handover bonus held for the executing order, banked if it completes
+int heldBonusOf(const ChainPhase& phase) {
+  const auto* executing = std::get_if<Executing>(&phase);
+  return executing ? executing->bonus_held : 0;
+}
+
+// Completion a successor could hand over from now, while no other order activated since and the snake lives
+std::optional<StepId> openCompletionOf(const ChainPhase& phase) {
+  const auto* completed = std::get_if<Completed>(&phase);
+  return completed ? std::optional<StepId>{completed->completed_at} : std::nullopt;
 }
 
 // An order's transmission counts once: a later record of a known order is not new
@@ -301,7 +348,7 @@ View view(const State& state) {
     result.players[player].held += containers::sumOfValues(player_held);
   }
   for (const auto& [player, chain] : state.chains_) {
-    result.players[player].held += chain.bonus_held;
+    result.players[player].held += heldBonusOf(chain.phase);
   }
   result.remaining_steps = std::max(0, pacing_policy::LAST_STEP.value - state.now_.value);
   result.result = state.result_;
@@ -314,7 +361,7 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
     return HandoverProspect::NONE;
   }
   const std::optional<StepId> completion =
-      context.expected_completion ? context.expected_completion : chain->second.open_completion;
+      context.expected_completion ? context.expected_completion : openCompletionOf(chain->second.phase);
   if (!completion) {
     return HandoverProspect::NONE;
   }
@@ -328,7 +375,7 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
   if (!context.selected_at) {
     return HandoverProspect::CHOOSE_NOW;
   }
-  const std::optional<StepId>& activated = chain->second.last_activation;
+  const std::optional<StepId> activated = lastActivationOf(chain->second.phase);
   const bool qualifies =
       activated && choseAfterActivation(context.selection_replaced, *context.selected_at, *activated);
   return qualifies ? HandoverProspect::SUCCESSOR_READY : HandoverProspect::NONE;
