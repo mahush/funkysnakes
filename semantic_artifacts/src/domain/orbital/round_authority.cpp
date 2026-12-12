@@ -110,7 +110,9 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
   }
 
   state.scores_ = settleAtConclusion(std::move(state.scores_));
-  state.chains_ = handover_authority::endChains(std::move(state.chains_));
+  std::vector<scoring_policy::Bank> bonus_at_end;
+  std::tie(state.chains_, bonus_at_end) = handover_authority::endChains(std::move(state.chains_));
+  state.scores_ = mechanics::applyEffects(std::move(state.scores_), bonus_at_end);
   state.result_ = decideResult(state.scores_.banked);
   return {state, std::move(granted), RoundConcluded{state.round_, *state.result_}};
 }

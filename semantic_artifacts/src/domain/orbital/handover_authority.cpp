@@ -58,6 +58,18 @@ std::optional<Execution> predecessorOf(const Derivation& derivation, const Order
   return derivation.last_execution;
 }
 
+// A held handover bonus is settled like the held points of its order: the Scoring Policy decides for the order's end
+// reason whether it is banked
+int bankedOnEnding(int bonus_held, EndReason reason) {
+  switch (scoring_policy::settlementOf(reason)) {
+    case scoring_policy::Settlement::BANK:
+      return bonus_held;
+    case scoring_policy::Settlement::DROP:
+      return 0;
+  }
+  return 0;
+}
+
 // A broken chain starts over, and no completion is open for a successor to hand over from
 Derivation breakChain(Derivation derivation) {
   derivation.chain.length = 0;
@@ -86,8 +98,8 @@ Derivation followActivation(Derivation derivation,
   return derivation;
 }
 
-// An ending ends its order's execution and settles the order's handover bonus: completion banks it, any other
-// ending drops it. Completion opens the window for a successor's handover; any other ending breaks the chain
+// An ending ends its order's execution and settles the order's handover bonus. Completion opens the window for a
+// successor's handover; any other ending breaks the chain
 Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId at) {
   if (derivation.last_execution && derivation.last_execution->order == ended.order) {
     derivation.last_execution->ended_at = at;
@@ -95,10 +107,10 @@ Derivation followEnding(Derivation derivation, const OrderEnded& ended, StepId a
   }
   std::optional<int> bonus;
   std::tie(derivation.held_bonuses, bonus) = containers::takeEntry(std::move(derivation.held_bonuses), ended.order);
+  derivation.chain.bonus_banked += bankedOnEnding(bonus.value_or(0), ended.reason);
   if (ended.reason != EndReason::COMPLETED) {
     return breakChain(std::move(derivation));
   }
-  derivation.chain.bonus_banked += bonus.value_or(0);
   derivation.chain.open_completion = at;
   return derivation;
 }
@@ -204,14 +216,20 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
   return {std::move(state), std::move(granted), std::move(banked)};
 }
 
-// Ending the chains breaks every chain and drops the handover bonus held for orders still executing
-State endChains(State state) {
+// Ending the chains breaks every chain and ends the orders still executing as the end of the round does
+std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state) {
+  std::vector<scoring_policy::Bank> banked;
   for (auto& [player, chain] : state.chains_) {
+    const int bonus = bankedOnEnding(chain.bonus_held, EndReason::ROUND_ENDED);
+    if (bonus != 0) {
+      banked.push_back(scoring_policy::Bank{player, bonus});
+    }
+    chain.bonus_banked += bonus;
     chain.length = 0;
     chain.bonus_held = 0;
   }
   state.ended_ = true;
-  return state;
+  return {std::move(state), std::move(banked)};
 }
 
 View view(const State& state) {
