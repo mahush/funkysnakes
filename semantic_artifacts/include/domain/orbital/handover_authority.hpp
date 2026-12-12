@@ -4,6 +4,7 @@
 #include <optional>
 #include <set>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 #include "domain/common/players.hpp"
@@ -77,19 +78,50 @@ struct HandoverGranted {
   }
 };
 
+// Representation of the chains that State holds: not part of the Authority's contract
+namespace detail {
+
+/**
+ * @brief State of a player's chain in which no order is left that a successor could hand over from
+ */
+struct NoPredecessorState {
+  std::optional<StepId> last_activation;  // Activation of the player's last executed order, if any
+};
+
+/**
+ * @brief State of a player's chain while one of the player's orders executes
+ */
+struct ExecutingState {
+  OrderNumber order;
+  StepId activated_at;
+  int bonus_held;  // Handover bonus held for the order until it ends
+};
+
+/**
+ * @brief State of a player's chain after the player's last executed order completed, while no other order activated
+ *        since and the snake lives: a successor can hand over from that order
+ */
+struct CompletedState {
+  StepId activated_at;
+  StepId completed_at;
+};
+
+/**
+ * @brief What a player's order activating next could hand over from
+ */
+using ChainState = std::variant<NoPredecessorState, ExecutingState, CompletedState>;
+
 /**
  * @brief A player's handover chain as derived from the known histories
  */
 struct Chain {
   int length{0};        // Consecutive handovers of the current chain
   int bonus_banked{0};  // Handover bonus banked so far over the whole round
-  int bonus_held{0};    // Handover bonus held for the executing order, banked if it completes
-  // Completion of the player's last executed order while no other order activated since and the snake
-  // lives; a successor hands over from it only if transmitted at the first opportunity at or after it
-  std::optional<StepId> open_completion;
-  std::optional<StepId> last_activation;             // Activation of the player's last executed order
+  ChainState state;
   std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the round, by successor
 };
+
+}  // namespace detail
 
 struct View;
 enum class HandoverProspect;
@@ -107,7 +139,7 @@ class State {
   // Histories the chains are derived from
   std::map<PlayerId, std::vector<OrderTransmitted>> transmissions_;  // Learned transmissions per player
   std::vector<ObservedStep> steps_;                                  // Observed steps, in step order
-  std::map<PlayerId, Chain> chains_;                                 // Derived chain per player
+  std::map<PlayerId, detail::Chain> chains_;                         // Derived chain per player
   bool ended_{false};                                                // Set once the chains ended
 
   // Construction
