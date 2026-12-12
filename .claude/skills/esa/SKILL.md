@@ -73,7 +73,8 @@ taking and comparing map entries) belong to no artifact's mechanics header: take
 (namespace `snake::containers`), whose tests pin each stated guarantee, and add a missing one there with its test.
 The keys, predicates, reducers and order an artifact passes to them are its choices and stay in its `.cpp`.
 Do not hide a choice behind a bookkeeping name: a `recordX` that also closes a window states a rule, so state it
-where it is decided. A bespoke helper earns its name only when it states one rule that more than one place uses.
+where it is decided. A bespoke helper earns its name when it states one rule and is named after that rule, also with
+a single caller (`roundIsOver`); a helper that only moves steps out of the place that decides them does not.
 
 Calls read `containers::` and `mechanics::`, so each call site shows on which side of the delegation boundary it
 lands. The `.cpp` holds the meaning and is reviewed as such; its mechanics header is reviewed as that artifact's
