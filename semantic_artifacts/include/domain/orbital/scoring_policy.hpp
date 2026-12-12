@@ -31,7 +31,7 @@ namespace scoring_policy {
  * nonlethal bite leaves an order's held points intact.
  *
  * A completion that takes over from a completed predecessor is worth a handover bonus in
- * addition; whether a completion qualifies is the Round Authority's chain. The
+ * addition; whether a completion qualifies is the Handover Authority's chain. The
  * first handover of a chain is worth the base bonus, each consecutive one doubles it, up to a cap.
  * Base and cap are provisional tuning values.
  *
