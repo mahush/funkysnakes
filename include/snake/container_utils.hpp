@@ -53,7 +53,7 @@ std::vector<TAlternative> alternativesOf(const std::vector<std::variant<TAlterna
 template <typename TElement, typename TKeepFn>
 std::vector<TElement> filtered(std::vector<TElement> elements, TKeepFn keep_fn) {
   std::vector<TElement> kept;
-  for (TElement& element : elements) {
+  for (auto&& element : elements) {
     if (keep_fn(std::as_const(element))) {
       kept.push_back(std::move(element));
     }
