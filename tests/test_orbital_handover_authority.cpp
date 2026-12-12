@@ -26,16 +26,18 @@ const std::set<PlayerId> BOTH_ALIVE{PLAYER_A, PLAYER_B};
 State startedChains() { return handover_authority::startChains({PLAYER_A, PLAYER_B}); }
 
 // Transmission of an order of player A that replaced no earlier selection
-OrderTransmitted transmittedByA(int order, int submitted_in, int transmitted_in) {
+OrderTransmitted makeOrderTransmittedByA(int order, int submitted_in, int transmitted_in) {
   return OrderTransmitted{
       ROUND, OrderNumber{order}, PLAYER_A, Point{0, 0}, StepId{submitted_in}, StepId{transmitted_in}, std::nullopt};
 }
 
 // Completion of an order of player A
-OrderEnded completed(int order) { return OrderEnded{OrderNumber{order}, PLAYER_A, EndReason::COMPLETED, std::nullopt}; }
+OrderEnded makeCompletedOrderEnded(int order) {
+  return OrderEnded{OrderNumber{order}, PLAYER_A, EndReason::COMPLETED, std::nullopt};
+}
 
 // Activation of an order of player A that interrupted nothing
-OrderActivated activated(int order) { return OrderActivated{OrderNumber{order}, PLAYER_A, std::nullopt, {}}; }
+OrderActivated makeOrderActivated(int order) { return OrderActivated{OrderNumber{order}, PLAYER_A, std::nullopt, {}}; }
 
 // A step that both snakes survive
 ObservedStep makeObservedStep(int at, const std::vector<ActivationOutcome>& activations, const ArenaEvents& events) {
@@ -55,15 +57,15 @@ PlayerChain chainOfA(const State& state) { return handover_authority::view(state
 // Chains in which A's order 1 executed from step 2 and completed in step 15, and successor 2, submitted in step 10
 // while 1 executed and transmitted at the first opportunity after, step 21, activated in step 22
 State withSuccessorExecuting() {
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 10, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  return step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  return step(std::move(state), 22, {makeOrderActivated(2)}, {});
 }
 
 // Chains in which 1 handed over to 2, which completed in step 25: A's chain has one handover
-State withOneHandover() { return step(withSuccessorExecuting(), 25, {}, {completed(2)}); }
+State withOneHandover() { return step(withSuccessorExecuting(), 25, {}, {makeCompletedOrderEnded(2)}); }
 
 }  // namespace
 
@@ -96,7 +98,7 @@ TEST(OrbitalHandoverAuthority, BanksBaseBonusWhenSuccessorCompletes) {
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: A banks the base handover bonus and the chain has one handover
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -107,14 +109,14 @@ TEST(OrbitalHandoverAuthority, BanksBaseBonusWhenSuccessorCompletes) {
 /// @brief The handover is decided when the successor takes over; its bonus is held until the successor completes
 TEST(OrbitalHandoverAuthority, HoldsBonusWhenSuccessorTakesOver) {
   // Given: 1 executed from step 2 and completed in step 15; successor 2, submitted in step 10, was sent in step 21
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 10, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
 
   // When: 2 activates in step 22
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(22, {activated(2)}, {}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(22, {makeOrderActivated(2)}, {}));
 
   // Then: the chain has one handover, and its bonus is held, not yet banked
   EXPECT_TRUE(banked.empty());
@@ -142,11 +144,11 @@ TEST(OrbitalHandoverAuthority, DropsHeldBonusWhenSuccessorFails) {
 TEST(OrbitalHandoverAuthority, BreaksChainWhenOrderTakesOverWithoutHandover) {
   // Given: the chain has one handover; 3 was submitted in step 40, after that step's opportunity that followed 2's
   //        completion, and transmitted in step 59
-  State state = learn(withOneHandover(), transmittedByA(3, 40, 59));
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 40, 59));
 
   // When: 3 activates
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(60, {activated(3)}, {}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(60, {makeOrderActivated(3)}, {}));
 
   // Then: the chain is broken while the earned bonus stays banked
   EXPECT_EQ(chainOfA(observed).length, 0);
@@ -156,13 +158,13 @@ TEST(OrbitalHandoverAuthority, BreaksChainWhenOrderTakesOverWithoutHandover) {
 TEST(OrbitalHandoverAuthority, DoublesBonusForConsecutiveHandover) {
   // Given: 1 handed over to 2, which executed from step 22 to step 25; successor 3 was submitted in step 23,
   //        transmitted in step 40 and activated in step 41
-  State state = learn(withSuccessorExecuting(), transmittedByA(3, 23, 40));
-  state = step(std::move(state), 25, {}, {completed(2)});
-  state = step(std::move(state), 41, {activated(3)}, {});
+  State state = learn(withSuccessorExecuting(), makeOrderTransmittedByA(3, 23, 40));
+  state = step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
+  state = step(std::move(state), 41, {makeOrderActivated(3)}, {});
 
   // When: 3 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {completed(3)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {makeCompletedOrderEnded(3)}));
 
   // Then: the second handover earns twice the base bonus
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 20}}));
@@ -173,15 +175,15 @@ TEST(OrbitalHandoverAuthority, DoublesBonusForConsecutiveHandover) {
 TEST(OrbitalHandoverAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSuccessor) {
   // Given: 1 completed in step 5; successor 2, submitted in step 3, was transmitted in step 21 and activated at
   //        step 22
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 5, {}, {completed(1)});
-  state = learn(std::move(state), transmittedByA(2, 3, 21));
-  state = step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 5, {}, {makeCompletedOrderEnded(1)});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 3, 21));
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -190,15 +192,15 @@ TEST(OrbitalHandoverAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSucce
 /// @brief The window reaches past the predecessor's arrival up to the opportunity that sends the successor
 TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBeforeOpportunity) {
   // Given: 1 completed in step 15; 2 was submitted in step 17, transmitted in step 21 and activated in step 22
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = learn(std::move(state), transmittedByA(2, 17, 21));
-  state = step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 17, 21));
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -208,15 +210,15 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBef
 TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorSentAfterFirstOpportunityFromCompletion) {
   // Given: 1 completed in step 15; 2 was submitted in step 21, after that step's opportunity, transmitted in step 40
   //        and activated in step 41
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = learn(std::move(state), transmittedByA(2, 21, 40));
-  state = step(std::move(state), 41, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 21, 40));
+  state = step(std::move(state), 41, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the completion is no handover
   EXPECT_TRUE(banked.empty());
@@ -227,15 +229,15 @@ TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorSentAfterFirstOpportunit
 TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSentAtOpportunityOfCompletionStep) {
   // Given: 1 completed in step 21; 2, submitted in step 15, was transmitted at that step's opportunity and activated
   //        in step 22
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 21, {}, {completed(1)});
-  state = learn(std::move(state), transmittedByA(2, 15, 21));
-  state = step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 21, {}, {makeCompletedOrderEnded(1)});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 15, 21));
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -246,15 +248,15 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSentAtOpportunityOfCompleti
 TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedInStepOfPredecessorActivation) {
   // Given: 1 activated in step 2 and completed in step 15; 2 was submitted in step 2, transmitted in step 21 and
   //        activated in step 22
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 2, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 2, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -265,15 +267,15 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedInStepOfPredecesso
 TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorSubmittedBeforePredecessorActivated) {
   // Given: 1 was transmitted in step 1, activated in step 2 and completed in step 15; 2 was submitted in step 1,
   //        transmitted in step 21 and activated in step 22
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = learn(std::move(state), transmittedByA(2, 1, 21));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 1, 21));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the completion is no handover
   EXPECT_TRUE(banked.empty());
@@ -282,16 +284,16 @@ TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorSubmittedBeforePredecess
 /// @brief Changing one's mind about the successor costs its handover, even though only the last choice was sent
 TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorThatReplacedSelection) {
   // Given: 1 completed in step 15; successor 2 replaced selection 9 before it was transmitted, and executes
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
   state = learn(std::move(state),
                 OrderTransmitted{ROUND, OrderNumber{2}, PLAYER_A, Point{0, 0}, StepId{10}, StepId{21}, OrderNumber{9}});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
 
   // When: 2 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the completion is no handover
   EXPECT_TRUE(banked.empty());
@@ -303,12 +305,12 @@ TEST(OrbitalHandoverAuthority, DeniesHandoverToSuccessorThatReplacedSelection) {
 TEST(OrbitalHandoverAuthority, DeniesHandoverToSecondOrderSubmittedDuringSamePredecessor) {
   // Given: 1 handed over to 2, which completed in step 25; 3, submitted in step 12 while 1 executed, was transmitted
   //        at step 40 and activated in step 41
-  State state = learn(withOneHandover(), transmittedByA(3, 12, 40));
-  state = step(std::move(state), 41, {activated(3)}, {});
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 12, 40));
+  state = step(std::move(state), 41, {makeOrderActivated(3)}, {});
 
   // When: 3 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {completed(3)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {makeCompletedOrderEnded(3)}));
 
   // Then: 3 earns nothing and the chain is broken
   EXPECT_TRUE(banked.empty());
@@ -319,9 +321,9 @@ TEST(OrbitalHandoverAuthority, DeniesHandoverToSecondOrderSubmittedDuringSamePre
 TEST(OrbitalHandoverAuthority, BreaksChainWhenSuccessorInterruptsExecutingOrder) {
   // Given: the chain has one handover; 3 executes from step 41; 4, submitted in step 41 and transmitted in step 59,
   //        interrupted 3 at step 60
-  State state = learn(withOneHandover(), transmittedByA(3, 25, 40));
-  state = step(std::move(state), 41, {activated(3)}, {});
-  state = learn(std::move(state), transmittedByA(4, 41, 59));
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 25, 40));
+  state = step(std::move(state), 41, {makeOrderActivated(3)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(4, 41, 59));
   state = step(std::move(state),
                60,
                {OrderActivated{OrderNumber{4}, PLAYER_A, OrderNumber{3}, {}}},
@@ -329,7 +331,7 @@ TEST(OrbitalHandoverAuthority, BreaksChainWhenSuccessorInterruptsExecutingOrder)
 
   // When: 4 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(64, {}, {completed(4)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(64, {}, {makeCompletedOrderEnded(4)}));
 
   // Then: the chain is broken and 4 earned nothing
   EXPECT_EQ(chainOfA(observed).length, 0);
@@ -339,12 +341,12 @@ TEST(OrbitalHandoverAuthority, BreaksChainWhenSuccessorInterruptsExecutingOrder)
 TEST(OrbitalHandoverAuthority, BreaksChainOnCompletionWithoutHandover) {
   // Given: the chain has one handover; 3 was submitted in step 40, after that step's opportunity that followed 2's
   //        completion, transmitted in step 59 and executes
-  State state = learn(withOneHandover(), transmittedByA(3, 40, 59));
-  state = step(std::move(state), 60, {activated(3)}, {});
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 40, 59));
+  state = step(std::move(state), 60, {makeOrderActivated(3)}, {});
 
   // When: 3 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(63, {}, {completed(3)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(63, {}, {makeCompletedOrderEnded(3)}));
 
   // Then: no further bonus is banked and the chain is broken
   EXPECT_TRUE(banked.empty());
@@ -354,8 +356,8 @@ TEST(OrbitalHandoverAuthority, BreaksChainOnCompletionWithoutHandover) {
 
 TEST(OrbitalHandoverAuthority, BreaksChainWhenExecutingOrderIsEliminated) {
   // Given: the chain has one handover and 3 executes
-  State state = learn(withOneHandover(), transmittedByA(3, 25, 40));
-  state = step(std::move(state), 41, {activated(3)}, {});
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 25, 40));
+  state = step(std::move(state), 41, {makeOrderActivated(3)}, {});
 
   // When: A's snake dies while executing 3
   State observed =
@@ -383,17 +385,17 @@ TEST(OrbitalHandoverAuthority, BreaksChainWhenSnakeDiesWithoutExecutingOrder) {
 TEST(OrbitalHandoverAuthority, PassesOverRejectedOrderInChain) {
   // Given: the chain has one handover; 3 executes from step 41 to step 63; 4 was rejected in step 60; 5, submitted at
   //        step 59 while 3 executed, was transmitted in step 77 and activated in step 78
-  State state = learn(withOneHandover(), transmittedByA(3, 23, 40));
-  state = step(std::move(state), 41, {activated(3)}, {});
-  state = learn(std::move(state), transmittedByA(4, 41, 59));
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 23, 40));
+  state = step(std::move(state), 41, {makeOrderActivated(3)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(4, 41, 59));
   state = step(std::move(state), 60, {OrderRejected{OrderNumber{4}, PLAYER_A, RejectionReason::TARGET_OFF_BOARD}}, {});
-  state = learn(std::move(state), transmittedByA(5, 59, 77));
-  state = step(std::move(state), 63, {}, {completed(3)});
-  state = step(std::move(state), 78, {activated(5)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(5, 59, 77));
+  state = step(std::move(state), 63, {}, {makeCompletedOrderEnded(3)});
+  state = step(std::move(state), 78, {makeOrderActivated(5)}, {});
 
   // When: 5 completes
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(80, {}, {completed(5)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(80, {}, {makeCompletedOrderEnded(5)}));
 
   // Then: 3 and 5 both handed over, so the chain has three handovers and 5 earns the third bonus
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 40}}));
@@ -404,14 +406,14 @@ TEST(OrbitalHandoverAuthority, PassesOverRejectedOrderInChain) {
 
 TEST(OrbitalHandoverAuthority, ReportsHandoverWhenSuccessorTakesOver) {
   // Given: 1 executed from step 2 and completed in step 15; successor 2, submitted in step 10, was sent in step 21
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 10, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
 
   // When: 2 activates in step 22
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(22, {activated(2)}, {}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(22, {makeOrderActivated(2)}, {}));
 
   // Then: the first handover of the chain is reported with its bonus
   EXPECT_EQ(granted, (std::vector<HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
@@ -420,10 +422,10 @@ TEST(OrbitalHandoverAuthority, ReportsHandoverWhenSuccessorTakesOver) {
 /// @brief A player's chain follows only that player's orders, also where another player's order has the same number
 TEST(OrbitalHandoverAuthority, ReportsNoHandoverForOtherPlayersOrderWithSameNumber) {
   // Given: 1 executed from step 2 and completed in step 15; successor 2, submitted in step 10, was sent in step 21
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 10, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
 
   // When: B's order 2 activates in step 22
   auto [observed, granted, banked] = handover_authority::observeStep(
@@ -435,9 +437,9 @@ TEST(OrbitalHandoverAuthority, ReportsNoHandoverForOtherPlayersOrderWithSameNumb
 
 TEST(OrbitalHandoverAuthority, ReportsNoHandoverForInterruption) {
   // Given: A's order 1 executes and successor 2 was sent before 1 arrived
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 1, 21));
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 1, 21));
 
   // When: 2 activates over 1 at step 22
   auto [observed, granted, banked] = handover_authority::observeStep(
@@ -453,11 +455,11 @@ namespace {
 
 // Steps in which 1 executed from step 2 to step 15 and 2 from step 22 to step 25, with only 1's transmission known
 State withSuccessorTransmissionUnknown() {
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-  return step(std::move(state), 25, {}, {completed(2)});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+  return step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 }
 
 }  // namespace
@@ -468,7 +470,7 @@ TEST(OrbitalHandoverAuthority, ReportsHandoverWhenSuccessorTransmissionIsLearned
 
   // When: 2's transmission, submitted in step 10 and sent in step 21, is learned
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the handover is reported now
   EXPECT_EQ(granted, (std::vector<HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
@@ -482,7 +484,7 @@ TEST(OrbitalHandoverAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLa
 
   // When: 2's transmission, submitted in step 10 and sent in step 21, is learned
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the handover bonus is banked as if the transmission had been known in time
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
@@ -491,11 +493,11 @@ TEST(OrbitalHandoverAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLa
 
 TEST(OrbitalHandoverAuthority, BanksLateTransmissionOnlyOnce) {
   // Given: 2's late transmission was learned and banked
-  State state = learn(withSuccessorTransmissionUnknown(), transmittedByA(2, 10, 21));
+  State state = learn(withSuccessorTransmissionUnknown(), makeOrderTransmittedByA(2, 10, 21));
 
   // When: the same transmission is learned again
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the bonus is not banked twice
   EXPECT_TRUE(banked.empty());
@@ -506,18 +508,18 @@ TEST(OrbitalHandoverAuthority, BanksLateTransmissionOnlyOnce) {
 TEST(OrbitalHandoverAuthority, WithdrawsHandoverBonusWhenLateTransmissionRevealsOrderInBetween) {
   // Given: 1 executed until step 15, an order 3 not yet known executed from step 16 to step 19, then 2, submitted at
   //        step 10 and sent in step 21, executed from step 22 to step 25 and was banked as handing over from 1
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = learn(std::move(state), transmittedByA(2, 10, 21));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 16, {activated(3)}, {});
-  state = step(std::move(state), 19, {}, {completed(3)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-  state = step(std::move(state), 25, {}, {completed(2)});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 16, {makeOrderActivated(3)}, {});
+  state = step(std::move(state), 19, {}, {makeCompletedOrderEnded(3)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+  state = step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 
   // When: 3's transmission is learned, submitted in step 14
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(3, 14, 15));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(3, 14, 15));
 
   // Then: 2's predecessor was 3, which was not executing when 2 was submitted, so the bonus banked before is withdrawn
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, -10}}));
@@ -527,11 +529,11 @@ TEST(OrbitalHandoverAuthority, WithdrawsHandoverBonusWhenLateTransmissionReveals
 /// @brief Resending must not move a submission in time; its first record is the domain fact
 TEST(OrbitalHandoverAuthority, KeepsFirstSubmissionStepOfAnOrder) {
   // Given: 2's transmission with a submission at step 1, before 1 activated in step 2, was learned
-  State state = learn(withSuccessorTransmissionUnknown(), transmittedByA(2, 1, 21));
+  State state = learn(withSuccessorTransmissionUnknown(), makeOrderTransmittedByA(2, 1, 21));
 
   // When: a record for order 2 with a later submission step is learned
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the first step counts, so the completion stays no handover
   EXPECT_TRUE(banked.empty());
@@ -584,7 +586,7 @@ TEST(OrbitalHandoverAuthority, IgnoresStepsAfterEnd) {
 
   // When: 2's completion is observed
   auto [observed, granted, banked] =
-      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {completed(2)}));
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: nothing is banked and no chain is left
   EXPECT_TRUE(banked.empty());
@@ -598,7 +600,7 @@ TEST(OrbitalHandoverAuthority, IgnoresTransmissionAfterEnd) {
 
   // When: 2's transmission is learned
   auto [observed, granted, banked] =
-      handover_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+      handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: no handover is counted
   EXPECT_TRUE(granted.empty());
@@ -611,12 +613,12 @@ namespace {
 
 // Chains in which A's order 1 executes from step 2
 State withOrderExecuting() {
-  State state = learn(startedChains(), transmittedByA(1, 0, 1));
-  return step(std::move(state), 2, {activated(1)}, {});
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  return step(std::move(state), 2, {makeOrderActivated(1)}, {});
 }
 
 // Chains in which A's order 1 executed from step 2 and completed in step 15; the next opportunity comes at step 21
-State withOrderCompleted() { return step(withOrderExecuting(), 15, {}, {completed(1)}); }
+State withOrderCompleted() { return step(withOrderExecuting(), 15, {}, {makeCompletedOrderEnded(1)}); }
 
 }  // namespace
 

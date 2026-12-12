@@ -23,16 +23,18 @@ const std::set<PlayerId> BOTH_ALIVE{PLAYER_A, PLAYER_B};
 State runningRound() { return round_authority::startRound(ROUND, {PLAYER_A, PLAYER_B}); }
 
 // Transmission of an order of player A that replaced no earlier selection
-OrderTransmitted transmittedByA(int order, int submitted_in, int transmitted_in) {
+OrderTransmitted makeOrderTransmittedByA(int order, int submitted_in, int transmitted_in) {
   return OrderTransmitted{
       ROUND, OrderNumber{order}, PLAYER_A, Point{0, 0}, StepId{submitted_in}, StepId{transmitted_in}, std::nullopt};
 }
 
 // Completion of an order of player A
-OrderEnded completed(int order) { return OrderEnded{OrderNumber{order}, PLAYER_A, EndReason::COMPLETED, std::nullopt}; }
+OrderEnded makeCompletedOrderEnded(int order) {
+  return OrderEnded{OrderNumber{order}, PLAYER_A, EndReason::COMPLETED, std::nullopt};
+}
 
 // Activation of an order of player A that interrupted nothing
-OrderActivated activated(int order) { return OrderActivated{OrderNumber{order}, PLAYER_A, std::nullopt, {}}; }
+OrderActivated makeOrderActivated(int order) { return OrderActivated{OrderNumber{order}, PLAYER_A, std::nullopt, {}}; }
 
 // A step of a running round that concludes nothing
 State step(State state, int at, const std::vector<ActivationOutcome>& activations, const ArenaEvents& events) {
@@ -42,15 +44,15 @@ State step(State state, int at, const std::vector<ActivationOutcome>& activation
 // Round in which A's order 1 executed from step 2 and completed in step 15, and successor 2, submitted in step 10
 // while 1 executed and transmitted at the first opportunity after, step 21, activated in step 22
 State withSuccessorExecuting() {
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  return step(std::move(state), 22, {activated(2)}, {});
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21)));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  return step(std::move(state), 22, {makeOrderActivated(2)}, {});
 }
 
 // Round in which 1 handed over to 2, which completed in step 25: the chain has one handover
-State withOneHandover() { return step(withSuccessorExecuting(), 25, {}, {completed(2)}); }
+State withOneHandover() { return step(withSuccessorExecuting(), 25, {}, {makeCompletedOrderEnded(2)}); }
 
 }  // namespace
 
@@ -98,7 +100,7 @@ TEST(OrbitalRoundAuthority, BanksHeldPointsOnCompletion) {
       {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{1}}, FoodCollected{PLAYER_A, Point{2, 1}, OrderNumber{1}}});
 
   // When: F completes
-  State banked = step(state, 2, {}, {completed(1)});
+  State banked = step(state, 2, {}, {makeCompletedOrderEnded(1)});
 
   // Then: the 20 points are banked and nothing is held any more
   round_authority::View view = round_authority::view(banked);
@@ -123,7 +125,8 @@ TEST(OrbitalRoundAuthority, DropsHeldPointsOfInterruptedOrder) {
 /// @brief Food collected during an order and its completion in the same step count in order
 TEST(OrbitalRoundAuthority, BanksFoodCollectedOnArrivalStep) {
   // When: a step with collection during order 1 followed by its completion is observed
-  State state = step(runningRound(), 1, {}, {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{1}}, completed(1)});
+  State state =
+      step(runningRound(), 1, {}, {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{1}}, makeCompletedOrderEnded(1)});
 
   // Then: the points are banked
   EXPECT_EQ(round_authority::view(state).players.at(PLAYER_A).banked, 10);
@@ -131,7 +134,7 @@ TEST(OrbitalRoundAuthority, BanksFoodCollectedOnArrivalStep) {
 
 TEST(OrbitalRoundAuthority, AwardsNoPointsForCompletionAlone) {
   // When: the completion of an order without held points is observed
-  State state = step(runningRound(), 1, {}, {completed(1)});
+  State state = step(runningRound(), 1, {}, {makeCompletedOrderEnded(1)});
 
   // Then: A has no points
   EXPECT_EQ(round_authority::view(state).players.at(PLAYER_A).banked, 0);
@@ -179,7 +182,7 @@ TEST(OrbitalRoundAuthority, SettlesHeldPointsOfEachPlayersOrderApart) {
       {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{1}}, FoodCollected{PLAYER_B, Point{2, 2}, OrderNumber{1}}});
 
   // When: A's order 1 completes
-  State banked = step(state, 2, {}, {completed(1)});
+  State banked = step(state, 2, {}, {makeCompletedOrderEnded(1)});
 
   // Then: A banked its 10 points and B's order 1 still holds its own
   round_authority::View view = round_authority::view(banked);
@@ -327,7 +330,7 @@ TEST(OrbitalRoundAuthority, AwardsBaseBonusWhenSuccessorCompletes) {
   State state = withSuccessorExecuting();
 
   // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
+  State observed = step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 
   // Then: A banks the base handover bonus and the chain has one handover
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
@@ -354,7 +357,7 @@ TEST(OrbitalRoundAuthority, BanksSuccessorPointsWithItsHandoverBonus) {
   State state = step(withSuccessorExecuting(), 23, {}, {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{2}}});
 
   // When: 2 completes
-  State observed = step(std::move(state), 25, {}, {completed(2)});
+  State observed = step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 
   // Then: its food points and the handover bonus are banked
   EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 10 + 10);
@@ -394,14 +397,14 @@ TEST(OrbitalRoundAuthority, DropsHeldHandoverBonusAtConclusion) {
 
 TEST(OrbitalRoundAuthority, ReportsHandoverWhenSuccessorTakesOver) {
   // Given: 1 executed from step 2 and completed in step 15; successor 2, submitted in step 10, was sent in step 21
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-  state = step(std::move(state), 15, {}, {completed(1)});
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21)));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
 
   // When: 2 activates in step 22
   auto [observed, handovers, concluded] =
-      round_authority::observeStep(std::move(state), StepId{22}, {activated(2)}, {}, BOTH_ALIVE);
+      round_authority::observeStep(std::move(state), StepId{22}, {makeOrderActivated(2)}, {}, BOTH_ALIVE);
 
   // Then: the first handover of the chain is reported with its bonus
   EXPECT_EQ(handovers, (std::vector<round_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
@@ -413,8 +416,8 @@ namespace {
 
 // Round in which A's order 1 executes from step 2
 State withOrderExecuting() {
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  return step(std::move(state), 2, {activated(1)}, {});
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  return step(std::move(state), 2, {makeOrderActivated(1)}, {});
 }
 
 }  // namespace
@@ -448,11 +451,11 @@ namespace {
 
 // Steps in which 1 executed from step 2 to step 15 and 2 from step 22 to step 25, with only 1's transmission known
 State withSuccessorTransmissionUnknown() {
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-  return step(std::move(state), 25, {}, {completed(2)});
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+  return step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 }
 
 }  // namespace
@@ -462,7 +465,8 @@ TEST(OrbitalRoundAuthority, ReportsHandoverWhenSuccessorTransmissionIsLearnedLat
   State state = withSuccessorTransmissionUnknown();
 
   // When: 2's transmission, submitted in step 10 and sent in step 21, is learned
-  auto [observed, handovers] = round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21));
+  auto [observed, handovers] =
+      round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the handover is reported now
   EXPECT_EQ(handovers, (std::vector<round_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
@@ -475,7 +479,8 @@ TEST(OrbitalRoundAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLate)
   State state = withSuccessorTransmissionUnknown();
 
   // When: 2's transmission, submitted in step 10 and sent in step 21, is learned
-  State observed = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
+  State observed =
+      std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21)));
 
   // Then: the handover bonus is banked as if the transmission had been known in time
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
@@ -499,15 +504,16 @@ TEST(OrbitalRoundAuthority, IgnoresTransmissionOfAnotherRound) {
 /// @brief Final standings stay final, also for transmissions still on their way
 TEST(OrbitalRoundAuthority, IgnoresTransmissionLearnedAfterConclusion) {
   // Given: 1 and 2 executed, and 2 completed on the final step before its transmission is known
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-  state = std::get<0>(
-      round_authority::observeStep(std::move(state), pacing_policy::LAST_STEP, {}, {completed(2)}, BOTH_ALIVE));
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+  state = std::get<0>(round_authority::observeStep(
+      std::move(state), pacing_policy::LAST_STEP, {}, {makeCompletedOrderEnded(2)}, BOTH_ALIVE));
 
   // When: 2's transmission is learned after conclusion
-  State observed = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
+  State observed =
+      std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21)));
 
   // Then: nothing is banked
   EXPECT_EQ(round_authority::view(observed).players.at(PLAYER_A).banked, 0);
@@ -518,17 +524,18 @@ TEST(OrbitalRoundAuthority, IgnoresTransmissionLearnedAfterConclusion) {
 TEST(OrbitalRoundAuthority, WithdrawsHandoverBonusWhenLateTransmissionRevealsOrderInBetween) {
   // Given: 1 executed until step 15, an order 3 not yet known executed from step 16 to step 19, then 2, submitted at
   //        step 10 and sent in step 21, executed from step 22 to step 25 and was banked as handing over from 1
-  State state = std::get<0>(round_authority::observeTransmission(runningRound(), transmittedByA(1, 0, 1)));
-  state = step(std::move(state), 2, {activated(1)}, {});
-  state = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(2, 10, 21)));
-  state = step(std::move(state), 15, {}, {completed(1)});
-  state = step(std::move(state), 16, {activated(3)}, {});
-  state = step(std::move(state), 19, {}, {completed(3)});
-  state = step(std::move(state), 22, {activated(2)}, {});
-  state = step(std::move(state), 25, {}, {completed(2)});
+  State state = std::get<0>(round_authority::observeTransmission(runningRound(), makeOrderTransmittedByA(1, 0, 1)));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {});
+  state = std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21)));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+  state = step(std::move(state), 16, {makeOrderActivated(3)}, {});
+  state = step(std::move(state), 19, {}, {makeCompletedOrderEnded(3)});
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+  state = step(std::move(state), 25, {}, {makeCompletedOrderEnded(2)});
 
   // When: 3's transmission is learned, submitted in step 14
-  State observed = std::get<0>(round_authority::observeTransmission(std::move(state), transmittedByA(3, 14, 15)));
+  State observed =
+      std::get<0>(round_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(3, 14, 15)));
 
   // Then: 2's predecessor was 3, which was not executing when 2 was submitted, so the bonus banked before is withdrawn
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
