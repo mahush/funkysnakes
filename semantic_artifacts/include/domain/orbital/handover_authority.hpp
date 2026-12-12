@@ -4,6 +4,7 @@
 #include <optional>
 #include <set>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 #include "domain/common/players.hpp"
@@ -78,16 +79,42 @@ struct HandoverGranted {
 };
 
 /**
+ * @brief Phase of a player's chain in which no order is left that a successor could hand over from
+ */
+struct NoPredecessor {
+  std::optional<StepId> last_activation;  // Activation of the player's last executed order, if any
+};
+
+/**
+ * @brief Phase of a player's chain while one of the player's orders executes
+ */
+struct Executing {
+  OrderNumber order;
+  StepId activated_at;
+  int bonus_held;  // Handover bonus held for the order until it ends
+};
+
+/**
+ * @brief Phase of a player's chain after the player's last executed order completed, while no other order activated
+ *        since and the snake lives: a successor can hand over from that order
+ */
+struct Completed {
+  StepId activated_at;
+  StepId completed_at;
+};
+
+/**
+ * @brief What a player's order activating next could hand over from
+ */
+using ChainPhase = std::variant<NoPredecessor, Executing, Completed>;
+
+/**
  * @brief A player's handover chain as derived from the known histories
  */
 struct Chain {
   int length{0};        // Consecutive handovers of the current chain
   int bonus_banked{0};  // Handover bonus banked so far over the whole round
-  int bonus_held{0};    // Handover bonus held for the executing order, banked if it completes
-  // Completion of the player's last executed order while no other order activated since and the snake
-  // lives; a successor hands over from it only if transmitted at the first opportunity at or after it
-  std::optional<StepId> open_completion;
-  std::optional<StepId> last_activation;             // Activation of the player's last executed order
+  ChainPhase phase;
   std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the round, by successor
 };
 
