@@ -231,8 +231,8 @@ std::map<PlayerId, Chain> endChains(std::map<PlayerId, Chain> chains) {
 
 // An order's transmission counts once: a later record of a known order is not new
 bool isNewTransmission(const std::vector<OrderTransmitted>& known, const OrderTransmitted& transmitted) {
-  auto same_order = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
-  return std::none_of(known.begin(), known.end(), same_order);
+  auto same_order_fn = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
+  return std::none_of(known.begin(), known.end(), same_order_fn);
 }
 
 }  // namespace
