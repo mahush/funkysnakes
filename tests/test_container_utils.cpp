@@ -71,6 +71,15 @@ TEST(ContainerUtils, KeepsNothingWhenNoElementSatisfiesPredicate) {
   EXPECT_TRUE(kept.empty());
 }
 
+/// @brief std::vector<bool> hands out proxies instead of references to its elements
+TEST(ContainerUtils, KeepsElementsOfBoolVector) {
+  // When: the true values are kept
+  const std::vector<bool> kept = filtered(std::vector<bool>{true, false, true}, [](bool value) { return value; });
+
+  // Then: only the true values remain
+  EXPECT_EQ(kept, (std::vector<bool>{true, true}));
+}
+
 /// @section foldLeft
 
 /// @brief The order of the reductions is part of the contract: a reducer that does not commute shows it
