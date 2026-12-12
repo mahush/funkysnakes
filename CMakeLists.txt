@@ -254,6 +254,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_scoring_policy.cpp
     semantic_artifacts/src/domain/orbital/scoring_policy.cpp
     tests/test_orbital_round_authority.cpp
+    tests/test_orbital_handover_authority.cpp
     semantic_artifacts/src/domain/orbital/round_authority.cpp
     semantic_artifacts/src/domain/orbital/handover_authority.cpp
     tests/test_orbital_game_domain_application.cpp
