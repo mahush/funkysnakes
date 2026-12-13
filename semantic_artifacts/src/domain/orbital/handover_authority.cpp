@@ -39,7 +39,8 @@ struct EndingEvent {
   StepId at;
 };
 struct EliminationEvent {};
-using ChainEvent = std::variant<ActivationEvent, EndingEvent, EliminationEvent>;
+struct RoundEndEvent {};
+using ChainEvent = std::variant<ActivationEvent, EndingEvent, EliminationEvent, RoundEndEvent>;
 
 // A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
 // replaced no earlier selection
@@ -102,6 +103,14 @@ ChainDataAndOneOf<NoPredecessorState> eliminateWithoutPredecessorTransition(
   return {std::move(data), current_state};
 }
 
+// The end of the round breaks the chain in every state
+ChainDataAndOneOf<NoPredecessorState> endRoundWithoutPredecessorTransition(ChainData data,
+                                                                           const NoPredecessorState& current_state,
+                                                                           const RoundEndEvent& /*round_end_event*/) {
+  data.length = 0;
+  return {std::move(data), current_state};
+}
+
 // An activation over an executing order interrupts it: nothing is handed over, the interrupted order's held bonus is
 // settled as interrupted, and the chain starts over with the activated order
 ChainDataAndOneOf<ExecutingState> interruptTransition(ChainData data,
@@ -137,6 +146,15 @@ ChainDataAndOneOf<NoPredecessorState> eliminateExecutingTransition(ChainData dat
   return {std::move(data), NoPredecessorState{current_state.activated_at}};
 }
 
+// An executing order ends as the round ends
+ChainDataAndOneOf<NoPredecessorState> endRoundExecutingTransition(ChainData data,
+                                                                  const ExecutingState& current_state,
+                                                                  const RoundEndEvent& /*round_end_event*/) {
+  data = settleHeldBonus(std::move(data), current_state.bonus_held, EndReason::ROUND_ENDED);
+  data.length = 0;
+  return {std::move(data), NoPredecessorState{current_state.activated_at}};
+}
+
 // Taking over is where a handover is decided: a handover extends the chain and holds the bonus for its position in
 // the chain until the order ends; any other activation starts the chain over with the activated order
 ChainDataAndOneOf<ExecutingState> takeOverTransition(ChainData data,
@@ -159,6 +177,13 @@ ChainDataAndOneOf<NoPredecessorState> eliminateAfterCompletionTransition(
   return {std::move(data), NoPredecessorState{current_state.activated_at}};
 }
 
+ChainDataAndOneOf<NoPredecessorState> endRoundAfterCompletionTransition(ChainData data,
+                                                                        const CompletedState& current_state,
+                                                                        const RoundEndEvent& /*round_end_event*/) {
+  data.length = 0;
+  return {std::move(data), NoPredecessorState{current_state.activated_at}};
+}
+
 // The chain's state machine: its data, its states, the events it processes and the transition for each state and
 // event
 using ChainStateMachine =
@@ -168,12 +193,15 @@ using ChainStateMachine =
                       fsm::Transition<NoPredecessorState, ActivationEvent, startWithoutPredecessorTransition>,
                       fsm::Transition<NoPredecessorState, EndingEvent, ignoreEndingTransition<NoPredecessorState>>,
                       fsm::Transition<NoPredecessorState, EliminationEvent, eliminateWithoutPredecessorTransition>,
+                      fsm::Transition<NoPredecessorState, RoundEndEvent, endRoundWithoutPredecessorTransition>,
                       fsm::Transition<ExecutingState, ActivationEvent, interruptTransition>,
                       fsm::Transition<ExecutingState, EndingEvent, endExecutionTransition>,
                       fsm::Transition<ExecutingState, EliminationEvent, eliminateExecutingTransition>,
+                      fsm::Transition<ExecutingState, RoundEndEvent, endRoundExecutingTransition>,
                       fsm::Transition<CompletedState, ActivationEvent, takeOverTransition>,
                       fsm::Transition<CompletedState, EndingEvent, ignoreEndingTransition<CompletedState>>,
-                      fsm::Transition<CompletedState, EliminationEvent, eliminateAfterCompletionTransition>>;
+                      fsm::Transition<CompletedState, EliminationEvent, eliminateAfterCompletionTransition>,
+                      fsm::Transition<CompletedState, RoundEndEvent, endRoundAfterCompletionTransition>>;
 
 // The chain follows the player's orders whose transmission is known. Within a step it processes their activations,
 // then their endings, then the player's elimination
@@ -276,14 +304,12 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
   return {std::move(state), std::move(granted), std::move(banked)};
 }
 
-// Ending the chains breaks every chain and ends the orders still executing as the end of the round does
+// Ending the chains lets every chain process the end of the round
 std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state) {
   std::vector<scoring_policy::Bank> banked;
   for (auto& [player, chain] : state.chains_) {
     const int banked_before = chain.data.bonus_banked;
-    chain.data = settleHeldBonus(std::move(chain.data), mechanics::heldBonusOf(chain.state), EndReason::ROUND_ENDED);
-    chain.data.length = 0;
-    chain.state = NoPredecessorState{mechanics::lastActivationOf(chain.state)};
+    chain = ChainStateMachine::process(std::move(chain), RoundEndEvent{});
     if (chain.data.bonus_banked != banked_before) {
       banked.push_back(scoring_policy::Bank{player, chain.data.bonus_banked - banked_before});
     }
