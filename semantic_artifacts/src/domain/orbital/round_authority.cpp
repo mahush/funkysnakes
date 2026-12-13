@@ -87,7 +87,7 @@ State startRound(RoundId round, const std::vector<PlayerId>& players) {
   return state;
 }
 
-std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
+std::tuple<State, HandoversGranted, std::optional<RoundConcluded>> observeStep(
     State state,
     StepId now,
     const std::vector<ActivationOutcome>& activations,
@@ -99,8 +99,8 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
 
   state.now_ = now;
   state.scores_ = scoreEvents(std::move(state.scores_), events);
-  std::vector<HandoverGranted> granted;
-  std::vector<scoring_policy::Bank> bonus;
+  HandoversGranted granted;
+  scoring_policy::Banks bonus;
   std::tie(state.chains_, granted, bonus) = handover_authority::observeStep(
       std::move(state.chains_), handover_authority::ObservedStep{now, activations, events, alive});
   state.scores_ = mechanics::applyEffects(std::move(state.scores_), bonus);
@@ -110,19 +110,19 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
   }
 
   state.scores_ = settleAtConclusion(std::move(state.scores_));
-  std::vector<scoring_policy::Bank> bonus_at_end;
+  scoring_policy::Banks bonus_at_end;
   std::tie(state.chains_, bonus_at_end) = handover_authority::endChains(std::move(state.chains_));
   state.scores_ = mechanics::applyEffects(std::move(state.scores_), bonus_at_end);
   state.result_ = decideResult(state.scores_.banked);
   return {state, std::move(granted), RoundConcluded{state.round_, *state.result_}};
 }
 
-std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state, const OrderTransmitted& transmitted) {
+std::tuple<State, HandoversGranted> observeTransmission(State state, const OrderTransmitted& transmitted) {
   if (transmitted.round != state.round_) {
     return {std::move(state), {}};
   }
-  std::vector<HandoverGranted> granted;
-  std::vector<scoring_policy::Bank> bonus;
+  HandoversGranted granted;
+  scoring_policy::Banks bonus;
   std::tie(state.chains_, granted, bonus) =
       handover_authority::observeTransmission(std::move(state.chains_), transmitted);
   state.scores_ = mechanics::applyEffects(std::move(state.scores_), bonus);

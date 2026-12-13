@@ -51,6 +51,8 @@ struct HandoverGranted {
   }
 };
 
+using HandoversGranted = std::vector<HandoverGranted>;
+
 // Representation of the chains that State holds: not part of the Authority's contract
 namespace detail {
 
@@ -94,11 +96,10 @@ class State {
 
   friend State startChains(const std::vector<PlayerId>& players);
 
-  friend std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
-      State state, const ObservedStep& step);
-  friend std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
+  friend std::tuple<State, HandoversGranted, scoring_policy::Banks> observeStep(State state, const ObservedStep& step);
+  friend std::tuple<State, HandoversGranted, scoring_policy::Banks> observeTransmission(
       State state, const OrderTransmitted& transmitted);
-  friend std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
+  friend std::tuple<State, scoring_policy::Banks> endChains(State state);
 
   friend View view(const State& state);
   friend HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
@@ -117,8 +118,7 @@ State startChains(const std::vector<PlayerId>& players);
  * @return Tuple of (updated chains, handovers counted with this step, handover bonus banked with this step per
  *         player)
  */
-std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
-    State state, const ObservedStep& step);
+std::tuple<State, HandoversGranted, scoring_policy::Banks> observeStep(State state, const ObservedStep& step);
 
 /**
  * Admitted input: transmissions of the round the steps belong to, in any order relative to the steps.
@@ -126,13 +126,13 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
  * @return Tuple of (updated chains, handovers counted now, change of the handover bonus banked per player; a
  *         withdrawn handover is banked negatively)
  */
-std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
-    State state, const OrderTransmitted& transmitted);
+std::tuple<State, HandoversGranted, scoring_policy::Banks> observeTransmission(State state,
+                                                                               const OrderTransmitted& transmitted);
 
 /**
  * @return Tuple of (ended chains, handover bonus banked with the end per player)
  */
-std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
+std::tuple<State, scoring_policy::Banks> endChains(State state);
 
 // Queries
 

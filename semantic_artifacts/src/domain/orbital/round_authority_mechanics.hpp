@@ -34,7 +34,7 @@ inline Scores applyEffect(Scores scores, const scoring_policy::PointEffect& effe
   return std::visit([&scores](const auto& item) { return applyEffect(std::move(scores), item); }, effect);
 }
 
-inline Scores applyEffects(Scores scores, const std::vector<scoring_policy::Bank>& banks) {
+inline Scores applyEffects(Scores scores, const scoring_policy::Banks& banks) {
   for (const scoring_policy::Bank& bank : banks) {
     scores = applyEffect(std::move(scores), bank);
   }

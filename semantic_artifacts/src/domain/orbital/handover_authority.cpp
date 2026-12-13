@@ -216,17 +216,16 @@ Chain deriveChain(const PlayerId& player, const Transmissions& learned, const st
 }
 
 // A withdrawn handover is not reported as granted; its bonus is withdrawn through the banked change
-std::tuple<std::map<PlayerId, Chain>, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> rederiveChains(
+std::tuple<std::map<PlayerId, Chain>, HandoversGranted, scoring_policy::Banks> rederiveChains(
     std::map<PlayerId, Chain> chains, const Transmissions& transmissions, const std::vector<ObservedStep>& steps) {
-  std::vector<HandoverGranted> granted;
-  std::vector<scoring_policy::Bank> banked;
+  HandoversGranted granted;
+  scoring_policy::Banks banked;
   for (auto& [player, chain] : chains) {
     const Chain derived = deriveChain(player, transmissions, steps);
     if (derived.data.bonus_banked != chain.data.bonus_banked) {
       banked.push_back(scoring_policy::Bank{player, derived.data.bonus_banked - chain.data.bonus_banked});
     }
-    const std::vector<HandoverGranted> counted_now =
-        containers::changedValues(chain.data.handovers, derived.data.handovers);
+    const HandoversGranted counted_now = containers::changedValues(chain.data.handovers, derived.data.handovers);
     granted.insert(granted.end(), counted_now.begin(), counted_now.end());
     chain = derived;
   }
@@ -248,21 +247,20 @@ State startChains(const std::vector<PlayerId>& players) {
   return state;
 }
 
-std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
-    State state, const ObservedStep& step) {
+std::tuple<State, HandoversGranted, scoring_policy::Banks> observeStep(State state, const ObservedStep& step) {
   if (state.ended_) {
     return {std::move(state), {}, {}};
   }
   state.steps_.push_back(step);
-  std::vector<HandoverGranted> granted;
-  std::vector<scoring_policy::Bank> banked;
+  HandoversGranted granted;
+  scoring_policy::Banks banked;
   std::tie(state.chains_, granted, banked) =
       rederiveChains(std::move(state.chains_), state.transmissions_, state.steps_);
   return {std::move(state), std::move(granted), std::move(banked)};
 }
 
-std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
-    State state, const OrderTransmitted& transmitted) {
+std::tuple<State, HandoversGranted, scoring_policy::Banks> observeTransmission(State state,
+                                                                               const OrderTransmitted& transmitted) {
   if (state.ended_ || state.chains_.count(transmitted.player) == 0) {
     return {std::move(state), {}, {}};
   }
@@ -271,15 +269,15 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
     return {std::move(state), {}, {}};
   }
   known.push_back(transmitted);
-  std::vector<HandoverGranted> granted;
-  std::vector<scoring_policy::Bank> banked;
+  HandoversGranted granted;
+  scoring_policy::Banks banked;
   std::tie(state.chains_, granted, banked) =
       rederiveChains(std::move(state.chains_), state.transmissions_, state.steps_);
   return {std::move(state), std::move(granted), std::move(banked)};
 }
 
-std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state) {
-  std::vector<scoring_policy::Bank> banked;
+std::tuple<State, scoring_policy::Banks> endChains(State state) {
+  scoring_policy::Banks banked;
   for (auto& [player, chain] : state.chains_) {
     const int banked_before = chain.data.bonus_banked;
     chain = ChainStateMachine::process(std::move(chain), RoundEndEvent{});

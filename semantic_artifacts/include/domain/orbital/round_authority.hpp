@@ -64,6 +64,7 @@ struct RoundConcluded {
 };
 
 using HandoverGranted = handover_authority::HandoverGranted;
+using HandoversGranted = handover_authority::HandoversGranted;
 
 /**
  * @brief Banked points per player and points held per executing order
@@ -96,14 +97,13 @@ class State {
   friend State startRound(RoundId round, const std::vector<PlayerId>& players);
 
   // Transitions
-  friend std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
+  friend std::tuple<State, HandoversGranted, std::optional<RoundConcluded>> observeStep(
       State state,
       StepId now,
       const std::vector<ActivationOutcome>& activations,
       const ArenaEvents& events,
       const std::set<PlayerId>& alive);
-  friend std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state,
-                                                                             const OrderTransmitted& transmitted);
+  friend std::tuple<State, HandoversGranted> observeTransmission(State state, const OrderTransmitted& transmitted);
 
   // Queries
   friend bool isRunning(const State& state);
@@ -150,7 +150,7 @@ State startRound(RoundId round, const std::vector<PlayerId>& players);
  * @return Tuple of (updated state, handovers counted with this step, conclusion intent if the round
  *         concluded with this step)
  */
-std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> observeStep(
+std::tuple<State, HandoversGranted, std::optional<RoundConcluded>> observeStep(
     State state,
     StepId now,
     const std::vector<ActivationOutcome>& activations,
@@ -171,7 +171,7 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
  * @param transmitted The transmission
  * @return Tuple of (updated round state, handovers counted now)
  */
-std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state, const OrderTransmitted& transmitted);
+std::tuple<State, HandoversGranted> observeTransmission(State state, const OrderTransmitted& transmitted);
 
 // ============================================================================
 // Queries: read the state without evolving it
