@@ -27,10 +27,9 @@ using detail::NoPredecessorState;
 
 using Transmissions = std::map<PlayerId, std::vector<OrderTransmitted>>;
 
-// The events a player's chain processes, one at a time
 struct ActivationEvent {
-  OrderTransmitted transmitted;  // The activating order's transmission
-  bool interrupts;               // Whether the order replaced an executing one
+  OrderTransmitted transmitted;
+  bool interrupts;
   StepId at;
 };
 struct EndingEvent {
@@ -42,25 +41,24 @@ struct EliminationEvent {};
 struct RoundEndEvent {};
 using ChainEvent = std::variant<ActivationEvent, EndingEvent, EliminationEvent, RoundEndEvent>;
 
-// A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
-// replaced no earlier selection
 bool choseAfterActivation(bool replaced, StepId submitted_at, StepId predecessor_activated_at) {
   return !replaced && predecessor_activated_at <= submitted_at;
 }
 
-// An activating order hands over from a completed predecessor when it interrupted nothing, it was chosen for the
-// predecessor, and it was sent at the first opportunity at or after the predecessor's completion: a choice made
-// earlier would have been sent before and interrupted it
+// Sent earlier, the successor would have activated before the predecessor completed and interrupted it. Sent at an
+// opportunity on the completion step's time, it still activates after the completion: an order activates only at a
+// step after its transmission (Transmission Schedule Policy)
+bool sentInHandoverWindow(StepId sent_at, StepId predecessor_completed_at) {
+  return sent_at == transmission_schedule_policy::firstOpportunityAfterCompletion(predecessor_completed_at);
+}
+
 bool handsOver(const ActivationEvent& successor, const CompletedState& predecessor) {
   const OrderTransmitted& transmitted = successor.transmitted;
   return !successor.interrupts &&
          choseAfterActivation(transmitted.replaced.has_value(), transmitted.submitted_at, predecessor.activated_at) &&
-         transmitted.transmitted_at ==
-             transmission_schedule_policy::firstOpportunityAfterCompletion(predecessor.completed_at);
+         sentInHandoverWindow(transmitted.transmitted_at, predecessor.completed_at);
 }
 
-// The executing order ends: its held bonus is settled like the held points of the order, banked or dropped as the
-// Scoring Policy decides for the reason it ends
 ChainData settleHeldBonus(ChainData data, int bonus_held, EndReason reason) {
   switch (scoring_policy::settlementOf(reason)) {
     case scoring_policy::Settlement::BANK:
@@ -72,15 +70,9 @@ ChainData settleHeldBonus(ChainData data, int bonus_held, EndReason reason) {
   return data;
 }
 
-// ----------------------------------------------------------------------------
-// The chain's transitions: one per state and event. A chain that breaks or starts over returns to length zero
-// ----------------------------------------------------------------------------
-
-// What a transition of the chain returns: the chain's data and one of the states the transition may move to
 template <typename... TStates>
 using ChainDataAndOneOf = fsm::DataAndOneOf<ChainData, TStates...>;
 
-// Without a completed predecessor, an activation hands over nothing: the chain starts over with the activated order
 ChainDataAndOneOf<ExecutingState> startWithoutPredecessorTransition(ChainData data,
                                                                     const NoPredecessorState& /*current_state*/,
                                                                     const ActivationEvent& activation_event) {
@@ -88,7 +80,7 @@ ChainDataAndOneOf<ExecutingState> startWithoutPredecessorTransition(ChainData da
   return {std::move(data), ExecutingState{activation_event.transmitted.order, activation_event.at, 0}};
 }
 
-// Only an executing order ends: the Arena Authority reports no other ending, and such an ending changes nothing
+// The Arena Authority reports no ending of an order that is not executing
 template <typename TState>
 ChainDataAndOneOf<TState> ignoreEndingTransition(ChainData data,
                                                  const TState& current_state,
@@ -96,14 +88,12 @@ ChainDataAndOneOf<TState> ignoreEndingTransition(ChainData data,
   return {std::move(data), current_state};
 }
 
-// The player's elimination breaks the chain, also when no order executes
 ChainDataAndOneOf<NoPredecessorState> eliminateWithoutPredecessorTransition(
     ChainData data, const NoPredecessorState& current_state, const EliminationEvent& /*elimination_event*/) {
   data.length = 0;
   return {std::move(data), current_state};
 }
 
-// The end of the round breaks the chain in every state
 ChainDataAndOneOf<NoPredecessorState> endRoundWithoutPredecessorTransition(ChainData data,
                                                                            const NoPredecessorState& current_state,
                                                                            const RoundEndEvent& /*round_end_event*/) {
@@ -111,8 +101,6 @@ ChainDataAndOneOf<NoPredecessorState> endRoundWithoutPredecessorTransition(Chain
   return {std::move(data), current_state};
 }
 
-// An activation over an executing order interrupts it: nothing is handed over, the interrupted order's held bonus is
-// settled as interrupted, and the chain starts over with the activated order
 ChainDataAndOneOf<ExecutingState> interruptTransition(ChainData data,
                                                       const ExecutingState& current_state,
                                                       const ActivationEvent& activation_event) {
@@ -121,9 +109,7 @@ ChainDataAndOneOf<ExecutingState> interruptTransition(ChainData data,
   return {std::move(data), ExecutingState{activation_event.transmitted.order, activation_event.at, 0}};
 }
 
-// The executing order's ending settles its held bonus. Completion lets a successor hand over from the order; any
-// other ending breaks the chain. Another order's ending is that of the order the executing one interrupted, which
-// already started the chain over
+// Another order's ending is that of the order the executing one interrupted, which already started the chain over
 ChainDataAndOneOf<CompletedState, NoPredecessorState, ExecutingState> endExecutionTransition(
     ChainData data, const ExecutingState& current_state, const EndingEvent& ending_event) {
   if (ending_event.order != current_state.order) {
@@ -137,7 +123,6 @@ ChainDataAndOneOf<CompletedState, NoPredecessorState, ExecutingState> endExecuti
   return {std::move(data), CompletedState{current_state.activated_at, ending_event.at}};
 }
 
-// An executing order ends eliminated
 ChainDataAndOneOf<NoPredecessorState> eliminateExecutingTransition(ChainData data,
                                                                    const ExecutingState& current_state,
                                                                    const EliminationEvent& /*elimination_event*/) {
@@ -146,7 +131,6 @@ ChainDataAndOneOf<NoPredecessorState> eliminateExecutingTransition(ChainData dat
   return {std::move(data), NoPredecessorState{current_state.activated_at}};
 }
 
-// An executing order ends as the round ends
 ChainDataAndOneOf<NoPredecessorState> endRoundExecutingTransition(ChainData data,
                                                                   const ExecutingState& current_state,
                                                                   const RoundEndEvent& /*round_end_event*/) {
@@ -155,8 +139,6 @@ ChainDataAndOneOf<NoPredecessorState> endRoundExecutingTransition(ChainData data
   return {std::move(data), NoPredecessorState{current_state.activated_at}};
 }
 
-// Taking over is where a handover is decided: a handover extends the chain and holds the bonus for its position in
-// the chain until the order ends; any other activation starts the chain over with the activated order
 ChainDataAndOneOf<ExecutingState> takeOverTransition(ChainData data,
                                                      const CompletedState& predecessor_state,
                                                      const ActivationEvent& activation_event) {
@@ -184,8 +166,6 @@ ChainDataAndOneOf<NoPredecessorState> endRoundAfterCompletionTransition(ChainDat
   return {std::move(data), NoPredecessorState{current_state.activated_at}};
 }
 
-// The chain's state machine: its data, its states, the events it processes and the transition for each state and
-// event
 using ChainStateMachine =
     fsm::StateMachine<ChainData,
                       ChainState,
@@ -203,8 +183,6 @@ using ChainStateMachine =
                       fsm::Transition<CompletedState, EliminationEvent, eliminateAfterCompletionTransition>,
                       fsm::Transition<CompletedState, RoundEndEvent, endRoundAfterCompletionTransition>>;
 
-// The chain follows the player's orders whose transmission is known. Within a step it processes their activations,
-// then their endings, then the player's elimination
 Chain followStep(Chain chain,
                  const PlayerId& player,
                  const std::map<OrderNumber, OrderTransmitted>& known,
@@ -227,9 +205,7 @@ Chain followStep(Chain chain,
   return chain;
 }
 
-// The player's chain as the known histories determine it, with the bonus it earned over the round: the steps in
-// order, each followed from the chain the steps before left. The player's transmissions are indexed by order
-// without loss, as an order's transmission is learned once (isNewTransmission)
+// Indexing the transmissions by order loses none: an order's transmission is learned once (isNewTransmission)
 Chain deriveChain(const PlayerId& player, const Transmissions& learned, const std::vector<ObservedStep>& steps) {
   const std::map<OrderNumber, OrderTransmitted> known =
       containers::indexedBy(containers::valueOr(learned, player, {}), &OrderTransmitted::order);
@@ -239,8 +215,7 @@ Chain deriveChain(const PlayerId& player, const Transmissions& learned, const st
   return containers::foldLeft(steps, Chain{}, follow_step_fn);
 }
 
-// Re-derive every player's chain from the known histories and report the change of their banked bonus and the
-// handovers counted for the first time or counted differently; a withdrawn handover is not reported
+// A withdrawn handover is not reported as granted; its bonus is withdrawn through the banked change
 std::tuple<std::map<PlayerId, Chain>, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> rederiveChains(
     std::map<PlayerId, Chain> chains, const Transmissions& transmissions, const std::vector<ObservedStep>& steps) {
   std::vector<HandoverGranted> granted;
@@ -258,7 +233,6 @@ std::tuple<std::map<PlayerId, Chain>, std::vector<HandoverGranted>, std::vector<
   return {std::move(chains), std::move(granted), std::move(banked)};
 }
 
-// An order's transmission counts once: a later record of a known order is not new
 bool isNewTransmission(const std::vector<OrderTransmitted>& known, const OrderTransmitted& transmitted) {
   auto same_order_fn = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
   return std::none_of(known.begin(), known.end(), same_order_fn);
@@ -304,7 +278,6 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
   return {std::move(state), std::move(granted), std::move(banked)};
 }
 
-// Ending the chains lets every chain process the end of the round
 std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state) {
   std::vector<scoring_policy::Bank> banked;
   for (auto& [player, chain] : state.chains_) {
@@ -337,11 +310,15 @@ HandoverProspect handoverProspect(const State& state, const PlayerId& player, co
   if (!completion) {
     return HandoverProspect::NONE;
   }
-  // A choice made now hands over only if its submission is sent at the first opportunity after the completion
-  const StepId handover_opportunity = transmission_schedule_policy::firstOpportunityAfterCompletion(*completion);
-  const bool sent_in_time = transmission_schedule_policy::opportunityOfSubmission(context.now) == handover_opportunity;
   // The round concludes before an opportunity at or after its end could transmit the choice
-  if (handover_opportunity >= pacing_policy::LAST_STEP || !sent_in_time || context.transmission_pending) {
+  if (transmission_schedule_policy::firstOpportunityAfterCompletion(*completion) >= pacing_policy::LAST_STEP) {
+    return HandoverProspect::NONE;
+  }
+  if (!sentInHandoverWindow(transmission_schedule_policy::opportunityOfSubmission(context.now), *completion)) {
+    return HandoverProspect::NONE;
+  }
+  // A transmitted order waiting for activation takes over before anything chosen now
+  if (context.transmission_pending) {
     return HandoverProspect::NONE;
   }
   if (!context.selected_at) {

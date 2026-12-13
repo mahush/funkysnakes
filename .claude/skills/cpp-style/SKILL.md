@@ -102,18 +102,35 @@ snake_operations.cpp
 
 ## Documentation
 
-**Doxygen-style comments** for public APIs:
+**Comment only what the code cannot say.** Humans and agents reason from the code; a comment that restates it is a
+second home for the same statement, costs reading and can drift from the code without any build or test noticing.
+Before writing a comment, try to say it in code: a name for the expression, function or value it explains. Keep a
+comment only when it states:
+- the role and one-line statement of a semantic artifact (its main doc comment, which `esa-explore` reads) and its
+  relation to other owners;
+- the contract a caller cannot read from the declaration: admitted inputs and preconditions, the meaning of unnamed
+  outputs such as tuple elements, and the scope or unit of a value where its name and type leave it open;
+- a reason from outside the code: a guarantee of another owner or the platform, why a case cannot occur or is
+  harmless, why a non-obvious choice was made.
+
+Leave out `@brief` lines that repeat a name, `@param`/`@return` lines that repeat a name and type, banners that
+restate a layout, and descriptions of what a body visibly does.
 ```cpp
+// Correct: the comment states what the declaration cannot
 /**
- * @brief Brief description of what the function does
+ * @brief Learn that a player's order was transmitted
  *
- * More detailed explanation if needed (optional).
+ * Admitted input: transmissions of the round the steps belong to, in any order relative to the steps.
  *
- * @param param_name Description of parameter
- * @return Description of return value
+ * @return Tuple of (updated chains, handovers counted now, change of the handover bonus banked per player)
  */
-int doSomething(int param_name);
+
+// Incorrect: the comment restates the code
+// Without a completed predecessor, an activation hands over nothing  // ❌ above startWithoutPredecessor
 ```
+
+Write the comments that stay in Doxygen style on public declarations (`/** ... */`, `@brief`, `@param`, `@return`)
+and as `//` lines elsewhere.
 
 **Describe the function's own contract**, not the context it is called in: callers change, and such references go
 stale. Preconditions and admitted inputs are part of the contract and belong in the description; the reason a
@@ -137,11 +154,10 @@ does not go stale.
 // - Start refusals (2026-12-06, PR #41 review): moved to the shared screen; equal, in order.  // ❌
 ```
 
-**Inline comments** for implementation details:
+**Inline comments** give a reason the code cannot show, not a description of the next lines:
 ```cpp
-// Single-line comment for explanation
 void processInputs() {
-  // Pull all pending messages
+  // Drained completely: a message left behind would wait until the next tick
   while (auto msg = sub_->tryTakeMessage()) {
     handleMessage(*msg);
   }
