@@ -13,12 +13,12 @@ namespace orbital {
 
 namespace {
 
-using handover_authority::HandoverGranted;
+using handover_authority::HandoversGranted;
 using handover_authority::HandoverProspect;
 using handover_authority::ObservedStep;
 using handover_authority::PlayerChain;
 using handover_authority::State;
-using scoring_policy::Bank;
+using scoring_policy::Banks;
 
 constexpr RoundId ROUND{1};
 const std::set<PlayerId> BOTH_ALIVE{PLAYER_A, PLAYER_B};
@@ -101,7 +101,7 @@ TEST(OrbitalHandoverAuthority, BanksBaseBonusWhenSuccessorCompletes) {
       handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: A banks the base handover bonus and the chain has one handover
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
   EXPECT_EQ(chainOfA(observed).length, 1);
   EXPECT_EQ(chainOfA(observed).next_bonus, 20);
 }
@@ -167,7 +167,7 @@ TEST(OrbitalHandoverAuthority, DoublesBonusForConsecutiveHandover) {
       handover_authority::observeStep(std::move(state), makeObservedStep(45, {}, {makeCompletedOrderEnded(3)}));
 
   // Then: the second handover earns twice the base bonus
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 20}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 20}}));
   EXPECT_EQ(chainOfA(observed).length, 2);
 }
 
@@ -186,7 +186,7 @@ TEST(OrbitalHandoverAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSucce
       handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
 }
 
 /// @brief The window reaches past the predecessor's arrival up to the opportunity that sends the successor
@@ -203,7 +203,7 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBef
       handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
 }
 
 /// @brief Submitting too late: the first opportunity after the predecessor's completion has passed
@@ -240,7 +240,7 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSentAtOpportunityOfCompleti
       handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
 }
 
 /// @brief A submission in the step of the activation was made after the step's movement, so the predecessor executed
@@ -259,7 +259,7 @@ TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedInStepOfPredecesso
       handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
 
   // Then: the handover counts
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
 }
 
 /// @brief An order chosen after its predecessor was sent but before it activated follows it without interrupting;
@@ -398,8 +398,41 @@ TEST(OrbitalHandoverAuthority, PassesOverRejectedOrderInChain) {
       handover_authority::observeStep(std::move(state), makeObservedStep(80, {}, {makeCompletedOrderEnded(5)}));
 
   // Then: 3 and 5 both handed over, so the chain has three handovers and 5 earns the third bonus
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 40}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 40}}));
   EXPECT_EQ(chainOfA(observed).length, 3);
+}
+
+/// @subsection events the Arena Authority does not report
+///
+/// The chain defines a result for them too: only an executing order ends, and an elimination ends the executing order.
+
+/// @brief Only an executing order ends; the ending of another order changes nothing
+TEST(OrbitalHandoverAuthority, KeepsChainOnEndingOfOrderThatIsNotExecuting) {
+  // Given: the chain has one handover; 3 is transmitted but never activated
+  State state = learn(withOneHandover(), makeOrderTransmittedByA(3, 25, 40));
+
+  // When: an interruption of 3 is reported in step 30
+  State observed =
+      step(std::move(state), 30, {}, {OrderEnded{OrderNumber{3}, PLAYER_A, EndReason::INTERRUPTED, std::nullopt}});
+
+  // Then: the chain keeps its handover
+  EXPECT_EQ(chainOfA(observed).length, 1);
+  EXPECT_EQ(chainOfA(observed).next_bonus, 20);
+}
+
+/// @brief A snake that dies ends its executing order as eliminated, which drops the bonus held for that order
+TEST(OrbitalHandoverAuthority, DropsHeldBonusWhenSnakeDiesWithoutReportedEnding) {
+  // Given: successor 2 took over and holds the handover bonus
+  State state = withSuccessorExecuting();
+
+  // When: A's snake dies in step 23 without an ending of 2
+  auto [observed, granted, banked] =
+      handover_authority::observeStep(std::move(state), ObservedStep{StepId{23}, {}, {}, {PLAYER_B}});
+
+  // Then: the bonus is dropped, not banked, and the chain is broken
+  EXPECT_TRUE(banked.empty());
+  EXPECT_EQ(chainOfA(observed).bonus_held, 0);
+  EXPECT_EQ(chainOfA(observed).length, 0);
 }
 
 /// @subsection handovers reported
@@ -416,7 +449,7 @@ TEST(OrbitalHandoverAuthority, ReportsHandoverWhenSuccessorTakesOver) {
       handover_authority::observeStep(std::move(state), makeObservedStep(22, {makeOrderActivated(2)}, {}));
 
   // Then: the first handover of the chain is reported with its bonus
-  EXPECT_EQ(granted, (std::vector<HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
+  EXPECT_EQ(granted, (HandoversGranted{{PLAYER_A, OrderNumber{2}, 1, 10}}));
 }
 
 /// @brief A player's chain follows only that player's orders, also where another player's order has the same number
@@ -473,7 +506,7 @@ TEST(OrbitalHandoverAuthority, ReportsHandoverWhenSuccessorTransmissionIsLearned
       handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the handover is reported now
-  EXPECT_EQ(granted, (std::vector<HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
+  EXPECT_EQ(granted, (HandoversGranted{{PLAYER_A, OrderNumber{2}, 1, 10}}));
 }
 
 /// @brief A player-local Order Selection Authority may synchronize its history after the Arena Authority reported the
@@ -487,7 +520,7 @@ TEST(OrbitalHandoverAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLa
       handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(2, 10, 21));
 
   // Then: the handover bonus is banked as if the transmission had been known in time
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, 10}}));
   EXPECT_EQ(chainOfA(observed).length, 1);
 }
 
@@ -522,7 +555,7 @@ TEST(OrbitalHandoverAuthority, WithdrawsHandoverBonusWhenLateTransmissionReveals
       handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(3, 14, 15));
 
   // Then: 2's predecessor was 3, which was not executing when 2 was submitted, so the bonus banked before is withdrawn
-  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, -10}}));
+  EXPECT_EQ(banked, (Banks{{PLAYER_A, -10}}));
   EXPECT_EQ(chainOfA(observed).length, 0);
 }
 
@@ -712,6 +745,20 @@ TEST(OrbitalHandoverAuthority, PromisesNoHandoverWhoseTransmissionFallsAfterRoun
       withOrderExecuting(), PLAYER_A, {StepId{599}, StepId{600}, std::nullopt, false, false});
 
   // Then: no handover is promised
+  EXPECT_EQ(prospect, HandoverProspect::NONE);
+}
+
+/// @brief Only a completed order that executed opens a handover; the Arena Authority reports no other completion
+TEST(OrbitalHandoverAuthority, OffersNoHandoverAfterCompletionOfOrderThatNeverExecuted) {
+  // Given: A's order 1 is transmitted, never activated, and reported completed in step 15
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 15, {}, {makeCompletedOrderEnded(1)});
+
+  // When: the prospect is queried in step 17, before the opportunity at step 21
+  HandoverProspect prospect =
+      handover_authority::handoverProspect(state, PLAYER_A, {StepId{17}, std::nullopt, std::nullopt, false, false});
+
+  // Then: A is not prompted
   EXPECT_EQ(prospect, HandoverProspect::NONE);
 }
 

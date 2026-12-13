@@ -216,6 +216,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_actors.cpp
     tests/test_generic_lens.cpp
     tests/test_container_utils.cpp
+    tests/test_state_machine.cpp
     tests/test_classic_arena_authority.cpp
     tests/test_steering_authority.cpp
     tests/test_snake_authority.cpp

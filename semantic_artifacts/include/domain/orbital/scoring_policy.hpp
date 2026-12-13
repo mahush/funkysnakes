@@ -54,6 +54,8 @@ struct Bank {
   bool operator==(const Bank& other) const noexcept { return player == other.player && points == other.points; }
 };
 
+using Banks = std::vector<Bank>;
+
 /**
  * @brief Points that count only once the order they are held for is banked
  */
