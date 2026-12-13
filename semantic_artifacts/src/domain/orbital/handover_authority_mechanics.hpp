@@ -2,7 +2,8 @@
 
 // Mechanics of the Orbital Handover Authority: plumbing that makes no gameplay decision.
 // Private to the Authority's implementation; the handover chain's transitions and rules stay in
-// handover_authority.cpp, which takes generic container operations from snake/container_utils.hpp.
+// handover_authority.cpp, which takes generic container operations from snake/container_utils.hpp and its
+// state machine from snake/state_machine.hpp.
 
 #include <optional>
 #include <variant>

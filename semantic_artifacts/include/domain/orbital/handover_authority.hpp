@@ -12,6 +12,7 @@
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/scoring_policy.hpp"
+#include "snake/state_machine.hpp"
 
 namespace snake {
 namespace orbital {
@@ -112,14 +113,18 @@ struct CompletedState {
 using ChainState = std::variant<NoPredecessorState, ExecutingState, CompletedState>;
 
 /**
- * @brief A player's handover chain as derived from the known histories
+ * @brief Data of a player's chain that every state shares: what the chain accumulates over the round
  */
-struct Chain {
-  int length{0};        // Consecutive handovers of the current chain
-  int bonus_banked{0};  // Handover bonus banked so far over the whole round
-  ChainState state;
+struct ChainData {
+  int length{0};                                     // Consecutive handovers of the current chain
+  int bonus_banked{0};                               // Handover bonus banked so far over the whole round
   std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the round, by successor
 };
+
+/**
+ * @brief A player's handover chain as derived from the known histories
+ */
+using Chain = fsm::ExtendedState<ChainData, ChainState>;
 
 }  // namespace detail
 
