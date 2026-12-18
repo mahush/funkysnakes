@@ -6,7 +6,7 @@ namespace orbital {
 /**
  * Identities shared by the Orbital Orders artifacts
  *
- * Distinct types keep a round, an order and a step from being mixed up.
+ * Distinct types keep a round, an order, a step and a food from being mixed up.
  */
 
 // Identifies one round
@@ -37,6 +37,15 @@ struct StepId {
   constexpr bool operator<=(const StepId& other) const noexcept { return value <= other.value; }
   constexpr bool operator>(const StepId& other) const noexcept { return value > other.value; }
   constexpr bool operator>=(const StepId& other) const noexcept { return value >= other.value; }
+};
+
+// Identifies one food on the board while it lies there; which food holds which id is the Arena Authority's
+struct FoodId {
+  int value;
+
+  bool operator==(const FoodId& other) const noexcept { return value == other.value; }
+  bool operator!=(const FoodId& other) const noexcept { return value != other.value; }
+  bool operator<(const FoodId& other) const noexcept { return value < other.value; }
 };
 
 }  // namespace orbital
