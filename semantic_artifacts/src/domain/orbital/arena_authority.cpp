@@ -1,6 +1,9 @@
 #include "domain/orbital/arena_authority.hpp"
 
 #include <algorithm>
+#include <set>
+#include <stdexcept>
+#include <utility>
 
 #include "arena_authority_mechanics.hpp"
 #include "domain/common/game_logic.hpp"
@@ -167,6 +170,16 @@ std::tuple<ActiveOrders, ArenaEvents> completeFulfilledOrders(ActiveOrders activ
 
 StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 
+// A cell holds at most one food, so start food listing a cell twice is invalid setup
+void requireDistinctStartFood(const FoodPositions& food) {
+  std::set<std::pair<int, int>> cells;
+  for (Point position : food) {
+    if (!cells.insert({position.x, position.y}).second) {
+      throw std::invalid_argument{"start food lists a cell twice"};
+    }
+  }
+}
+
 // Food is eaten where it is collected
 std::vector<Point> eatenPositions(const ArenaEvents& events) {
   std::vector<Point> positions;
@@ -184,6 +197,7 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
     state.snakes_.emplace(player, snake_authority::initial(snake.head, snake.heading, snake.length));
   }
   requireValidStartLayout(state.snakes_, state.board_);
+  requireDistinctStartFood(setup.food);
   state.food_ = replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.food, state.board_, state.snakes_);
   state.food_ids_ = food_identity_authority::identifyStartFood(state.food_);
   return state;
