@@ -164,6 +164,17 @@ TEST(OrbitalArenaAuthority, RejectsSetupWithDuplicateStartFood) {
                std::invalid_argument);
 }
 
+/// @brief Food no snake can reach would still take an id, so construction refuses start food off the board
+TEST(OrbitalArenaAuthority, RejectsSetupWithStartFoodOffBoard) {
+  // When/Then: a round whose start food lies at (20,3), one column right of the board, is rejected
+  EXPECT_THROW(arena_authority::startRound(
+                   makeNoRandom(),
+                   RoundSetup{ROUND,
+                              StartLayout{BOARD, {{PLAYER_A, SnakeSetup{Point{10, 5}, Direction::RIGHT, 3}}}},
+                              {Point{3, 3}, Point{20, 3}}}),
+               std::invalid_argument);
+}
+
 /// @section arena_authority::tick
 
 /// @subsection movement

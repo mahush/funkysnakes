@@ -170,6 +170,15 @@ std::tuple<ActiveOrders, ArenaEvents> completeFulfilledOrders(ActiveOrders activ
 
 StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 
+// Food no snake can reach would still take an id, so start food off the board is invalid setup
+void requireStartFoodOnBoard(const FoodPositions& food, const Board& board) {
+  for (Point position : food) {
+    if (!isOnBoard(position, board)) {
+      throw std::invalid_argument{"start food lies off the board"};
+    }
+  }
+}
+
 // A cell holds at most one food, so start food listing a cell twice is invalid setup
 void requireDistinctStartFood(const FoodPositions& food) {
   std::set<std::pair<int, int>> cells;
@@ -197,6 +206,7 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
     state.snakes_.emplace(player, snake_authority::initial(snake.head, snake.heading, snake.length));
   }
   requireValidStartLayout(state.snakes_, state.board_);
+  requireStartFoodOnBoard(setup.food, state.board_);
   requireDistinctStartFood(setup.food);
   state.food_ = replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.food, state.board_, state.snakes_);
   state.food_ids_ = food_identity_authority::identifyStartFood(state.food_);
