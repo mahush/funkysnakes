@@ -333,7 +333,7 @@ Lines worldLines(const game_boundary::Views& views) {
   }
   std::string food = "food";
   for (const arena_authority::Food& item : arena.food) {
-    food += " " + pointText(item.position);
+    food += " " + (item.id ? std::to_string(item.id->value) : std::string{"-"}) + "@" + pointText(item.position);
   }
   lines.push_back(food);
   for (const auto& [player, active] : arena.active) {
