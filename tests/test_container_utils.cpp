@@ -19,6 +19,7 @@ using snake::containers::changedValues;
 using snake::containers::filtered;
 using snake::containers::foldLeft;
 using snake::containers::indexedBy;
+using snake::containers::keyOf;
 using snake::containers::nestedKeysOf;
 using snake::containers::sumOfValues;
 using snake::containers::takeEntry;
@@ -174,6 +175,32 @@ TEST(ContainerUtils, LooksUpFallbackForAbsentKey) {
 
   // Then: the fallback results
   EXPECT_EQ(value, -1);
+}
+
+/// @section keyOf
+
+TEST(ContainerUtils, LooksUpKeyOfPresentValue) {
+  // When: a present value is looked up
+  const std::optional<std::string> key = keyOf(std::map<std::string, int>{{"a", 7}, {"b", 9}}, 9);
+
+  // Then: its key results
+  EXPECT_EQ(key, std::string{"b"});
+}
+
+TEST(ContainerUtils, LooksUpNoKeyOfAbsentValue) {
+  // When: an absent value is looked up
+  const std::optional<std::string> key = keyOf(std::map<std::string, int>{{"a", 7}}, 9);
+
+  // Then: no key results
+  EXPECT_EQ(key, std::nullopt);
+}
+
+TEST(ContainerUtils, LooksUpFirstKeyOfValueHeldTwice) {
+  // When: a value held at two keys is looked up
+  const std::optional<std::string> key = keyOf(std::map<std::string, int>{{"b", 7}, {"a", 7}}, 7);
+
+  // Then: the first key in key order results
+  EXPECT_EQ(key, std::string{"a"});
 }
 
 /// @section nestedKeysOf
