@@ -28,6 +28,8 @@ void PhoneComposition::startRejected(const game_boundary::StartRejected& rejecte
 
 void PhoneComposition::handoverProspectUpdated(const game_boundary::HandoverProspectView& view) { take(view); }
 
+void PhoneComposition::foodViewUpdated(const game_boundary::FoodView& view) { take(view); }
+
 void PhoneComposition::concluded(const round_authority::RoundConcluded& concluded) { take(concluded); }
 
 void PhoneComposition::transmitAtDueOpportunities(std::chrono::milliseconds host_time) {
@@ -61,8 +63,10 @@ void PhoneComposition::take(Input input) {
             takeDueOpportunities(item.host_time);
           } else if constexpr (std::is_same_v<TInput, SubmitAt>) {
             takeSubmission(item.target, item.host_time);
-          } else {
+          } else if constexpr (std::is_same_v<TInput, game_boundary::HandoverProspectView>) {
             takeProspect(item);
+          } else {
+            takeFoodView(item);
           }
         },
         next);
@@ -81,6 +85,7 @@ void PhoneComposition::takeGameStarted(const placement_link::GameStarted& starte
   if (started.prospect) {
     players_.handoverProspectUpdated(*started.prospect);
   }
+  players_.foodViewUpdated(started.food_view);
 }
 
 void PhoneComposition::takeProspect(const game_boundary::HandoverProspectView& view) {
@@ -88,6 +93,13 @@ void PhoneComposition::takeProspect(const game_boundary::HandoverProspectView& v
     return;
   }
   players_.handoverProspectUpdated(view);
+}
+
+void PhoneComposition::takeFoodView(const game_boundary::FoodView& view) {
+  if (phase_ == GamePhase::NOT_STARTED) {
+    return;
+  }
+  players_.foodViewUpdated(view);
 }
 
 void PhoneComposition::takeConcluded(const round_authority::RoundConcluded& concluded) {

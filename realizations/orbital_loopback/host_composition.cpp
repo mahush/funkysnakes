@@ -11,6 +11,7 @@
 #include "domain/orbital/board_setup_policy.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
+#include "snake/container_utils.hpp"
 
 namespace snake {
 namespace orbital {
@@ -34,6 +35,8 @@ struct Observations {
   std::optional<placement_link::GameStarted> started;  // For the devices, after the report
   // Each player's handover prospect from the last step on, once started
   std::map<PlayerId, game_boundary::HandoverProspectView> prospects;
+  // The food view after every step that ran and after the input, once started, oldest first
+  std::vector<game_boundary::FoodView> food_views;
 };
 
 template <typename TItem>
@@ -135,6 +138,7 @@ Observations withViews(Observations observations, const State& state) {
   for (const auto& [player, prospect] : prospectsOf(state, players, completions, waiting)) {
     observations.prospects[player] = game_boundary::HandoverProspectView{player, step, prospect};
   }
+  observations.food_views.push_back(game_boundary::FoodView{arena_authority::identifiedFood(*state.arena)});
   std::map<PlayerId, std::vector<Direction>> selected_routes = routesNowTo(*state.arena, targetsOf(state.selections));
   std::map<PlayerId, std::vector<Direction>> transmitted_routes = routesNowTo(*state.arena, targetsOf(waiting));
   observations.views = game_boundary::Views{arena_authority::view(*state.arena),
@@ -181,7 +185,7 @@ std::tuple<State, Observations> started(const RandomIntGeneratorFn& random_int_f
   state.reception = reception::startRound(std::move(state.reception));
   state.selections = order_selection_authority::View{};
   state.t0 = t0;
-  observations.started = placement_link::GameStarted{start.round, t0, std::nullopt};
+  observations.started = placement_link::GameStarted{start.round, t0, std::nullopt, {}};
   observations = withViews(std::move(observations), state);
   return {std::move(state), std::move(observations)};
 }
@@ -219,6 +223,7 @@ std::tuple<State, Observations> stepped(const RandomIntGeneratorFn& random_int_f
 
   observations.steps.push_back(
       game_boundary::StepReport{step, std::move(activations), std::move(events), std::move(handovers)});
+  observations.food_views.push_back(game_boundary::FoodView{arena_authority::identifiedFood(*state.arena)});
   if (concluded) {
     std::tie(state, observations) = concludedWith(std::move(state), std::move(observations), *concluded);
   }
@@ -298,6 +303,29 @@ std::map<PlayerId, round_authority::HandoverProspect> toldProspects(
   return told;
 }
 
+// Tell each device every food view, once the game started, that differs from what the device was told last, the start
+// telling the first; return what each device was told last
+std::map<PlayerId, game_boundary::FoodView> toldFoodViews(const Observations& observations,
+                                                          const placement_link::HostToPhoneByPlayer& phones,
+                                                          std::map<PlayerId, game_boundary::FoodView> told) {
+  if (observations.food_views.empty()) {
+    return told;
+  }
+  for (const auto& [player, phone] : phones) {
+    if (observations.started) {
+      told[player] = observations.food_views.back();  // Told with the start
+      continue;
+    }
+    for (const game_boundary::FoodView& view : observations.food_views) {
+      if (!(containers::valueAt(told, player) == view)) {
+        phone.get().foodViewUpdated(view);
+        told[player] = view;
+      }
+    }
+  }
+  return told;
+}
+
 void deliver(const Observations& observations,
              game_boundary::SharedScreenEndOutbound& shared_screen,
              const placement_link::HostToPhoneByPlayer& phones) {
@@ -328,6 +356,7 @@ void deliver(const Observations& observations,
       if (auto prospect = observations.prospects.find(player); prospect != observations.prospects.end()) {
         started.prospect = prospect->second;
       }
+      started.food_view = observations.food_views.back();
       phone.get().gameStarted(started);
     }
     if (observations.concluded) {
@@ -386,6 +415,7 @@ void HostComposition::take(Input input) {
     state_ = std::move(state);
     deliver(observations, shared_screen_, phones_);
     told_prospects_ = toldProspects(observations, phones_, std::move(told_prospects_));
+    told_food_views_ = toldFoodViews(observations, phones_, std::move(told_food_views_));
   }
   reporting_ = false;
 }

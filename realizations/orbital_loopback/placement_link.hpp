@@ -22,11 +22,11 @@ namespace placement_link {
  *
  * A placement link connects two placements of one realization. It carries what the canonical composition passes
  * directly: the device forwards its player's start and what its player's Order Selection Authority published, and the
- * host tells the device that the game started, with its player's handover prospect then, that its player's start was
- * refused, its player's handover prospect whenever the Round Authority's answer changes, and that the Round Authority
- * concluded the game. It is not a system
- * boundary: both
- * ends belong to the same Domain System, and the players reach the game through the Domain System Boundary only.
+ * host tells the device that the game started, with its player's handover prospect and the food view then, that its
+ * player's start was refused, its player's handover prospect whenever the Round Authority's answer changes, the food
+ * view whenever the food the Arena Authority knows by id changes, and that the Round Authority concluded the game. It
+ * is not a system boundary: both ends belong to the same Domain System, and the players reach the game through the
+ * Domain System Boundary only.
  *
  * Platform code without meaning. Every link, both ways, keeps the Link Delivery Guarantee.
  */
@@ -40,6 +40,7 @@ struct GameStarted {
   // The device's player's handover prospect from the start on (Round Authority); empty if the player has no snake in
   // the game
   std::optional<game_boundary::HandoverProspectView> prospect;
+  game_boundary::FoodView food_view;  // The food by id from the start on (Arena Authority)
 };
 
 /**
@@ -56,6 +57,7 @@ struct LinkMessage {
                GameStarted,
                game_boundary::StartRejected,
                game_boundary::HandoverProspectView,
+               game_boundary::FoodView,
                round_authority::RoundConcluded>
       message;
 };
@@ -105,6 +107,11 @@ class HostToPhone {
    * @brief The handover prospect of the device's player changed, as the Round Authority answers on the host
    */
   virtual void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) = 0;
+
+  /**
+   * @brief The food by id changed, as the Arena Authority gives the ids on the host
+   */
+  virtual void foodViewUpdated(const game_boundary::FoodView& view) = 0;
 
   /**
    * @brief The Round Authority concluded the round
