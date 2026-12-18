@@ -10,6 +10,7 @@
 #include "domain/common/random_source.hpp"
 #include "domain/common/start_layout.hpp"
 #include "domain/orbital/arena_events.hpp"
+#include "domain/orbital/food_identity_authority.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 
@@ -24,7 +25,9 @@ namespace arena_authority {
  * It decides whether a released order actually activates, and owns the complete sequence of one
  * step: activation, movement along routes (or straight on), collisions with dropped segments,
  * food collection, order completion and food replenishment. Growth and collision rules are classic's. The nested
- * snake_authority owns the body and life of one snake.
+ * snake_authority owns the body and life of one snake. The nested food_identity_authority owns which food is known by
+ * which id: the Arena Authority gives it the food at round start and, after every step it runs, the step, the
+ * positions eaten in it and the food after it.
  *
  * Out of scope: selected orders (Order Selection Authority), the transmission opportunities and the step a transmitted
  * order first takes part in (Transmission Schedule Policy), points, round duration and conclusion (Round Authority).
@@ -75,9 +78,10 @@ class State {
   Board board_;
   PerPlayerSnakes snakes_;
   FoodPositions food_;
-  std::map<PlayerId, ActiveOrder> active_;  // Executing order per snake
-  StepId step_{0};                          // Last completed step
-  bool ended_{false};                       // Execution of the round has ended
+  food_identity_authority::State food_ids_;  // Which food is known by which id
+  std::map<PlayerId, ActiveOrder> active_;   // Executing order per snake
+  StepId step_{0};                           // Last completed step
+  bool ended_{false};                        // Execution of the round has ended
 
   // Construction
   friend State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup);
@@ -97,6 +101,7 @@ class State {
   friend std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state,
                                                                    const PlayerId& player,
                                                                    Point target);
+  friend std::map<FoodId, Point> identifiedFood(const State& state);
   friend View view(const State& state);
 };
 
@@ -109,7 +114,8 @@ class State {
  *
  * @param random_int_fn Random number source for food placement
  * @param setup Configuration of the world
- * @return World without executing orders, food topped up to the Food Policy's minimum
+ * @return World without executing orders, food topped up to the Food Policy's minimum and identified in placement
+ *         order
  * @throws std::invalid_argument if a snake does not lie wholly on the board or snakes overlap
  */
 State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup);
@@ -125,6 +131,9 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
  * snake executes. Each is evaluated against its own player's snake only, so the order in which
  * different players' orders are released changes neither the world nor any player's outcome. Then
  * all snakes move and the step's consequences are established.
+ *
+ * After the step, the food is identified anew: the ids of the food eaten in it are freed, and food without an id
+ * takes one, drops before replenishment.
  *
  * Orders of another round, and every order once execution has ended, are rejected with
  * ROUND_ENDED; after the end, a step changes nothing else.
@@ -212,6 +221,14 @@ std::optional<StepId> expectedCompletionStep(const State& state, const PlayerId&
  *         living snake, the target is off the board or execution has ended
  */
 std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, const PlayerId& player, Point target);
+
+/**
+ * @brief Food known by an id
+ *
+ * @param state Current world
+ * @return Position of the food holding each given id
+ */
+std::map<FoodId, Point> identifiedFood(const State& state);
 
 /**
  * @brief Projection of the world for presentation

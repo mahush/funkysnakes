@@ -9,6 +9,7 @@
 #include "domain/orbital/routing_policy.hpp"
 #include "funkypipes/bind_front.hpp"
 #include "funkypipes/make_pipe.hpp"
+#include "snake/container_utils.hpp"
 #include "snake/generic_lens.hpp"
 
 namespace snake {
@@ -166,6 +167,15 @@ std::tuple<ActiveOrders, ArenaEvents> completeFulfilledOrders(ActiveOrders activ
 
 StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 
+// Food is eaten where it is collected
+std::vector<Point> eatenPositions(const ArenaEvents& events) {
+  std::vector<Point> positions;
+  for (const FoodCollected& collected : containers::alternativesOf<FoodCollected>(events)) {
+    positions.push_back(collected.position);
+  }
+  return positions;
+}
+
 }  // namespace
 
 State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup) {
@@ -175,6 +185,7 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
   }
   requireValidStartLayout(state.snakes_, state.board_);
   state.food_ = replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.food, state.board_, state.snakes_);
+  state.food_ids_ = food_identity_authority::identifyStartFood(state.food_);
   return state;
 }
 
@@ -208,6 +219,8 @@ std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const Random
   // clang-format on
 
   auto [stepped, step_events] = step_pipeline_fn(std::move(state), activation_events);
+  stepped.food_ids_ = food_identity_authority::observeStep(
+      std::move(stepped.food_ids_), stepped.step_, eatenPositions(step_events), stepped.food_);
   return {std::move(stepped), std::move(outcomes), std::move(step_events)};
 }
 
@@ -257,6 +270,10 @@ std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, co
   }
   return routing_policy::planRoute(
       snake_authority::head(snake->second), snake_authority::currentDirection(snake->second), target, state.board_);
+}
+
+std::map<FoodId, Point> identifiedFood(const State& state) {
+  return food_identity_authority::identifiedFood(state.food_ids_);
 }
 
 View view(const State& state) {
