@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -471,6 +472,40 @@ TEST(OrbitalArenaAuthority, RejectsOrderForDeadSnake) {
   // Then: it is rejected
   EXPECT_EQ(next_outcomes,
             (std::vector<ActivationOutcome>{OrderRejected{OrderNumber{1}, PLAYER_A, RejectionReason::SNAKE_DEAD}}));
+}
+
+/// @section arena_authority::identifiedFood
+
+TEST(OrbitalArenaAuthority, IdentifiesStartFoodInPlacementOrder) {
+  // Given: a round started with food at (6,5), filled up in row 9
+  State state = makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 3}, {Point{6, 5}});
+
+  // When: the Arena Authority is asked which food is known by which id
+  std::map<FoodId, Point> identified = arena_authority::identifiedFood(state);
+
+  // Then: (6,5) holds 0 and the filler food the following ids
+  EXPECT_EQ(identified,
+            (std::map<FoodId, Point>{{FoodId{0}, Point{6, 5}},
+                                     {FoodId{1}, Point{16, 9}},
+                                     {FoodId{2}, Point{17, 9}},
+                                     {FoodId{3}, Point{18, 9}},
+                                     {FoodId{4}, Point{19, 9}}}));
+}
+
+TEST(OrbitalArenaAuthority, FreesIdOfCollectedFoodAndIdentifiesReplenishedFood) {
+  // Given: a snake at (5,5) heading right towards food at (6,5), which holds 0
+  State state = makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 3}, {Point{6, 5}});
+
+  // When: a step passes in which the snake collects it and food is replenished at (0,0)
+  auto [next, outcomes, events] = arena_authority::tick(makeScriptedRandom({0, 0}), state, {});
+
+  // Then: 0 is held by no food, and the replenished food holds 5
+  EXPECT_EQ(arena_authority::identifiedFood(next),
+            (std::map<FoodId, Point>{{FoodId{1}, Point{16, 9}},
+                                     {FoodId{2}, Point{17, 9}},
+                                     {FoodId{3}, Point{18, 9}},
+                                     {FoodId{4}, Point{19, 9}},
+                                     {FoodId{5}, Point{0, 0}}}));
 }
 
 /// @section arena_authority::anySnakeAlive
