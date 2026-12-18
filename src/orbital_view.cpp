@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "domain/orbital/food_policy.hpp"
+
 namespace snake {
 namespace orbital_view {
 
@@ -52,9 +54,12 @@ ftxui::Color dimmed(const PlayerId& player) {
   return player == PLAYER_A ? gruvbox::fadedPurple() : gruvbox::fadedYellow();
 }
 
+// A food's id is drawn as one digit in the second column of its cell
+static_assert(orbital::food_policy::FOOD_ID_COUNT <= 10, "food ids must fit in one digit");
+
 // Symbol of a board cell; a cell is two terminal columns wide, so that a square board looks square
-std::string cellSymbol(CellRole role) {
-  switch (role) {
+std::string cellSymbol(const Cell& cell) {
+  switch (cell.role) {
     case CellRole::EMPTY:
       return "  ";
     case CellRole::SELECTED_ROUTE:
@@ -63,7 +68,8 @@ std::string cellSymbol(CellRole role) {
     case CellRole::ACTIVE_ROUTE:
       return "• ";
     case CellRole::FOOD:
-      return "◆ ";
+      // Food with an id shows its digit in the second column, next to the food symbol
+      return cell.food_id ? "◆" + std::to_string(cell.food_id->value) : "◆ ";
     case CellRole::TARGET:
       return "◎ ";
     case CellRole::SNAKE_BODY:
@@ -79,7 +85,7 @@ std::string cellSymbol(CellRole role) {
 }
 
 ftxui::Element cellElement(const Cell& cell) {
-  ftxui::Element symbol = ftxui::text(cellSymbol(cell.role));
+  ftxui::Element symbol = ftxui::text(cellSymbol(cell));
   if (cell.role == CellRole::FOOD) {
     return symbol | ftxui::color(foodColor());
   }
