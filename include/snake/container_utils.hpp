@@ -135,6 +135,22 @@ TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, TValue fallba
 }
 
 /**
+ * @brief The value at a key, if the map has one
+ *
+ * @param map Map to look up
+ * @param key Key to look up
+ * @return Copy of the value at key; nothing if the map has no such key
+ */
+template <typename TKey, typename TValue>
+std::optional<TValue> valueAt(const std::map<TKey, TValue>& map, const TKey& key) {
+  auto found = map.find(key);
+  if (found == map.end()) {
+    return std::nullopt;
+  }
+  return found->second;
+}
+
+/**
  * @brief The key of a value: the first key, in key order, whose value equals it
  *
  * @param map Map to look up
