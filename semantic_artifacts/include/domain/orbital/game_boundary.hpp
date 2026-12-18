@@ -183,6 +183,30 @@ struct HandoverProspectView {
   }
 };
 
+/**
+ * @brief The food the players can name by id, until a later food view
+ *
+ * It names no step, unlike SelectionView and HandoverProspectView, because what it tells does not depend on when it
+ * is read: a food never moves and keeps its id while it lies on the board. An eaten food's id rests before other
+ * food takes it (Food Policy), so for a while an id a player still has in mind names no food rather than another.
+ * A presentation, such as looking up a position by id, is a projection of this view; it owns no meaning of its own
+ * and does not ask the Arena Authority itself.
+ */
+struct FoodView {
+  std::map<FoodId, Point> food;  // Position of the food holding each given id (Arena Authority)
+
+  bool operator==(const FoodView& other) const { return food == other.food; }
+};
+
+/**
+ * @brief Position of the food a view knows by an id
+ *
+ * @param view A food view
+ * @param id Any food id, also one no food holds
+ * @return Position of the food holding the id in the view; nothing if no food in the view holds it
+ */
+std::optional<Point> positionOf(const FoodView& view, FoodId id);
+
 // ============================================================================
 // Domain System Boundary - players end, interfaces
 // ============================================================================
