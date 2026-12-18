@@ -121,7 +121,7 @@ inline constexpr bool dependent_true = true;
  *
  *   // Updates snakes, reads board & food
  *   auto op_fn = lens(mutate<&State::snakes>,
- *                  read<&State::board, &State::food_items>,
+ *                  read<&State::board, &State::food_positions>,
  *                  moveSnakes);
  *
  * @param mutate_tag Tag specifying mutable fields

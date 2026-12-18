@@ -55,7 +55,7 @@ struct ActiveOrder {
 struct RoundSetup {
   RoundId round;
   StartLayout layout;
-  FoodItems food;  // Food placed at start; topped up to the Food Policy's minimum
+  FoodPositions food;  // Food placed at start; topped up to the Food Policy's minimum
 };
 
 struct View;
@@ -74,7 +74,7 @@ class State {
   RoundId round_;
   Board board_;
   PerPlayerSnakes snakes_;
-  FoodItems food_;
+  FoodPositions food_;
   std::map<PlayerId, ActiveOrder> active_;  // Executing order per snake
   StepId step_{0};                          // Last completed step
   bool ended_{false};                       // Execution of the round has ended
@@ -219,7 +219,7 @@ std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, co
 struct View {
   Board board;
   PerPlayerSnakes snakes;
-  FoodItems food;
+  FoodPositions food;
   std::map<PlayerId, ActiveOrder> active;
   StepId step;
   bool ended;

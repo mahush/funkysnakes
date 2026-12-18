@@ -114,7 +114,7 @@ std::tuple<ActiveOrders, PerPlayerDirection> takeNextMoves(ActiveOrders active) 
 }
 
 // Classic collision rules: bites cut or kill, cut and dead segments are dropped as food
-std::tuple<PerPlayerSnakes, FoodItems, ArenaEvents> resolveCollisions(PerPlayerSnakes snakes, FoodItems food) {
+std::tuple<PerPlayerSnakes, FoodPositions, ArenaEvents> resolveCollisions(PerPlayerSnakes snakes, FoodPositions food) {
   auto [new_snakes, collision_events, dropped] = handleCollisions(std::move(snakes));
   return {std::move(new_snakes), dropSegmentsAsFood(std::move(food), dropped), toArenaEvents(collision_events)};
 }
@@ -134,9 +134,9 @@ std::tuple<ActiveOrders, ArenaEvents> endOrdersOfDeadSnakes(ActiveOrders active,
 }
 
 // Collection is attributed to the order executing during the move
-std::tuple<FoodItems, ArenaEvents> collectFood(FoodItems food,
-                                               const PerPlayerSnakes& snakes,
-                                               const ActiveOrders& active) {
+std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
+                                                   const PerPlayerSnakes& snakes,
+                                                   const ActiveOrders& active) {
   auto [new_food, eating_events] = handleFoodEating(std::move(food), snakes);
   ArenaEvents events;
   for (const FoodEaten& eaten : eating_events) {

@@ -69,7 +69,7 @@ RandomIntGeneratorFn makeNoRandom() {
  * Filler food is added in row 9 (x >= 15) up to MIN_FOOD_COUNT so that replenishment does not
  * draw random positions unless food is collected.
  */
-State makeArena(SnakeSetup snake_a, FoodItems food) {
+State makeArena(SnakeSetup snake_a, FoodPositions food) {
   for (int i = static_cast<int>(food.size()); i < food_policy::MIN_FOOD_COUNT; ++i) {
     food.push_back(Point{15 + i, 9});
   }
@@ -80,7 +80,7 @@ State makeArena(SnakeSetup snake_a, FoodItems food) {
 /**
  * @brief Arena with the snakes of Player A and Player B, filled up with food as above
  */
-State makeArena(SnakeSetup snake_a, SnakeSetup snake_b, FoodItems food) {
+State makeArena(SnakeSetup snake_a, SnakeSetup snake_b, FoodPositions food) {
   for (int i = static_cast<int>(food.size()); i < food_policy::MIN_FOOD_COUNT; ++i) {
     food.push_back(Point{15 + i, 9});
   }

@@ -37,7 +37,7 @@ struct State {
   Board board;                                                  // Board dimensions
   PerPlayerSnakes snakes;                                       // Snakes for each player
   PerPlayerScores scores;                                       // Scores for each player
-  FoodItems food_items;                                         // Food items on the board
+  FoodPositions food_positions;                                 // Food items on the board
   steering_authority::State steering_authority_state;           // Buffered steering intentions
   CollisionMode collision_mode{CollisionMode::BITE_DROP_FOOD};  // Collision handling mode
   bool should_reposition_food{false};                           // Reposition requested for next step
