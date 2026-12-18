@@ -60,7 +60,7 @@ namespace loopback {
  * - Steps: the same steps, each shown once and in order; per step and player, the activations, events and handovers
  *   concerning that player, in order. Orders ended with the round, per player, and the conclusion equal.
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
- *   snakes, food, executing orders and their expected completions, step), the round view and the waiting
+ *   snakes, food with its ids, executing orders and their expected completions, step), the round view and the waiting
  *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover prospects)
  *   are compared only at a settled step.
  */
