@@ -76,12 +76,13 @@ State identifyStartFood(const FoodPositions& food);
  * until the Food Policy's reuse gap after it; then the food without an id takes the lowest available ids in list
  * order.
  *
- * Any step is accepted as given; it is not checked against the steps observed before, so an earlier step ends no
- * rest that a later one would.
+ * Any admitted step is accepted as given; it is not checked against the steps observed before, so an earlier step
+ * ends no rest that a later one would.
  *
- * Admitted input: the food after the step holds every food of the step before that was not eaten, in its earlier
- * order, followed by food added in the step. An eaten position without an id frees nothing; a position that holds an
- * id and is neither eaten nor in the food keeps its id.
+ * Admitted input: steps up to `INT_MAX - FOOD_ID_REUSE_GAP`, so that the end of a rest is a step; the food after the
+ * step holds every food of the step before that was not eaten, in its earlier order, followed by food added in the
+ * step. An eaten position without an id frees nothing; a position that holds an id and is neither eaten nor in the food
+ * keeps its id.
  *
  * @param state Current ids
  * @param step The step
