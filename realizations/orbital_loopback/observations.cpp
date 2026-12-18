@@ -240,6 +240,14 @@ std::string describe(const game_boundary::HandoverProspectView& view) {
   return "handover prospect of " + view.player + " from step " + stepText(view.step) + ": " + describe(view.prospect);
 }
 
+std::string describe(const game_boundary::FoodView& view) {
+  std::string food = "food view:";
+  for (const auto& [id, position] : view.food) {
+    food += " " + std::to_string(id.value) + "@" + pointText(position);
+  }
+  return food;
+}
+
 std::string describe(const SubmissionReceipt& receipt) {
   return describe(receipt.submitted) + ": " + refusalText(receipt.refusal);
 }

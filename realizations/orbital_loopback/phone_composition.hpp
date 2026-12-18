@@ -25,7 +25,7 @@ namespace loopback {
  * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
  * the device: its player's refused starts, submission outcomes, submission records, transmission records, the
- * conclusion and the player's views; the rest is the host's.
+ * conclusion, the player's views and the food view; the rest is the host's.
  * - The player's start is forwarded to the host, which decides whether it is admitted; a refused start, which the host
  *   tells the device, is reported.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
@@ -42,9 +42,11 @@ namespace loopback {
  *   submission's step on, and with the conclusion from the latest step the device's clock readings reached.
  * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
  *   change, once the game started.
+ * - The food view is reported as the host tells it (Arena Authority), with the start and on each change, once the game
+ *   started.
  *
  * It takes the host's messages as the Link Delivery Guarantee delivers them, in the order the host sent them: the start
- * before the prospects and the conclusion that follow it.
+ * before the prospects, the food views and the conclusion that follow it.
  *
  * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
@@ -84,6 +86,13 @@ class PhoneComposition {
    * @param view The prospect and the step from which it holds
    */
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view);
+
+  /**
+   * @brief The host told the changed food view; reports it once the game started
+   *
+   * @param view The food by id
+   */
+  void foodViewUpdated(const game_boundary::FoodView& view);
 
   /**
    * @brief The host concluded the game; from now on no opportunity takes place and no submission is admitted
@@ -130,7 +139,8 @@ class PhoneComposition {
                              round_authority::RoundConcluded,
                              DueOpportunitiesAt,
                              SubmitAt,
-                             game_boundary::HandoverProspectView>;
+                             game_boundary::HandoverProspectView,
+                             game_boundary::FoodView>;
 
   // Let the input take effect, report and forward it, after every earlier input
   void take(Input input);
@@ -142,6 +152,7 @@ class PhoneComposition {
   void takeSubmission(Point target, std::chrono::milliseconds host_time);
 
   void takeProspect(const game_boundary::HandoverProspectView& view);
+  void takeFoodView(const game_boundary::FoodView& view);
 
   // The view of the player's selection from a step on, as the device's Order Selection Authority shows it now
   game_boundary::SelectionView selectionViewAt(StepId step) const;

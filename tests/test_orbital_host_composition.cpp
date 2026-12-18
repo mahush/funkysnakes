@@ -73,6 +73,12 @@ struct RecordingPhone : placement_link::HostToPhone {
     prospects.push_back(view);
   }
 
+  // Kept out of the calls shared with the shared screen, which the food views follow
+  void foodViewUpdated(const game_boundary::FoodView& view) override {
+    device_calls.push_back("foodViewUpdated");
+    food_views.push_back(view);
+  }
+
   void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back(name + ".concluded");
     device_calls.push_back("concluded");
@@ -86,6 +92,7 @@ struct RecordingPhone : placement_link::HostToPhone {
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
   std::vector<game_boundary::HandoverProspectView> prospects;  // The prospects told, in order
+  std::vector<game_boundary::FoodView> food_views;             // The food views told, in order
 };
 
 // A shared screen that forwards a submission record to the host as soon as it shows the first step
@@ -404,6 +411,51 @@ TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
   EXPECT_EQ(phone_a_.prospects,
             (std::vector<game_boundary::HandoverProspectView>{{PLAYER_A, StepId{2}, HandoverProspect::CHOOSE_NOW}}));
   EXPECT_TRUE(phone_b_.prospects.empty());
+}
+
+/// @subsection food views
+
+/// @brief Each device learns the food by id with the start, so no further message follows it
+TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodWithStart) {
+  // When: the host starts the game, with food at (27,27)
+  startGame();
+
+  // Then: each device learns of the start only, with the food at (27,27) holding 0
+  EXPECT_EQ(phone_a_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_a_.starts.front().food_view, (game_boundary::FoodView{{{FoodId{0}, Point{27, 27}}}}));
+  EXPECT_EQ(phone_b_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_b_.starts.front().food_view, (game_boundary::FoodView{{{FoodId{0}, Point{27, 27}}}}));
+}
+
+/// @brief A food view names no step, so a call that runs several steps tells the food of each step that changed it,
+/// as the Domain Application reports it
+TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodOfEachStepThatChangedIt) {
+  // Given: the game started and A's order to the food at (27,27), transmitted in step 1, arrived
+  startGame();
+  host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{27, 27}, 1));
+
+  // When: the host time reaches step 40 at once
+  host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{40}));
+
+  // Then: each device learns the food after step 26, which added food holding 1, and after step 37, in which A took
+  // the food holding 0
+  const std::vector<game_boundary::FoodView> food_views{{{{FoodId{0}, Point{27, 27}}, {FoodId{1}, Point{26, 16}}}},
+                                                        {{{FoodId{1}, Point{26, 16}}}}};
+  EXPECT_EQ(phone_a_.food_views, food_views);
+  EXPECT_EQ(phone_b_.food_views, food_views);
+}
+
+/// @brief A food view holds until a later one, so food that did not change is not told again
+TEST_F(HostCompositionTest, TellsNoDeviceAFoodViewWhileItsFoodStays) {
+  // Given: the game started
+  startGame();
+
+  // When: steps 1 to 20 run, in which the food stays
+  runSteps(20);
+
+  // Then: no device is told a food view
+  EXPECT_TRUE(phone_a_.food_views.empty());
+  EXPECT_TRUE(phone_b_.food_views.empty());
 }
 
 /// @section HostComposition::forward(OrderSubmitted)

@@ -214,6 +214,7 @@ std::string describe(const round_authority::RoundConcluded& concluded);
 std::string describe(round_authority::HandoverProspect prospect);
 std::string describe(const game_boundary::SelectionView& view);
 std::string describe(const game_boundary::HandoverProspectView& view);
+std::string describe(const game_boundary::FoodView& view);
 std::string describe(const SubmissionReceipt& receipt);
 std::string describe(const TransmissionReceipt& receipt);
 std::string describe(const platform::phone_fact_reception_authority::LateTransmission& late);

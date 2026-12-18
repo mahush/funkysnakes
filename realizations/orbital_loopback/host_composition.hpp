@@ -86,10 +86,11 @@ struct Record {
  *
  * Every call shows what it caused on the shared screen in order of occurrence, followed by the views once the game
  * started, and then tells each device its player's handover prospect (Round Authority), from the last step on, where it
- * changed since the start or since the device was last told. A call made while the host is reporting, from within a
- * callback of the shared screen or a device, is the next input: it takes effect once the current report is complete.
- * The callbacks must not throw, and under the admitted input no owner throws: an exception is a bug, and the host is
- * not to be used after it.
+ * changed since the start or since the device was last told, and the food view (Arena Authority) after every step that
+ * ran and after the call, oldest first, where it changed since the start or since the device was last told. A call made
+ * while the host is reporting, from within a callback of the shared screen or a device, is the next input: it takes
+ * effect once the current report is complete. The callbacks must not throw, and under the admitted input no owner
+ * throws: an exception is a bug, and the host is not to be used after it.
  *
  * Admitted input: the devices' records as the Phone Fact Reception Authority admits them, and once the game started
  * only of the round the host started; a host plays one round. A start names a player who has a device.
@@ -99,7 +100,8 @@ class HostComposition {
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
    * @param phones The players' devices, told of the start, their player's refused start, their player's handover
-   *               prospect and the conclusion; must outlive the composition, their callbacks must not throw
+   *               prospect, the food view and the conclusion; must outlive the composition, their callbacks must not
+   * throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
@@ -192,6 +194,8 @@ class HostComposition {
   State state_;
   // What each device was told last of its player's handover prospect; a device not yet told has no entry
   std::map<PlayerId, round_authority::HandoverProspect> told_prospects_;
+  // What each device was told last of the food view; a device not yet told has no entry
+  std::map<PlayerId, game_boundary::FoodView> told_food_views_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first
   bool reporting_{false};      // Whether inputs are being taken and reported
 };

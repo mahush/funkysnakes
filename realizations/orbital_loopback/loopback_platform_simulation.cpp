@@ -39,6 +39,7 @@ std::string describe(const placement_link::LinkMessage& message) {
     }
     std::string operator()(const game_boundary::StartRejected& rejected) const { return loopback::describe(rejected); }
     std::string operator()(const game_boundary::HandoverProspectView& view) const { return loopback::describe(view); }
+    std::string operator()(const game_boundary::FoodView& view) const { return loopback::describe(view); }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
       return loopback::describe(concluded);
     }
@@ -79,14 +80,14 @@ class Simulation : public LinkTransport {
       application_.start(game_boundary::Start{inputs_.starter, inputs_.round});
     });
 
-    // One event at a time: the queue names the candidates, a prospect's arrival goes first, else the tie-breaker picks
+    // One event at a time: the queue names the candidates, the arrival of a view that changes nothing else the phone
+    // does goes first, else the tie-breaker picks
     while (!events_.empty()) {
       const std::vector<EventSource> candidates = events_.candidates();
-      auto prospect = std::find_if(candidates.begin(), candidates.end(), [this](const EventSource& source) {
-        return deliversProspectFirst(source);
+      auto view = std::find_if(candidates.begin(), candidates.end(), [this](const EventSource& source) {
+        return deliversViewFirst(source);
       });
-      events_.runFirstEventOf(prospect != candidates.end() ? *prospect
-                                                           : candidates[tie_breaker_.breakTie(candidates.size())]);
+      events_.runFirstEventOf(view != candidates.end() ? *view : candidates[tie_breaker_.breakTie(candidates.size())]);
     }
 
     diagnosis_.host = application_.record();
@@ -102,15 +103,16 @@ class Simulation : public LinkTransport {
     const bool to_host = message.direction == placement_link::LinkMessage::Direction::TO_HOST;
     const EventSource link{to_host ? EventSource::Kind::LINK_TO_HOST : EventSource::Kind::LINK_TO_PHONE, message.phone};
     if (!to_host) {
-      carries_prospect_[message.phone].push_back(
-          std::holds_alternative<game_boundary::HandoverProspectView>(message.message));
+      carries_view_[message.phone].push_back(
+          std::holds_alternative<game_boundary::HandoverProspectView>(message.message) ||
+          std::holds_alternative<game_boundary::FoodView>(message.message));
     }
     const LinkId link_id{message.phone, message.direction};
     const std::size_t position = diagnosis_.links[link_id].sent++;
     const milliseconds arrival =
         events_.add(link, now() + delayOf(message), [this, message, to_host, link_id, position] {
           if (!to_host) {
-            carries_prospect_[message.phone].pop_front();
+            carries_view_[message.phone].pop_front();
           }
           diagnosis_.links[link_id].delivered.push_back(position);
           elapseToNow();
@@ -182,13 +184,13 @@ class Simulation : public LinkTransport {
     elapsed_ = now();
   }
 
-  // Whether the source is a host's link to a phone whose next message carries a handover prospect
-  bool deliversProspectFirst(const EventSource& source) const {
+  // Whether the source is a host's link to a phone whose next message carries a handover prospect or a food view
+  bool deliversViewFirst(const EventSource& source) const {
     if (source.kind != EventSource::Kind::LINK_TO_PHONE) {
       return false;
     }
-    auto link = carries_prospect_.find(source.player);
-    return link != carries_prospect_.end() && !link->second.empty() && link->second.front();
+    auto link = carries_view_.find(source.player);
+    return link != carries_view_.end() && !link->second.empty() && link->second.front();
   }
 
   const Inputs& inputs_;
@@ -197,8 +199,9 @@ class Simulation : public LinkTransport {
   std::mt19937 variation_;  // Lateness and delays
   EventQueue events_;
   milliseconds t0_{0};  // Host game clock when the host started the game
-  // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover prospect
-  std::map<PlayerId, std::deque<bool>> carries_prospect_;
+  // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover prospect or
+  // a food view
+  std::map<PlayerId, std::deque<bool>> carries_view_;
   milliseconds elapsed_{0};  // Game time supplied to the Platform Application so far
   bool scheduled_{false};    // Whether the game is timed from the host's start
 

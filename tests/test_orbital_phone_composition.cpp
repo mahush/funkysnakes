@@ -14,6 +14,7 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+using game_boundary::FoodView;
 using game_boundary::HandoverProspectView;
 using game_boundary::SelectionView;
 using game_boundary::SubmissionAccepted;
@@ -64,7 +65,7 @@ class PhoneCompositionTest : public ::testing::Test {
   PhoneCompositionTest() : phone_{PLAYER_A, players_, host_} {}
 
   // The host started the game
-  void startGame() { phone_.gameStarted(GameStarted{ROUND, T0, std::nullopt}); }
+  void startGame() { phone_.gameStarted(GameStarted{ROUND, T0, std::nullopt, {}}); }
 
   RecordingPlayers players_;
   RecordingHost host_;
@@ -129,14 +130,15 @@ TEST(PhoneComposition, TakesCallDuringReportAsNextInput) {
   RecordingHost host;
   PhoneComposition phone{PLAYER_A, players, host};
   players.phone = &phone;
-  phone.gameStarted(GameStarted{ROUND, T0, std::nullopt});
+  phone.gameStarted(GameStarted{ROUND, T0, std::nullopt, {}});
 
   // When: the player submits
   phone.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
-  // Then: after the start's view, the first submission is reported and forwarded completely before the second one
+  // Then: after the start's views, the first submission is reported and forwarded completely before the second one
   EXPECT_EQ(players.calls,
             (std::vector<std::string>{"selectionViewUpdated",
+                                      "foodViewUpdated",
                                       "submissionOutcome",
                                       "orderSubmitted",
                                       "selectionViewUpdated",
@@ -366,7 +368,7 @@ TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {
   startGame();
 
   // When: the host reports another game start, and the player submits
-  phone_.gameStarted(GameStarted{RoundId{2}, T0 + milliseconds{5000}, std::nullopt});
+  phone_.gameStarted(GameStarted{RoundId{2}, T0 + milliseconds{5000}, std::nullopt, {}});
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
   // Then: the submission belongs to the first round and its timeline
@@ -378,10 +380,11 @@ TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {
 /// @brief The host tells the first prospect with the start, so the device shows one from the start on
 TEST_F(PhoneCompositionTest, ReportsProspectToldWithStart) {
   // When: the host starts the game with the player's prospect from step 0 on
-  phone_.gameStarted(GameStarted{ROUND, T0, HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}});
+  phone_.gameStarted(GameStarted{ROUND, T0, HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}, {}});
 
-  // Then: the player's side is shown the first view of the selection and that prospect
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated"}));
+  // Then: the player's side is shown the first view of the selection, that prospect and the food view
+  ASSERT_EQ(players_.calls,
+            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
   EXPECT_EQ(players_.prospect_views,
             (std::vector<HandoverProspectView>{{PLAYER_A, StepId{0}, HandoverProspect::NONE}}));
 }
@@ -412,6 +415,54 @@ TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
             (std::vector<HandoverProspectView>{{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW}}));
 }
 
+/// @section PhoneComposition::foodViewUpdated
+
+/// @brief The host tells the first food view with the start, so the device shows the food by id from the start on
+TEST_F(PhoneCompositionTest, ReportsFoodViewToldWithStart) {
+  // When: the host starts the game with food at (3,4) holding 0
+  phone_.gameStarted(GameStarted{ROUND, T0, std::nullopt, FoodView{{{FoodId{0}, Point{3, 4}}}}});
+
+  // Then: the player's side is shown that food view
+  EXPECT_EQ(players_.food_views, (std::vector<FoodView>{{{{FoodId{0}, Point{3, 4}}}}}));
+}
+
+/// @brief Before the game the device has no food to show, as at the Domain Application's players' end
+TEST_F(PhoneCompositionTest, ReportsNoFoodViewBeforeGameStarted) {
+  // When: the host tells a food view before the device learned of the start
+  phone_.foodViewUpdated(FoodView{{{FoodId{0}, Point{3, 4}}}});
+
+  // Then: nothing is reported
+  EXPECT_TRUE(players_.calls.empty());
+}
+
+TEST_F(PhoneCompositionTest, ReportsToldFoodView) {
+  // Given: the game started, and only what follows is observed
+  startGame();
+  players_.clear();
+
+  // When: the host tells that food at (5,6) holds 2
+  phone_.foodViewUpdated(FoodView{{{FoodId{2}, Point{5, 6}}}});
+
+  // Then: the player's side is shown that food view
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"foodViewUpdated"}));
+  EXPECT_EQ(players_.food_views, (std::vector<FoodView>{{{{FoodId{2}, Point{5, 6}}}}}));
+}
+
+/// @brief The food of the concluding step reaches the device after the conclusion, as the Domain Application reports
+/// it after the conclusion
+TEST_F(PhoneCompositionTest, ReportsFoodViewToldAfterConclusion) {
+  // Given: the game started and concluded, and only what follows is observed
+  startGame();
+  phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
+  players_.clear();
+
+  // When: the host tells that food at (5,6) holds 2
+  phone_.foodViewUpdated(FoodView{{{FoodId{2}, Point{5, 6}}}});
+
+  // Then: the player's side is shown that food view
+  EXPECT_EQ(players_.food_views, (std::vector<FoodView>{{{{FoodId{2}, Point{5, 6}}}}}));
+}
+
 /// @section PhoneComposition::transmitAtDueOpportunities, PhoneComposition::submit and PhoneComposition::concluded
 /// @subsection selection views
 ///
@@ -423,8 +474,8 @@ TEST_F(PhoneCompositionTest, ReportsSelectionViewWithStart) {
   // When: the host starts the game
   startGame();
 
-  // Then: the view shows no selection from step 0 on, the opportunity in step 1 and 200 ms steps
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
+  // Then: the view shows no selection from step 0 on, the opportunity in step 1 and 200 ms steps, before the food view
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"selectionViewUpdated", "foodViewUpdated"}));
   EXPECT_EQ(players_.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 

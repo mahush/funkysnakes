@@ -53,6 +53,7 @@ struct DirectDownlink : placement_link::HostToPhone {
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
     device.handoverProspectUpdated(view);
   }
+  void foodViewUpdated(const game_boundary::FoodView& view) override { device.foodViewUpdated(view); }
   void concluded(const round_authority::RoundConcluded& concluded) override { device.concluded(concluded); }
 
   PhoneComposition& device;
