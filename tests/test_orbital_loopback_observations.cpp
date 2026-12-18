@@ -25,6 +25,21 @@ TEST(OrbitalLoopbackObservations, KeepsRecordsOfSideInOrderTold) {
             (std::vector<OrderRecord>{makeOrderTransmitted(1, 3), makeOrderSubmitted(2, 4)}));
 }
 
+/// @section ObservationsRecorder::foodViewUpdated
+
+/// @brief Food views name no step, so their order is all that tells them apart
+TEST(OrbitalLoopbackObservations, KeepsFoodViewsOfSideInOrderTold) {
+  // When: the side is told food at (3,4) holding 0, then food at (5,6) holding 1
+  Observations observations = makeObservations({PLAYER_A});
+  ObservationsRecorder side{observations, PLAYER_A};
+  side.foodViewUpdated(game_boundary::FoodView{{{FoodId{0}, Point{3, 4}}}});
+  side.foodViewUpdated(game_boundary::FoodView{{{FoodId{1}, Point{5, 6}}}});
+
+  // Then: it keeps both in that order
+  EXPECT_EQ(observations.devices.at(PLAYER_A).food_views,
+            (std::vector<game_boundary::FoodView>{{{{FoodId{0}, Point{3, 4}}}}, {{{FoodId{1}, Point{5, 6}}}}}));
+}
+
 /// @section SharedScreenRecorder::orderSubmitted, SharedScreenRecorder::orderTransmitted
 
 TEST(OrbitalLoopbackObservations, KeepsRecordsShownWithLastStepShownBefore) {

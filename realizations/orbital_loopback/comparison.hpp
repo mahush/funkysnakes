@@ -45,6 +45,8 @@ namespace loopback {
  * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
  *   told from that step or earlier: its player and prospect equal if the step is settled. A prospect names the
  *   step from which it holds, so when it reached the device does not matter.
+ * - Food views: one to one in order, as many in both runs, each equal; none is set aside. They depend on no
+ *   selection, and the steps that change them are the same in both runs.
  *
  * Shared screen's end:
  * - Submission and transmission records: per player, in one order across both kinds, equal; the realization's from
