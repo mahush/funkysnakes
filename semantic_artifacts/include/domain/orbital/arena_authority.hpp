@@ -232,12 +232,24 @@ std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, co
 std::map<FoodId, Point> identifiedFood(const State& state);
 
 /**
+ * @brief A food on the board, with its id if it holds one
+ */
+struct Food {
+  Point position;
+  std::optional<FoodId> id;
+
+  bool operator==(const Food& other) const noexcept { return position == other.position && id == other.id; }
+};
+
+using Foods = std::vector<Food>;
+
+/**
  * @brief Projection of the world for presentation
  */
 struct View {
   Board board;
   PerPlayerSnakes snakes;
-  FoodPositions food;
+  Foods food;  // In placement order
   std::map<PlayerId, ActiveOrder> active;
   StepId step;
   bool ended;
@@ -247,7 +259,7 @@ struct View {
  * @brief Project the world
  *
  * @param state Current world
- * @return Snakes, food, executing orders with their remaining routes, step and whether execution ended
+ * @return Snakes, food with its ids, executing orders with their remaining routes, step and whether execution ended
  */
 View view(const State& state);
 
