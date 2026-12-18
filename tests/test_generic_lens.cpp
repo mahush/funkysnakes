@@ -57,10 +57,10 @@ TEST(GenericLensTest, MutableWithReadonly) {
     return snakes;
   };
 
-  auto transform_fn = lens(mutate<&ArenaState::snakes>, read<&ArenaState::board, &ArenaState::food_items>, op_fn);
+  auto transform_fn = lens(mutate<&ArenaState::snakes>, read<&ArenaState::board, &ArenaState::food_positions>, op_fn);
 
   ArenaState state{Board{60, 20}};
-  state.food_items = {{5, 5}, {10, 10}};
+  state.food_positions = {{5, 5}, {10, 10}};
 
   state = transform_fn(state);
 
@@ -93,17 +93,17 @@ TEST(GenericLensTest, PipelineArgumentForwarding) {
     return food;
   };
 
-  auto transform_fn = lens(mutate<&ArenaState::food_items>, read<>, op_fn);
+  auto transform_fn = lens(mutate<&ArenaState::food_positions>, read<>, op_fn);
 
   ArenaState state{Board{60, 20}};
-  state.food_items = {{5, 5}};
+  state.food_positions = {{5, 5}};
 
   std::vector<Point> pipeline_arg = {{10, 10}, {15, 15}};
   state = transform_fn(state, pipeline_arg);
 
-  EXPECT_EQ(state.food_items.size(), 3u);
-  EXPECT_EQ(state.food_items[1].x, 10);
-  EXPECT_EQ(state.food_items[2].x, 15);
+  EXPECT_EQ(state.food_positions.size(), 3u);
+  EXPECT_EQ(state.food_positions[1].x, 10);
+  EXPECT_EQ(state.food_positions[2].x, 15);
 }
 
 // Test: Complex case - all features combined
@@ -149,17 +149,18 @@ TEST(GenericLensTest, WithBindFront) {
   int current_tick = 6;
   auto bound_op_fn = funkypipes::bindFront(update_with_tick_fn, current_tick);
 
-  auto transform_fn = lens(mutate<&ArenaState::food_items>, read<&ArenaState::board, &ArenaState::snakes>, bound_op_fn);
+  auto transform_fn =
+      lens(mutate<&ArenaState::food_positions>, read<&ArenaState::board, &ArenaState::snakes>, bound_op_fn);
 
   ArenaState state{Board{20, 20}};
-  state.food_items = {{5, 5}, {10, 10}};
+  state.food_positions = {{5, 5}, {10, 10}};
 
   state = transform_fn(state);
 
   // Food should be updated (tick 6 is divisible by 3)
-  EXPECT_EQ(state.food_items[0].x, 6);
-  EXPECT_EQ(state.food_items[0].y, 5);
-  EXPECT_EQ(state.food_items[1].x, 10);
+  EXPECT_EQ(state.food_positions[0].x, 6);
+  EXPECT_EQ(state.food_positions[0].y, 5);
+  EXPECT_EQ(state.food_positions[1].x, 10);
 }
 
 // Test: bindFront with mutable lambda
@@ -175,15 +176,15 @@ TEST(GenericLensTest, WithBindFrontMutableLambda) {
 
   auto bound_op_fn = funkypipes::bindFront(counting_op_fn, 2);
 
-  auto transform_fn = lens(mutate<&ArenaState::food_items>, read<>, bound_op_fn);
+  auto transform_fn = lens(mutate<&ArenaState::food_positions>, read<>, bound_op_fn);
 
   ArenaState state{Board{60, 20}};
-  state.food_items = {{5, 5}};
+  state.food_positions = {{5, 5}};
 
   state = transform_fn(state);
 
-  EXPECT_EQ(state.food_items[0].x, 10);
-  EXPECT_EQ(state.food_items[0].y, 5);
+  EXPECT_EQ(state.food_positions[0].x, 10);
+  EXPECT_EQ(state.food_positions[0].y, 5);
 }
 
 // ============================================================================
@@ -202,12 +203,12 @@ TEST(GenericViewTest, SingleReadonlyField) {
 
 TEST(GenericViewTest, MultipleReadonlyFields) {
   auto count_cells_and_food =
-      view(read<&ArenaState::board, &ArenaState::food_items>, [](const Board& board, const FoodItems& food) {
+      view(read<&ArenaState::board, &ArenaState::food_positions>, [](const Board& board, const FoodPositions& food) {
         return board.width * board.height + static_cast<int>(food.size());
       });
 
   ArenaState state{Board{10, 5}};
-  state.food_items = {{1, 1}, {2, 2}, {3, 3}};
+  state.food_positions = {{1, 1}, {2, 2}, {3, 3}};
 
   int total = count_cells_and_food(state);
 

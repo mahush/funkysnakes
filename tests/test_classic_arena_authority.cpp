@@ -79,7 +79,7 @@ DirectionCommand steer(const PlayerId& player_id, Direction dir) { return Direct
  * Filler food is added in row 0 (x >= 50) up to MIN_FOOD_COUNT so that replenishment
  * does not draw random positions unless food is eaten.
  */
-State makeArena(PerPlayerSnakes snakes, FoodItems food) {
+State makeArena(PerPlayerSnakes snakes, FoodPositions food) {
   State state{BOARD};
   state.snakes = std::move(snakes);
   for (const auto& entry : state.snakes) {
@@ -88,20 +88,20 @@ State makeArena(PerPlayerSnakes snakes, FoodItems food) {
   for (int i = static_cast<int>(food.size()); i < food_policy::MIN_FOOD_COUNT; ++i) {
     food.push_back(Point{50 + i, 0});
   }
-  state.food_items = std::move(food);
+  state.food_positions = std::move(food);
   return state;
 }
 
 /**
  * @brief Arena with explicit snakes and exactly the given food (no filler)
  */
-State makeArenaWithExactFood(PerPlayerSnakes snakes, FoodItems food) {
+State makeArenaWithExactFood(PerPlayerSnakes snakes, FoodPositions food) {
   State state = makeArena(std::move(snakes), {});
-  state.food_items = std::move(food);
+  state.food_positions = std::move(food);
   return state;
 }
 
-FoodItems withoutFiller(FoodItems food) {
+FoodPositions withoutFiller(FoodPositions food) {
   food.erase(std::remove_if(food.begin(), food.end(), [](const Point& p) { return p.y == 0 && p.x >= 50; }),
              food.end());
   return food;
@@ -136,7 +136,7 @@ TEST(ClassicArenaAuthority, PlacesBothPlayersAndMinimumFood) {
   EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_B)), 7u);
   EXPECT_EQ(snake_authority::currentDirection(state.snakes.at(PLAYER_A)), Direction::RIGHT);
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 0}, {PLAYER_B, 0}}));
-  EXPECT_EQ(state.food_items, (FoodItems{{30, 1}, {31, 1}, {32, 1}, {33, 1}, {34, 1}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{30, 1}, {31, 1}, {32, 1}, {33, 1}, {34, 1}}));
 }
 
 /// @brief A snake's tail used to start one cell left of the board until its first move
@@ -279,8 +279,8 @@ TEST(ClassicArenaAuthority, GrowsScoresAndReplenishesWhenEating) {
   // Then: the snake grows and scores, and food is replenished
   EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 4u);
   EXPECT_EQ(state.scores.at(PLAYER_A), 10);
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{20, 3}}));
-  EXPECT_EQ(state.food_items.size(), static_cast<size_t>(food_policy::MIN_FOOD_COUNT));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{{20, 3}}));
+  EXPECT_EQ(state.food_positions.size(), static_cast<size_t>(food_policy::MIN_FOOD_COUNT));
 }
 
 /// @brief Ensures that only one of several food items on the same cell is eaten per step
@@ -292,7 +292,7 @@ TEST(ClassicArenaAuthority, EatsOnlyOneOfDuplicateFoodItems) {
       makeArena({{PLAYER_A, snake_authority::initial(Point{10, 10}, Direction::RIGHT, 3)}}, {{11, 10}, {11, 10}}));
 
   // Then: only one item is eaten
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{11, 10}, {20, 3}}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{{11, 10}, {20, 3}}));
   EXPECT_EQ(state.scores.at(PLAYER_A), 10);
 }
 
@@ -347,7 +347,7 @@ TEST(ClassicArenaAuthority, CutsBittenTailOfPlayerB) {
   EXPECT_EQ(snake_authority::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}, {9, 5}, {8, 5}}));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 10}, {PLAYER_B, -10}}));
   EXPECT_EQ(snake_authority::length(state.snakes.at(PLAYER_A)), 3u);
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{}));
 }
 
 /// @brief Ensures that tail biting works the same way with Player B as the biter
@@ -376,7 +376,7 @@ TEST(ClassicArenaAuthority, KeepsRemainingCutSegmentsAsFood) {
 
   // Then: the remaining cut segments stay as food
   EXPECT_EQ(snake_authority::tail(state.snakes.at(PLAYER_B)), (std::vector<Point>{{10, 5}}));
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{10, 7}, {10, 8}}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{{10, 7}, {10, 8}}));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, 10}, {PLAYER_B, -10}}));
 }
 
@@ -393,7 +393,7 @@ TEST(ClassicArenaAuthority, KillsBothSnakesInHeadOnCollision) {
   EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_A)));
   EXPECT_FALSE(snake_authority::alive(state.snakes.at(PLAYER_B)));
   EXPECT_EQ(state.scores, (PerPlayerScores{{PLAYER_A, -10}, {PLAYER_B, -10}}));
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{10, 5}, {9, 5}, {11, 5}}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{{10, 5}, {9, 5}, {11, 5}}));
 }
 
 /// @brief Ensures that mutual tail bites are fatal for both snakes and cut nothing
@@ -470,7 +470,7 @@ TEST(ClassicArenaAuthority, DropsBodyOfDyingSnakeAsFood) {
 
   // Then: its body is dropped as food
   // Body after the fatal move: head (4,5), tail (4,6) (5,6) (5,5) (4,5); the shared cell holds one item
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{{4, 5}, {4, 6}, {5, 6}, {5, 5}}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{{4, 5}, {4, 6}, {5, 6}, {5, 5}}));
 }
 
 /// @brief Ensures that a dead snake's body is dropped only once, not again in later steps
@@ -478,13 +478,13 @@ TEST(ClassicArenaAuthority, DropsDeadSnakeBodyAsFoodOnlyOnce) {
   // Given: a snake died in the previous step
   State state = classic_arena_authority::steer(makeArenaWithSnakeAboutToDie(), steer(PLAYER_A, Direction::UP));
   state = classic_arena_authority::tick(makeNoRandom(), state);
-  FoodItems food_after_death = state.food_items;
+  FoodPositions food_after_death = state.food_positions;
 
   // When: the arena steps again
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: its body is not dropped again
-  EXPECT_EQ(state.food_items, food_after_death);
+  EXPECT_EQ(state.food_positions, food_after_death);
 }
 
 /// @brief Ensures that a snake that is already dead when the arena step starts drops nothing
@@ -497,7 +497,7 @@ TEST(ClassicArenaAuthority, DropsNothingForAlreadyDeadSnake) {
                 {}));
 
   // Then: nothing is dropped
-  EXPECT_EQ(withoutFiller(state.food_items), (FoodItems{}));
+  EXPECT_EQ(withoutFiller(state.food_positions), (FoodPositions{}));
 }
 
 /// @subsection Replenishment
@@ -511,7 +511,7 @@ TEST(ClassicArenaAuthority, ReplenishesFoodUpToMinimum) {
                              {{0, 1}, {0, 2}}));
 
   // Then: food is added up to the minimum
-  EXPECT_EQ(state.food_items, (FoodItems{{0, 1}, {0, 2}, {1, 1}, {2, 2}, {3, 3}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{0, 1}, {0, 2}, {1, 1}, {2, 2}, {3, 3}}));
 }
 
 /// @brief Ensures that food above the minimum count is left alone
@@ -523,7 +523,7 @@ TEST(ClassicArenaAuthority, DoesNotAddFoodAboveMinimum) {
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}}));
 
   // Then: no food is added
-  EXPECT_EQ(state.food_items.size(), 6u);
+  EXPECT_EQ(state.food_positions.size(), 6u);
 }
 
 /// @brief Ensures that new food is never placed on a snake cell when a free cell is found
@@ -536,7 +536,7 @@ TEST(ClassicArenaAuthority, RetriesFoodPlacementOnSnakeCell) {
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: placement is retried
-  EXPECT_EQ(state.food_items.back(), (Point{1, 1}));
+  EXPECT_EQ(state.food_positions.back(), (Point{1, 1}));
 }
 
 /// @brief Ensures that new food is never placed on a cell that already holds food
@@ -549,7 +549,7 @@ TEST(ClassicArenaAuthority, RetriesFoodPlacementOnFoodCell) {
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: placement is retried
-  EXPECT_EQ(state.food_items, (FoodItems{{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}}));
 }
 
 /// @brief Ensures that no food is placed when no free cell is found within 100 attempts
@@ -567,7 +567,7 @@ TEST(ClassicArenaAuthority, PlacesNoFoodWhenNoCellIsFree) {
                              {{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 
   // Then: no food is placed
-  EXPECT_EQ(state.food_items, (FoodItems{{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{0, 1}, {0, 2}, {0, 3}, {0, 4}}));
 }
 
 /// @brief Ensures that a reposition keeps the food item in place when no free cell is found
@@ -586,7 +586,7 @@ TEST(ClassicArenaAuthority, KeepsFoodInPlaceWhenNoCellIsFree) {
   state = classic_arena_authority::tick(makeScriptedRandom(draws), state);
 
   // Then: the item stays in place
-  EXPECT_EQ(state.food_items, (FoodItems{{50, 0}, {51, 0}, {52, 0}, {53, 0}, {54, 0}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{50, 0}, {51, 0}, {52, 0}, {53, 0}, {54, 0}}));
 }
 
 /// @subsection Events
@@ -639,7 +639,7 @@ TEST(ClassicArenaAuthority, RepositionsRandomlySelectedFoodItemOnRequest) {
   state = classic_arena_authority::tick(makeScriptedRandom({1, 40, 7}), state);
 
   // Then: a randomly selected food item is repositioned
-  EXPECT_EQ(state.food_items, (FoodItems{{50, 0}, {40, 7}, {52, 0}, {53, 0}, {54, 0}}));
+  EXPECT_EQ(state.food_positions, (FoodPositions{{50, 0}, {40, 7}, {52, 0}, {53, 0}, {54, 0}}));
 }
 
 /// @brief Ensures that a reposition request is consumed by the step that applies it
@@ -653,7 +653,7 @@ TEST(ClassicArenaAuthority, RepositionsFoodOnlyOncePerRequest) {
   state = classic_arena_authority::tick(makeNoRandom(), state);
 
   // Then: no food is repositioned
-  EXPECT_EQ(state.food_items.front(), (Point{40, 7}));
+  EXPECT_EQ(state.food_positions.front(), (Point{40, 7}));
 }
 
 /// @brief Ensures that repositioning happens after eating and replenishment within the same step
@@ -667,7 +667,7 @@ TEST(ClassicArenaAuthority, RepositionsFoodAfterReplenishing) {
   state = classic_arena_authority::tick(makeScriptedRandom({20, 3, 4, 21, 4}), state);
 
   // Then: food is replenished before it is repositioned
-  EXPECT_EQ(state.food_items.back(), (Point{21, 4}));
+  EXPECT_EQ(state.food_positions.back(), (Point{21, 4}));
   EXPECT_EQ(state.scores.at(PLAYER_A), 10);
 }
 

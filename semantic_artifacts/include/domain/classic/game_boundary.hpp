@@ -65,7 +65,7 @@ struct TimeElapsed {
 struct ArenaView {
   Board board;
   PerPlayerSnakes snakes;
-  FoodItems food_items;
+  FoodPositions food_positions;
   PerPlayerScores scores;
 };
 

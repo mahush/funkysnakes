@@ -38,7 +38,7 @@ std::optional<Message> tryTakeMessage();
 **Factory Functions**: prefix with `make` - functions whose purpose is to build a value or configuration from parameters,
 test helpers included; name them after what they make, usually its type
 ```cpp
-RoundSetup makeLanes(FoodItems food);
+RoundSetup makeLanes(FoodPositions food);
 RandomIntGeneratorFn makeRandomIntGenerator();
 OrderSubmitted makeOrderSubmitted(const PlayerId& player, int order, Point target, int submitted_at);  // not submittedBy
 ```

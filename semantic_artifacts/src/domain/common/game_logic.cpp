@@ -62,7 +62,7 @@ void requireValidStartLayout(const PerPlayerSnakes& snakes, const Board& board) 
 
 PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
                            const Board& board,
-                           const FoodItems& food_items,
+                           const FoodPositions& food_positions,
                            const PerPlayerDirection& consumed_directions) {
   for (auto& [player_id, snake] : snakes) {
     if (!snake_authority::alive(snake)) continue;
@@ -71,7 +71,7 @@ PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
     Direction dir = (dir_it != consumed_directions.end()) ? dir_it->second : snake_authority::currentDirection(snake);
 
     Point next_head = snake_authority::nextHead(snake, dir, board);
-    bool is_eating = std::find(food_items.begin(), food_items.end(), next_head) != food_items.end();
+    bool is_eating = std::find(food_positions.begin(), food_positions.end(), next_head) != food_positions.end();
 
     if (is_eating) {
       snake = snake_authority::grow(snake, dir, board);
@@ -158,23 +158,23 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
 
 namespace {
 
-bool containsPoint(const FoodItems& food_items, Point p) {
-  return std::find(food_items.begin(), food_items.end(), p) != food_items.end();
+bool containsPoint(const FoodPositions& food_positions, Point p) {
+  return std::find(food_positions.begin(), food_positions.end(), p) != food_positions.end();
 }
 
 // Enforces one food item per cell
-FoodItems addFoodIfFree(FoodItems food_items, Point p) {
-  if (!containsPoint(food_items, p)) {
-    food_items.push_back(p);
+FoodPositions addFoodIfFree(FoodPositions food_positions, Point p) {
+  if (!containsPoint(food_positions, p)) {
+    food_positions.push_back(p);
   }
-  return food_items;
+  return food_positions;
 }
 
 }  // namespace
 
 std::optional<Point> generateRandomFoodPosition(const Board& board,
                                                 const PerPlayerSnakes& snakes,
-                                                const FoodItems& food_items,
+                                                const FoodPositions& food_positions,
                                                 RandomIntGeneratorFn random_int_fn) {
   for (int attempt = 0; attempt < 100; ++attempt) {
     Point candidate{random_int_fn(0, board.width - 1), random_int_fn(0, board.height - 1)};
@@ -184,7 +184,7 @@ std::optional<Point> generateRandomFoodPosition(const Board& board,
       const std::vector<Point>& tail = snake_authority::tail(snake);
       return snake_authority::head(snake) == candidate || std::find(tail.begin(), tail.end(), candidate) != tail.end();
     });
-    bool occupied_by_food = containsPoint(food_items, candidate);
+    bool occupied_by_food = containsPoint(food_positions, candidate);
 
     if (!occupied_by_snake && !occupied_by_food) {
       return candidate;
@@ -194,72 +194,73 @@ std::optional<Point> generateRandomFoodPosition(const Board& board,
   return std::nullopt;
 }
 
-FoodItems dropSegmentsAsFood(FoodItems food_items, const std::vector<Point>& dropped_segments) {
+FoodPositions dropSegmentsAsFood(FoodPositions food_positions, const std::vector<Point>& dropped_segments) {
   for (const Point& segment : dropped_segments) {
-    food_items = addFoodIfFree(std::move(food_items), segment);
+    food_positions = addFoodIfFree(std::move(food_positions), segment);
   }
-  return food_items;
+  return food_positions;
 }
 
-std::tuple<FoodItems, std::vector<FoodEaten>> handleFoodEating(FoodItems food_items, const PerPlayerSnakes& snakes) {
+std::tuple<FoodPositions, std::vector<FoodEaten>> handleFoodEating(FoodPositions food_positions,
+                                                                   const PerPlayerSnakes& snakes) {
   std::vector<FoodEaten> events;
   for (const auto& [player_id, snake] : snakes) {
     if (!snake_authority::alive(snake)) continue;
 
-    auto it = std::find(food_items.begin(), food_items.end(), snake_authority::head(snake));
+    auto it = std::find(food_positions.begin(), food_positions.end(), snake_authority::head(snake));
 
-    if (it != food_items.end()) {
-      food_items.erase(it);
+    if (it != food_positions.end()) {
+      food_positions.erase(it);
       events.push_back(FoodEaten{player_id});
     }
   }
 
-  return {std::move(food_items), std::move(events)};
+  return {std::move(food_positions), std::move(events)};
 }
 
-FoodItems initializeFood(RandomIntGeneratorFn random_int_fn,
-                         int count,
-                         FoodItems /* food_items */,
-                         const Board& board,
-                         const PerPlayerSnakes& snakes) {
+FoodPositions initializeFood(RandomIntGeneratorFn random_int_fn,
+                             int count,
+                             FoodPositions /* food_positions */,
+                             const Board& board,
+                             const PerPlayerSnakes& snakes) {
   return replenishFood(random_int_fn, count, {}, board, snakes);
 }
 
-FoodItems replenishFood(RandomIntGeneratorFn random_int_fn,
-                        int target_count,
-                        FoodItems food_items,
-                        const Board& board,
-                        const PerPlayerSnakes& snakes) {
-  if (food_items.size() >= static_cast<size_t>(target_count)) {
-    return food_items;
+FoodPositions replenishFood(RandomIntGeneratorFn random_int_fn,
+                            int target_count,
+                            FoodPositions food_positions,
+                            const Board& board,
+                            const PerPlayerSnakes& snakes) {
+  if (food_positions.size() >= static_cast<size_t>(target_count)) {
+    return food_positions;
   }
 
-  while (food_items.size() < static_cast<size_t>(target_count)) {
-    std::optional<Point> new_food_pos = generateRandomFoodPosition(board, snakes, food_items, random_int_fn);
+  while (food_positions.size() < static_cast<size_t>(target_count)) {
+    std::optional<Point> new_food_pos = generateRandomFoodPosition(board, snakes, food_positions, random_int_fn);
     if (!new_food_pos) {
       break;  // Board too crowded: try again next step
     }
-    food_items.push_back(*new_food_pos);
+    food_positions.push_back(*new_food_pos);
   }
 
-  return food_items;
+  return food_positions;
 }
 
-FoodItems repositionRandomFood(RandomIntGeneratorFn random_int_fn,
-                               FoodItems food_items,
-                               const Board& board,
-                               const PerPlayerSnakes& snakes) {
-  if (food_items.empty()) {
-    return food_items;
+FoodPositions repositionRandomFood(RandomIntGeneratorFn random_int_fn,
+                                   FoodPositions food_positions,
+                                   const Board& board,
+                                   const PerPlayerSnakes& snakes) {
+  if (food_positions.empty()) {
+    return food_positions;
   }
 
-  int food_index = random_int_fn(0, food_items.size() - 1);
-  std::optional<Point> new_position = generateRandomFoodPosition(board, snakes, food_items, random_int_fn);
+  int food_index = random_int_fn(0, food_positions.size() - 1);
+  std::optional<Point> new_position = generateRandomFoodPosition(board, snakes, food_positions, random_int_fn);
   if (new_position) {
-    food_items[food_index] = *new_position;
+    food_positions[food_index] = *new_position;
   }
 
-  return food_items;
+  return food_positions;
 }
 
 }  // namespace snake

@@ -101,7 +101,7 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   std::vector<std::vector<char>> board(state.board.height, std::vector<char>(state.board.width, '.'));
 
   // Draw food items
-  for (const Point& food : state.food_items) {
+  for (const Point& food : state.food_positions) {
     if (food.y >= 0 && food.y < state.board.height && food.x >= 0 && food.x < state.board.width) {
       board[food.y][food.x] = '*';
     }

@@ -21,7 +21,7 @@ inline RandomIntGeneratorFn makeCornerRandom() {
  *
  * Filler food in row 9 brings the food to the minimum without random draws.
  */
-inline arena_authority::RoundSetup makeLanes(FoodItems food) {
+inline arena_authority::RoundSetup makeLanes(FoodPositions food) {
   for (int x = 15; food.size() < static_cast<std::size_t>(food_policy::MIN_FOOD_COUNT); ++x) {
     food.push_back(Point{x, 9});
   }

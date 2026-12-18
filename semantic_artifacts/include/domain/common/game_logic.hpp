@@ -71,17 +71,17 @@ void requireValidStartLayout(const PerPlayerSnakes& snakes, const Board& board);
  * in current direction. If snake head will land on food, grow (keep tail).
  * Otherwise, move (shorten tail).
  *
- * Parameter order: lens-provided (snakes, board, food_items) then pipeline-forwarded (directions).
+ * Parameter order: lens-provided (snakes, board, food_positions) then pipeline-forwarded (directions).
  *
  * @param snakes Snakes to move (by value)
  * @param board Board dimensions (for wrapping)
- * @param food_items Food positions (to check if eating)
+ * @param food_positions Food positions (to check if eating)
  * @param consumed_directions Directions consumed from input queues
  * @return Updated snakes after movement
  */
 PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
                            const Board& board,
-                           const FoodItems& food_items,
+                           const FoodPositions& food_positions,
                            const PerPlayerDirection& consumed_directions);
 
 /**
@@ -109,13 +109,13 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
  *
  * @param board Board dimensions
  * @param snakes Map of player snakes to check for collisions
- * @param food_items Existing food to avoid
+ * @param food_positions Existing food to avoid
  * @param random_int_fn Function that generates random int in range [min, max]
  * @return Random free position, or std::nullopt if no free candidate was found
  */
 std::optional<Point> generateRandomFoodPosition(const Board& board,
                                                 const PerPlayerSnakes& snakes,
-                                                const FoodItems& food_items,
+                                                const FoodPositions& food_positions,
                                                 RandomIntGeneratorFn random_int_fn);
 
 /**
@@ -123,22 +123,23 @@ std::optional<Point> generateRandomFoodPosition(const Board& board,
  *
  * Segments on cells that already hold food are skipped (one food item per cell).
  *
- * @param food_items Food (by value)
+ * @param food_positions Food (by value)
  * @param dropped_segments Segments to add (cut tails and bodies of killed snakes)
  * @return Updated food with the dropped segments added
  */
-FoodItems dropSegmentsAsFood(FoodItems food_items, const std::vector<Point>& dropped_segments);
+FoodPositions dropSegmentsAsFood(FoodPositions food_positions, const std::vector<Point>& dropped_segments);
 
 /**
  * @brief Handle snakes eating food
  *
  * If an alive snake's head is on food, the food is removed and a FoodEaten event is reported.
  *
- * @param food_items Food (by value)
+ * @param food_positions Food (by value)
  * @param snakes Snakes (to check head positions)
  * @return Tuple of (updated food, eating events in order)
  */
-std::tuple<FoodItems, std::vector<FoodEaten>> handleFoodEating(FoodItems food_items, const PerPlayerSnakes& snakes);
+std::tuple<FoodPositions, std::vector<FoodEaten>> handleFoodEating(FoodPositions food_positions,
+                                                                   const PerPlayerSnakes& snakes);
 
 /**
  * @brief Initialize food items to a target count
@@ -147,16 +148,16 @@ std::tuple<FoodItems, std::vector<FoodEaten>> handleFoodEating(FoodItems food_it
  *
  * @param random_int_fn Random number generator function
  * @param count Number of food items to create
- * @param food_items Current food items (unused - for lens compatibility)
+ * @param food_positions Current food items (unused - for lens compatibility)
  * @param board Board dimensions
  * @param snakes Snakes (for position generation)
  * @return Food items list with specified count
  */
-FoodItems initializeFood(RandomIntGeneratorFn random_int_fn,
-                         int count,
-                         FoodItems food_items,
-                         const Board& board,
-                         const PerPlayerSnakes& snakes);
+FoodPositions initializeFood(RandomIntGeneratorFn random_int_fn,
+                             int count,
+                             FoodPositions food_positions,
+                             const Board& board,
+                             const PerPlayerSnakes& snakes);
 
 /**
  * @brief Replenish food to maintain target count
@@ -165,16 +166,16 @@ FoodItems initializeFood(RandomIntGeneratorFn random_int_fn,
  *
  * @param random_int_fn Random number generator function
  * @param target_count Desired number of food items
- * @param food_items Food (by value)
+ * @param food_positions Food (by value)
  * @param board Board dimensions
  * @param snakes Snakes (for position generation)
  * @return Updated food with new items added
  */
-FoodItems replenishFood(RandomIntGeneratorFn random_int_fn,
-                        int target_count,
-                        FoodItems food_items,
-                        const Board& board,
-                        const PerPlayerSnakes& snakes);
+FoodPositions replenishFood(RandomIntGeneratorFn random_int_fn,
+                            int target_count,
+                            FoodPositions food_positions,
+                            const Board& board,
+                            const PerPlayerSnakes& snakes);
 
 /**
  * @brief Reposition one random food item
@@ -184,14 +185,14 @@ FoodItems replenishFood(RandomIntGeneratorFn random_int_fn,
  * Parameter order: bound parameters first (for bindFront), then lens parameters.
  *
  * @param random_int_fn Random number generator function
- * @param food_items Food (by value)
+ * @param food_positions Food (by value)
  * @param board Board dimensions
  * @param snakes Snakes (for position generation)
  * @return Updated food with one item repositioned
  */
-FoodItems repositionRandomFood(RandomIntGeneratorFn random_int_fn,
-                               FoodItems food_items,
-                               const Board& board,
-                               const PerPlayerSnakes& snakes);
+FoodPositions repositionRandomFood(RandomIntGeneratorFn random_int_fn,
+                                   FoodPositions food_positions,
+                                   const Board& board,
+                                   const PerPlayerSnakes& snakes);
 
 }  // namespace snake

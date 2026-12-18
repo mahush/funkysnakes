@@ -35,7 +35,7 @@ auto over_steering_authority_state_viewing_snakes(TOp op_fn) {
 
 template <typename TOp>
 auto over_snakes_viewing_board_and_food(TOp op_fn) {
-  return lens(mutate<&State::snakes>, read<&State::board, &State::food_items>, std::move(op_fn));
+  return lens(mutate<&State::snakes>, read<&State::board, &State::food_positions>, std::move(op_fn));
 }
 
 template <typename TOp>
@@ -55,7 +55,7 @@ auto over_events(TOp op_fn) {
 
 template <typename TOp>
 auto over_food_viewing_snakes(TOp op_fn) {
-  return lens(mutate<&State::food_items>, read<&State::snakes>, std::move(op_fn));
+  return lens(mutate<&State::food_positions>, read<&State::snakes>, std::move(op_fn));
 }
 
 template <typename TOp>
@@ -65,12 +65,12 @@ auto over_scores_viewing_events(TOp op_fn) {
 
 template <typename TOp>
 auto over_food(TOp op_fn) {
-  return lens(mutate<&State::food_items>, read<>, std::move(op_fn));
+  return lens(mutate<&State::food_positions>, read<>, std::move(op_fn));
 }
 
 template <typename TOp>
 auto over_food_viewing_board_and_snakes(TOp op_fn) {
-  return lens(mutate<&State::food_items>, read<&State::board, &State::snakes>, std::move(op_fn));
+  return lens(mutate<&State::food_positions>, read<&State::board, &State::snakes>, std::move(op_fn));
 }
 
 // ============================================================================
@@ -98,8 +98,9 @@ inline std::tuple<PerPlayerSnakes, ArenaEvents, std::vector<Point>> handleCollis
 }
 
 // Eating events as arena events, in order
-inline std::tuple<FoodItems, ArenaEvents> handleFoodEatingOfStep(FoodItems food_items, const PerPlayerSnakes& snakes) {
-  auto [new_food, eating_events] = handleFoodEating(std::move(food_items), snakes);
+inline std::tuple<FoodPositions, ArenaEvents> handleFoodEatingOfStep(FoodPositions food_positions,
+                                                                     const PerPlayerSnakes& snakes) {
+  auto [new_food, eating_events] = handleFoodEating(std::move(food_positions), snakes);
   return {std::move(new_food), ArenaEvents{eating_events.begin(), eating_events.end()}};
 }
 

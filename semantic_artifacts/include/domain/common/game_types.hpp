@@ -30,7 +30,7 @@ using PerPlayerDirection = std::map<PlayerId, Direction>;
 using PerPlayerAliveStates = std::map<PlayerId, bool>;
 
 // Type alias for food items
-using FoodItems = std::vector<Point>;
+using FoodPositions = std::vector<Point>;
 
 }  // namespace snake
 

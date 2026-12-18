@@ -76,7 +76,7 @@ std::tuple<GameState, RenderableStateMsg, std::optional<PlayerAliveStatesMsg>> h
   RenderableStateMsg renderable{game_boundary::ArenaView{
       state.arena.board,
       state.arena.snakes,
-      state.arena.food_items,
+      state.arena.food_positions,
       state.arena.scores,
   }};
 
@@ -257,7 +257,8 @@ GameEngineActor::GameEngineActor(ActorContext ctx,
                   difficulty_policy::stepIntervalMs(1),  // Initially for level 1
                   {}},
       game_loop_timer_{create_timer<GameTimer>(timer_factory)} {
-  Logger::log("[GameEngineActor] Initialized " + std::to_string(game_state_.arena.food_items.size()) + " food items\n");
+  Logger::log("[GameEngineActor] Initialized " + std::to_string(game_state_.arena.food_positions.size()) +
+              " food items\n");
 }
 
 void GameEngineActor::processInputs() {

@@ -60,7 +60,7 @@ VirtualClock executeCadenceIntent(VirtualClock clock, lifecycle::CadenceIntent i
 // ============================================================================
 
 ArenaView viewArena(const classic_arena_authority::State& arena) {
-  return ArenaView{arena.board, arena.snakes, arena.food_items, arena.scores};
+  return ArenaView{arena.board, arena.snakes, arena.food_positions, arena.scores};
 }
 
 Status viewStatus(const lifecycle::State& state) { return Status{state.level, state.paused}; }
