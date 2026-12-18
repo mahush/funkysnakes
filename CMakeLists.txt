@@ -93,6 +93,7 @@ target_compile_options(snake_actors PRIVATE
 add_executable(orbital_domain_runner
   src/orbital_domain_runner.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
+  semantic_artifacts/src/domain/orbital/food_identity_authority.cpp
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
@@ -135,6 +136,7 @@ set(ORBITAL_LOOPBACK_SOURCES
   semantic_artifacts/src/platform/orbital/link_delivery_guarantee.cpp
   semantic_artifacts/src/platform/orbital/timing_assumption.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
+  semantic_artifacts/src/domain/orbital/food_identity_authority.cpp
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
@@ -174,6 +176,7 @@ add_executable(orbital_snake
   src/orbital_view.cpp
   src/orbital_controls.cpp
   semantic_artifacts/src/domain/orbital/arena_authority.cpp
+  semantic_artifacts/src/domain/orbital/food_identity_authority.cpp
   semantic_artifacts/src/domain/orbital/round_authority.cpp
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
@@ -259,10 +262,12 @@ if(SNAKE_BUILD_TESTS)
     semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
     tests/test_orbital_arena_authority.cpp
     semantic_artifacts/src/domain/orbital/arena_authority.cpp
+    semantic_artifacts/src/domain/orbital/food_identity_authority.cpp
     tests/test_orbital_scoring_policy.cpp
     semantic_artifacts/src/domain/orbital/scoring_policy.cpp
     tests/test_orbital_round_authority.cpp
     tests/test_orbital_handover_authority.cpp
+    tests/test_orbital_food_identity_authority.cpp
     semantic_artifacts/src/domain/orbital/round_authority.cpp
     semantic_artifacts/src/domain/orbital/handover_authority.cpp
     tests/test_orbital_game_domain_application.cpp
