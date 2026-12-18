@@ -144,6 +144,8 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
     side().prospects.push_back(view);
   }
 
+  void foodViewUpdated(const game_boundary::FoodView& /* view */) override {}
+
  private:
   // What this player's side received so far
   DeviceObservations& side() { return observations_.devices[player_]; }

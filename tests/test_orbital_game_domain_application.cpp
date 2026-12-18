@@ -35,6 +35,7 @@ namespace {
 
 namespace app = orbital_game_domain_application;
 using arena_authority::RoundSetup;
+using game_boundary::FoodView;
 using game_boundary::HandoverProspectView;
 using game_boundary::SelectionView;
 using game_boundary::StartRejectionReason;
@@ -992,6 +993,16 @@ TEST_F(OrbitalGameDomainApplication, ReportsAcceptedSubmissionInOrderOfOccurrenc
   EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
 }
 
+/// @brief Food concerns no selection, so a player's side learns it after its own views
+TEST_F(OrbitalGameDomainApplication, ReportsFoodViewAfterThePlayersViews) {
+  // When: a game starts
+  start(makeLanes({}));
+
+  // Then: A is shown the view of its selection, then its handover prospect, then the food
+  EXPECT_EQ(player_a_.calls,
+            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
+}
+
 /// @brief The players learn that the game is over; how the orders still executing ended is the shared screen's
 TEST_F(OrbitalGameDomainApplication, ReportsOnlyConclusionWhenGameEnds) {
   // Given: F executes since 118400 ms and is still executing when the game ends, and only what follows is observed
@@ -1105,8 +1116,10 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAgainAfterItsReportFail
   // When: B's start is refused, which changes nothing of A's
   game.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: A is shown the view from step 0 on, followed by the prospect the failed report did not reach
-  EXPECT_EQ(player_a.calls, (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated"}));
+  // Then: A is shown the view from step 0 on, followed by the prospect and the food view the failed report did not
+  // reach
+  EXPECT_EQ(player_a.calls,
+            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
   EXPECT_EQ(player_a.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 
@@ -1536,6 +1549,89 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewToPlayerWhoseSnakeDied)
   // Then: each player's side is shown its selection view
   EXPECT_EQ(std::count(player_a_.calls.begin(), player_a_.calls.end(), "selectionViewUpdated"), 1);
   EXPECT_EQ(std::count(player_b_.calls.begin(), player_b_.calls.end(), "selectionViewUpdated"), 1);
+}
+
+/// @brief A player looks up a food by the id the shared screen shows from the start on, so the first food view comes
+/// with the start
+TEST_F(OrbitalGameDomainApplication, ReportsFoodViewToEveryPlayerWithStart) {
+  // When: a game starts with food at (5,2) and (7,2), replenished in the far corner
+  start(makeLanes({Point{5, 2}, Point{7, 2}}));
+
+  // Then: each player is shown every food by its id
+  const FoodView food{{{FoodId{0}, Point{5, 2}},
+                       {FoodId{1}, Point{7, 2}},
+                       {FoodId{2}, Point{15, 9}},
+                       {FoodId{3}, Point{16, 9}},
+                       {FoodId{4}, Point{17, 9}}}};
+  EXPECT_EQ(player_a_.food_views, (std::vector<FoodView>{food}));
+  EXPECT_EQ(player_b_.food_views, (std::vector<FoodView>{food}));
+}
+
+/// @brief A food view names no step, so one input that runs several steps reports the food of each step that
+/// changed it
+TEST_F(OrbitalGameDomainApplication, ReportsFoodViewOfEveryStepThatChangedItsFood) {
+  // Given: A heads right from (2,2) towards food at (5,2), holding 0, and (7,2), holding 1, and only what follows is
+  // observed
+  start(makeLanes({Point{5, 2}, Point{7, 2}}));
+  player_a_.clear();
+
+  // When: one input lets 1000 ms pass, in which A collects (5,2) in step 3 and (7,2) in step 5
+  elapse(1000);
+
+  // Then: A is shown the food after step 3, with the replenished food holding 5 while 0 rests, and after step 5
+  EXPECT_EQ(player_a_.food_views,
+            (std::vector<FoodView>{{{{FoodId{1}, Point{7, 2}},
+                                     {FoodId{2}, Point{15, 9}},
+                                     {FoodId{3}, Point{16, 9}},
+                                     {FoodId{4}, Point{17, 9}},
+                                     {FoodId{5}, Point{19, 9}}}},
+                                   {{{FoodId{2}, Point{15, 9}},
+                                     {FoodId{3}, Point{16, 9}},
+                                     {FoodId{4}, Point{17, 9}},
+                                     {FoodId{5}, Point{19, 9}}}}}));
+}
+
+/// @brief A food view holds until a later one, so food that did not change is not reported again
+TEST_F(OrbitalGameDomainApplication, ReportsFoodViewOnlyWhenItsFoodChanges) {
+  // Given: a game started, and only what follows is observed
+  start(makeLanes({}));
+  player_a_.clear();
+
+  // When: steps run in which no food is collected
+  elapse(1000);
+
+  // Then: A is shown no food view
+  EXPECT_TRUE(player_a_.food_views.empty());
+}
+
+/// @brief Food concerns every player, so a player whose snake died is still shown it
+TEST_F(OrbitalGameDomainApplication, ReportsFoodViewToPlayersWhoseSnakesDied) {
+  // Given: A at (5,5) heading right and B at (7,5) heading left are about to collide head-on, and only what follows
+  // is observed
+  app::TestAccess::startWithSetup(game_,
+                                  PLAYER_A,
+                                  RoundSetup{RoundId{1},
+                                             StartLayout{Board{20, 10},
+                                                         {{PLAYER_A, SnakeSetup{Point{5, 5}, Direction::RIGHT, 2}},
+                                                          {PLAYER_B, SnakeSetup{Point{7, 5}, Direction::LEFT, 2}}}},
+                                             makeLanes({}).food});
+  player_a_.clear();
+  player_b_.clear();
+
+  // When: the step in which both die runs and drops their bodies as food
+  elapse(200);
+
+  // Then: each player is shown the dropped food with ids 5 to 7
+  const FoodView food{{{FoodId{0}, Point{15, 9}},
+                       {FoodId{1}, Point{16, 9}},
+                       {FoodId{2}, Point{17, 9}},
+                       {FoodId{3}, Point{18, 9}},
+                       {FoodId{4}, Point{19, 9}},
+                       {FoodId{5}, Point{6, 5}},
+                       {FoodId{6}, Point{5, 5}},
+                       {FoodId{7}, Point{7, 5}}}};
+  EXPECT_EQ(player_a_.food_views, (std::vector<FoodView>{food}));
+  EXPECT_EQ(player_b_.food_views, (std::vector<FoodView>{food}));
 }
 
 /// @subsection views

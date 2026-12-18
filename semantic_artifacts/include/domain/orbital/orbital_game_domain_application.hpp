@@ -187,6 +187,9 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Report each prospect that differs from the one last reported to its player
   void reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views);
 
+  // Report each food view that differs from the one last reported to a player, to every player, oldest first
+  void reportChangedFoodViews(const std::vector<game_boundary::FoodView>& views);
+
   const game_boundary::PlayersEndOutboundByPlayer players_;
   game_boundary::SharedScreenEndOutbound& shared_screen_;
   State state_;
@@ -197,6 +200,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   std::map<PlayerId, game_boundary::SelectionView> reported_selection_views_;
   // Prospect last reported to each player; a report that failed leaves it as it was, so the next input reports again
   std::map<PlayerId, round_authority::HandoverProspect> reported_prospects_;
+  // Food view last reported to each player; a report that failed leaves it as it was, so the next input reports again
+  std::map<PlayerId, game_boundary::FoodView> reported_food_views_;
 };
 
 }  // namespace orbital_game_domain_application

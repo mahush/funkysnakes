@@ -48,6 +48,11 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     prospect_views.push_back(updated);
   }
 
+  void foodViewUpdated(const game_boundary::FoodView& updated) override {
+    calls.push_back("foodViewUpdated");
+    food_views.push_back(updated);
+  }
+
   /**
    * @brief Forget everything recorded so far, so that only what follows is observed
    */
@@ -60,6 +65,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     conclusions.clear();
     selection_view.reset();
     prospect_views.clear();
+    food_views.clear();
   }
 
   std::vector<std::string> calls;  // Names of the outbound calls, in the order they were made
@@ -70,6 +76,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   std::vector<round_authority::RoundConcluded> conclusions;
   std::optional<game_boundary::SelectionView> selection_view;       // The latest view of the player's selection
   std::vector<game_boundary::HandoverProspectView> prospect_views;  // Every reported prospect, oldest first
+  std::vector<game_boundary::FoodView> food_views;                  // Every reported food view, oldest first
 };
 
 /**

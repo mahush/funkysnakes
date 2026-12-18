@@ -35,10 +35,12 @@ struct Observations {
   std::vector<StepObservations> steps;      // Every step that ran, oldest first
   ArenaEvents end_of_round_events;          // Orders ended because the game concluded
   std::optional<round_authority::RoundConcluded> concluded;
-  std::optional<game_boundary::Views> views;                        // Views after the interaction, once started
+  std::optional<game_boundary::Views> views;  // Views after the interaction, once started
   // Each player's view of the selection after every step that ran and after the input, once started, oldest first
   std::vector<game_boundary::SelectionView> selection_views;
   std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each player's prospect, once started
+  // The food view after every step that ran and after the input, once started, oldest first
+  std::vector<game_boundary::FoodView> food_views;
 };
 
 /**
@@ -90,6 +92,9 @@ inline Observations appendObservations(Observations observations, Observations l
   observations.selection_views.insert(observations.selection_views.end(),
                                       std::make_move_iterator(later.selection_views.begin()),
                                       std::make_move_iterator(later.selection_views.end()));
+  observations.food_views.insert(observations.food_views.end(),
+                                 std::make_move_iterator(later.food_views.begin()),
+                                 std::make_move_iterator(later.food_views.end()));
   return observations;
 }
 

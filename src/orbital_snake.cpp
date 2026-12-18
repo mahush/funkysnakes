@@ -108,6 +108,7 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
   void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
   void selectionViewUpdated(const orbital::game_boundary::SelectionView& /* view */) override {}
   void handoverProspectUpdated(const orbital::game_boundary::HandoverProspectView& /* view */) override {}
+  void foodViewUpdated(const orbital::game_boundary::FoodView& /* view */) override {}
 };
 
 // The shared screen in the terminal: it shows the game through its views and lights up granted handovers
