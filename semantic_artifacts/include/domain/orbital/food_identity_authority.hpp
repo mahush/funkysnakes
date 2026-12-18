@@ -22,7 +22,8 @@ namespace food_identity_authority {
  * Food takes the lowest available id, in the order of the food list; food beyond the available ids has none, and
  * takes one in a later step once an id is available. An id is available while no food holds it and it does not rest:
  * the id of an eaten food rests from the step it was eaten in until the reuse gap later, and is given to no food
- * meanwhile, so a food known by an id is never mistaken for one eaten before. A food keeps its id until it is eaten.
+ * meanwhile. So an id read while a food held it names that food or none as long as it is used before the reuse gap
+ * has passed since the food was eaten; after that the id may name other food. A food keeps its id until it is eaten.
  * Food never moves and a cell holds at most one food, so a position identifies a food.
  *
  * @esa role Domain Authority
