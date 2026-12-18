@@ -135,6 +135,23 @@ TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, TValue fallba
 }
 
 /**
+ * @brief The key of a value: the first key, in key order, whose value equals it
+ *
+ * @param map Map to look up
+ * @param value Value to look up
+ * @return Copy of the first key holding value; nothing if no key holds it
+ */
+template <typename TKey, typename TValue>
+std::optional<TKey> keyOf(const std::map<TKey, TValue>& map, const TValue& value) {
+  for (const auto& [key, held] : map) {
+    if (held == value) {
+      return key;
+    }
+  }
+  return std::nullopt;
+}
+
+/**
  * @brief Key pairs of a map of maps, in key order
  *
  * @param map Map of maps
