@@ -23,6 +23,7 @@ using snake::containers::keyOf;
 using snake::containers::nestedKeysOf;
 using snake::containers::sumOfValues;
 using snake::containers::takeEntry;
+using snake::containers::valueAt;
 using snake::containers::valueOr;
 
 struct Record {
@@ -175,6 +176,24 @@ TEST(ContainerUtils, LooksUpFallbackForAbsentKey) {
 
   // Then: the fallback results
   EXPECT_EQ(value, -1);
+}
+
+/// @section valueAt
+
+TEST(ContainerUtils, LooksUpValueAtKey) {
+  // When: a present key is looked up
+  const std::optional<int> value = valueAt(std::map<std::string, int>{{"a", 7}, {"b", 9}}, std::string{"b"});
+
+  // Then: its value results
+  EXPECT_EQ(value, 9);
+}
+
+TEST(ContainerUtils, LooksUpNoValueAtAbsentKey) {
+  // When: an absent key is looked up
+  const std::optional<int> value = valueAt(std::map<std::string, int>{{"a", 7}}, std::string{"b"});
+
+  // Then: no value results
+  EXPECT_EQ(value, std::nullopt);
 }
 
 /// @section keyOf
