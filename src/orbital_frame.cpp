@@ -71,7 +71,7 @@ CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors
              player);
   }
   for (const Food& food : views.arena.food) {
-    put(cells, food.position, Cell{CellRole::FOOD, std::nullopt});
+    put(cells, food.position, Cell{CellRole::FOOD, std::nullopt, food.id});
   }
   for (const auto& [player, selection] : views.selections.selections) {
     put(cells, selection.order.target, Cell{CellRole::TARGET, player});

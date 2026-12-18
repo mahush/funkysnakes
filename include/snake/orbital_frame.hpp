@@ -4,11 +4,13 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "domain/orbital/identities.hpp"
 
 namespace snake {
 namespace orbital_frame {
@@ -38,13 +40,21 @@ enum class CellRole {
 };
 
 /**
- * @brief One board cell: its role and the player it belongs to, if any
+ * @brief One board cell: its role, the player it belongs to and the id of its food, if any
  */
 struct Cell {
-  CellRole role{CellRole::EMPTY};
+  CellRole role;
   std::optional<PlayerId> player;
+  std::optional<orbital::FoodId> food_id;  // Id of the food a food cell shows
 
-  bool operator==(const Cell& other) const noexcept { return role == other.role && player == other.player; }
+  Cell(CellRole cell_role = CellRole::EMPTY,
+       std::optional<PlayerId> cell_player = std::nullopt,
+       std::optional<orbital::FoodId> cell_food_id = std::nullopt)
+      : role{cell_role}, player{std::move(cell_player)}, food_id{cell_food_id} {}
+
+  bool operator==(const Cell& other) const noexcept {
+    return role == other.role && player == other.player && food_id == other.food_id;
+  }
 };
 
 /**

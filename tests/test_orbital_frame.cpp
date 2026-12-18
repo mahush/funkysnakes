@@ -78,13 +78,13 @@ TEST_F(OrbitalFrame, PlacesSnakesFoodAndCursorsOnBoard) {
   // When: the frame is built with A's cursor at (12,4)
   Frame frame = orbital_frame::build(views(), {{PLAYER_A, Point{12, 4}}});
 
-  // Then: heads, tails, food and the cursor appear at their board positions
+  // Then: heads, tails, food with its id and the cursor appear at their board positions
   EXPECT_EQ(frame.cells.size(), 10U);
   EXPECT_EQ(frame.cells.front().size(), 20U);
   EXPECT_EQ(cellAt(frame, Point{4, 2}), (Cell{CellRole::SNAKE_HEAD, PLAYER_A}));
   EXPECT_EQ(cellAt(frame, Point{3, 2}), (Cell{CellRole::SNAKE_BODY, PLAYER_A}));
   EXPECT_EQ(cellAt(frame, Point{4, 7}), (Cell{CellRole::SNAKE_HEAD, PLAYER_B}));
-  EXPECT_EQ(cellAt(frame, Point{10, 5}), (Cell{CellRole::FOOD, std::nullopt}));
+  EXPECT_EQ(cellAt(frame, Point{10, 5}), (Cell{CellRole::FOOD, std::nullopt, orbital::FoodId{0}}));
   EXPECT_EQ(cellAt(frame, Point{12, 4}), (Cell{CellRole::CURSOR, PLAYER_A}));
 }
 
