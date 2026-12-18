@@ -581,6 +581,22 @@ Lines compareSelectionViews(const PlayerId& player,
   return divergences;
 }
 
+// A player's food views, one to one in order: as many in both runs, each equal
+Lines compareFoodViews(const PlayerId& player,
+                       const DeviceObservations& reference,
+                       const DeviceObservations& realization) {
+  Lines divergences = compareLines("food views of " + player + ", count",
+                                   {std::to_string(reference.food_views.size())},
+                                   {std::to_string(realization.food_views.size())});
+  for (std::size_t i = 0; i < std::min(reference.food_views.size(), realization.food_views.size()); ++i) {
+    divergences = appended(std::move(divergences),
+                           compareLines("food view of " + player + ", number " + std::to_string(i + 1),
+                                        {describe(reference.food_views[i])},
+                                        {describe(realization.food_views[i])}));
+  }
+  return divergences;
+}
+
 // The handover prospect view a player was shown last of those from a step or earlier, if any
 std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
     StepId step, const std::vector<game_boundary::HandoverProspectView>& prospects) {
@@ -795,6 +811,7 @@ Comparison compare(const Observations& reference, const Observations& realizatio
                                       compareSelectionViews(player, expected, shown, concluding, settled_fn));
     comparison.divergences =
         appended(std::move(comparison.divergences), compareProspects(player, expected, shown, concluding, settled_fn));
+    comparison.divergences = appended(std::move(comparison.divergences), compareFoodViews(player, expected, shown));
   }
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding, settled_fn));
   return comparison;

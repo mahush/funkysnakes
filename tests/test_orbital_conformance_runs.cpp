@@ -833,6 +833,39 @@ TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnDeviceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
+/// @brief The food views name no step, so each one a device was shown counts, in order
+TEST(OrbitalSimulatedLoopback, ReportsFoodViewMissingOnDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain whose device of B never reported its last food view
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.devices.at(PLAYER_B).food_views.pop_back();
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: only the count of B's food views diverges
+  EXPECT_EQ(comparison.divergences.size(), 1U) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"food views of "} + PLAYER_B + ", count"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
+/// @brief A food view depends on no selection, so it is compared whenever the device was shown it
+TEST(OrbitalSimulatedLoopback, ReportsOtherFoodInFoodViewAsDivergence) {
+  // Given: an agreeing run of the handover chain whose device of A showed its first food view with food at (0,0)
+  //        holding 9 added
+  const Inputs inputs = makeHandoverChain(3);
+  Observations realization = playInPlatformApplication(inputs, Timing{});
+  realization.devices.at(PLAYER_A).food_views.front().food[FoodId{9}] = Point{0, 0};
+
+  // When: it is compared with the Domain Application's run
+  const Comparison comparison = compare(playInDomainApplication(inputs), realization);
+
+  // Then: only A's first food view diverges
+  EXPECT_EQ(comparison.divergences.size(), 1U) << joinedLines(comparison.divergences);
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"food view of "} + PLAYER_A + ", number 1"), 1U)
+      << joinedLines(comparison.divergences);
+}
+
 /// @brief A refused start is the starting player's outcome; reported to another player's side, it diverges for both
 TEST(OrbitalSimulatedLoopback, ReportsStartRefusalOnWrongDeviceAsDivergence) {
   // Given: an agreeing run of the handover chain, in which the reference refused a start of A and the realization

@@ -70,6 +70,7 @@ struct DeviceObservations {
   std::vector<round_authority::RoundConcluded> conclusions;
   std::vector<ShownSelectionView> selection_views;             // Views of the player's selection, in order
   std::vector<game_boundary::HandoverProspectView> prospects;  // The player's handover prospects, in order
+  std::vector<game_boundary::FoodView> food_views;             // The food views, in order
 };
 
 /**
@@ -144,7 +145,7 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
     side().prospects.push_back(view);
   }
 
-  void foodViewUpdated(const game_boundary::FoodView& /* view */) override {}
+  void foodViewUpdated(const game_boundary::FoodView& view) override { side().food_views.push_back(view); }
 
  private:
   // What this player's side received so far
