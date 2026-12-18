@@ -1576,6 +1576,23 @@ TEST_F(OrbitalGameDomainApplication, ViewsLastStepOfGame) {
   EXPECT_EQ(shared_screen_.views->last_step, StepId{600});
 }
 
+/// @brief The shared screen labels food by an id that no other food takes right after it is eaten
+TEST_F(OrbitalGameDomainApplication, ViewsFoodWithItsIds) {
+  // Given: A heads right from (2,2) towards food at (5,2), holding 0, and (7,2), holding 1
+  start(makeLanes({Point{5, 2}, Point{7, 2}}));
+
+  // When: time passes until A has collected the food at (5,2) in step 3 at 600 ms
+  elapse(600);
+
+  // Then: the food left keeps its ids, and the food replenished in the far corner holds 5, not the resting 0
+  EXPECT_EQ(arena().food,
+            (arena_authority::Foods{{Point{7, 2}, FoodId{1}},
+                                    {Point{15, 9}, FoodId{2}},
+                                    {Point{16, 9}, FoodId{3}},
+                                    {Point{17, 9}, FoodId{4}},
+                                    {Point{19, 9}, FoodId{5}}}));
+}
+
 /// @brief Presentation shows when an executing order arrives without counting its moves itself
 TEST_F(OrbitalGameDomainApplication, ViewsExpectedCompletionOfExecutingOrder) {
   // Given: with A's snake at (2,2) heading right, A selected (8,5), which was transmitted in step 1
