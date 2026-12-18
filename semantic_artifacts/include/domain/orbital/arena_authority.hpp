@@ -116,7 +116,8 @@ class State {
  * @param setup Configuration of the world
  * @return World without executing orders, food topped up to the Food Policy's minimum and identified in placement
  *         order
- * @throws std::invalid_argument if a snake does not lie wholly on the board or snakes overlap
+ * @throws std::invalid_argument if a snake does not lie wholly on the board, snakes overlap or the start food lists a
+ *         cell twice
  */
 State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup);
 

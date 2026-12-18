@@ -153,6 +153,17 @@ TEST(OrbitalArenaAuthority, RejectsSetupWithOverlappingSnakes) {
       std::invalid_argument);
 }
 
+/// @brief A cell holds at most one food, so construction refuses start food listing a cell twice
+TEST(OrbitalArenaAuthority, RejectsSetupWithDuplicateStartFood) {
+  // When/Then: a round whose start food lists (3,3) twice is rejected
+  EXPECT_THROW(arena_authority::startRound(
+                   makeNoRandom(),
+                   RoundSetup{ROUND,
+                              StartLayout{BOARD, {{PLAYER_A, SnakeSetup{Point{10, 5}, Direction::RIGHT, 3}}}},
+                              {Point{3, 3}, Point{1, 1}, Point{3, 3}}}),
+               std::invalid_argument);
+}
+
 /// @section arena_authority::tick
 
 /// @subsection movement
