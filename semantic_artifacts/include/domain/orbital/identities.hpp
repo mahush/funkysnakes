@@ -39,7 +39,7 @@ struct StepId {
   constexpr bool operator>=(const StepId& other) const noexcept { return value >= other.value; }
 };
 
-// Identifies one food on the board while it lies there; which food holds which id is the Arena Authority's
+// Identifies one food on the board while it lies there; which food holds which id is the Food Identity Authority's
 struct FoodId {
   int value;
 
