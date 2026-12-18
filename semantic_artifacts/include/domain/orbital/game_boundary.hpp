@@ -241,11 +241,12 @@ class PlayersEndInbound {
 /**
  * @brief The players' end, outbound: what a player learns from the game
  *
- * Implemented by a player's side, which learns the facts that name its player, the conclusion and the player's views.
- * For each interaction or execution input, the game calls these in order of occurrence: a refused start, the
- * submission outcome, the submission record, the orders transmitted at the end of every step that ran (oldest first),
- * the conclusion, the changed views of the selection (oldest first) and finally a changed handover prospect. Steps, the
- * orders that ended with the round and the views of the whole game are the shared screen's.
+ * Implemented by a player's side, which learns the facts that name its player, the conclusion, the player's views and
+ * the food view. For each interaction or execution input, the game calls these in order of occurrence: a refused
+ * start, the submission outcome, the submission record, the orders transmitted at the end of every step that ran
+ * (oldest first), the conclusion, the changed views of the selection (oldest first), a changed handover prospect and
+ * finally the changed food views (oldest first). Steps, the orders that ended with the round and the views of the
+ * whole game are the shared screen's.
  */
 class PlayersEndOutbound {
  public:
@@ -300,13 +301,23 @@ class PlayersEndOutbound {
    * @param view The prospect and the step from which it holds
    */
   virtual void handoverProspectUpdated(const HandoverProspectView& view) = 0;
+
+  /**
+   * @brief The food the players can name by id, once the game started: the first with the start, then each one whose
+   *        food or ids changed, also within the steps one input runs
+   *
+   * Told to every player's side, also a player's without a snake.
+   *
+   * @param view The food by id
+   */
+  virtual void foodViewUpdated(const FoodView& view) = 0;
 };
 
 /**
  * @brief The players' end, outbound, as one side per player of the game
  *
- * A fact that names a player is reported to that player's side; the conclusion concerns every player and
- * is reported to each side.
+ * A fact that names a player is reported to that player's side; the conclusion and the food view concern every
+ * player and are reported to each side.
  */
 using PlayersEndOutboundByPlayer = std::map<PlayerId, std::reference_wrapper<PlayersEndOutbound>>;
 

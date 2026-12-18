@@ -12,6 +12,7 @@
 #include "domain/orbital/board_setup_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_game_domain_application_mechanics.hpp"
+#include "snake/container_utils.hpp"
 
 namespace snake {
 namespace orbital {
@@ -20,6 +21,7 @@ namespace orbital_game_domain_application {
 namespace {
 
 using admission_policy::GamePhase;
+using game_boundary::FoodView;
 using game_boundary::StartRejected;
 using game_boundary::StepReport;
 using game_boundary::SubmissionAccepted;
@@ -152,6 +154,7 @@ std::tuple<State, Observations> withViews(State state, Observations observations
     for (const auto& [player, prospect] : handoverProspects(state, players, selections, completions)) {
       observations.prospect_views.push_back(game_boundary::HandoverProspectView{player, step, prospect});
     }
+    observations.food_views.push_back(FoodView{arena_authority::identifiedFood(*state.arena)});
     observations.views = Views{arena_authority::view(*state.arena),
                                std::move(selections),
                                state.transmitted,
@@ -203,6 +206,7 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   Observations observations;
   observations.steps.push_back(
       StepObservations{StepReport{step, std::move(activations), std::move(events), std::move(handovers)}, {}});
+  observations.food_views.push_back(FoodView{arena_authority::identifiedFood(*state.arena)});
   if (concluded) {
     auto [concluded_state, conclusion] = conclude(std::move(state), *concluded);
     return {std::move(concluded_state), appendObservations(std::move(observations), std::move(conclusion))};
@@ -358,6 +362,17 @@ void DomainApplication::reportChangedProspects(const std::vector<game_boundary::
   }
 }
 
+void DomainApplication::reportChangedFoodViews(const std::vector<FoodView>& views) {
+  for (const FoodView& view : views) {
+    for (const auto& [player, side] : players_) {
+      if (!(containers::valueAt(reported_food_views_, player) == view)) {
+        side.get().foodViewUpdated(view);
+        reported_food_views_.insert_or_assign(player, view);  // Only once its report returned
+      }
+    }
+  }
+}
+
 void DomainApplication::requireSideOf(const PlayerId& player) const {
   if (players_.count(player) == 0) {
     throw std::invalid_argument{"a player without a side is no player of the game"};
@@ -406,6 +421,7 @@ void DomainApplication::take(Input input) {
       mechanics::deliver(observations, players_);
       reportChangedSelectionViews(observations.selection_views);
       reportChangedProspects(observations.prospect_views);
+      reportChangedFoodViews(observations.food_views);
       mechanics::deliver(observations, shared_screen_);
     }
   } catch (...) {
