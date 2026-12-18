@@ -332,8 +332,8 @@ Lines worldLines(const game_boundary::Views& views) {
                     directionText(snake_authority::currentDirection(snake)) + ", " + body);
   }
   std::string food = "food";
-  for (Point point : arena.food) {
-    food += " " + pointText(point);
+  for (const arena_authority::Food& item : arena.food) {
+    food += " " + pointText(item.position);
   }
   lines.push_back(food);
   for (const auto& [player, active] : arena.active) {

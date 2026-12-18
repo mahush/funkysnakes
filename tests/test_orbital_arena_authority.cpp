@@ -519,6 +519,24 @@ TEST(OrbitalArenaAuthority, FreesIdOfCollectedFoodAndIdentifiesReplenishedFood) 
                                      {FoodId{5}, Point{0, 0}}}));
 }
 
+/// @section arena_authority::view
+
+TEST(OrbitalArenaAuthority, ShowsFoodWithItsIdsInPlacementOrder) {
+  // Given: a round started with food in row 0, one item more than there are ids
+  FoodPositions row;
+  for (int x = 0; x <= food_policy::FOOD_ID_COUNT; ++x) {
+    row.push_back(Point{x, 0});
+  }
+  State state = makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 3}, row);
+
+  // When: the world is projected
+  arena_authority::Foods food = arena_authority::view(state).food;
+
+  // Then: the view shows the food in order, the first holding 0 and the last none
+  EXPECT_EQ(food.front(), (arena_authority::Food{Point{0, 0}, FoodId{0}}));
+  EXPECT_EQ(food.back(), (arena_authority::Food{Point{food_policy::FOOD_ID_COUNT, 0}, std::nullopt}));
+}
+
 /// @section arena_authority::anySnakeAlive
 
 TEST(OrbitalArenaAuthority, ReportsNoSnakeAliveAfterBothDied) {

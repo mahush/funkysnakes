@@ -13,6 +13,7 @@ namespace {
 
 using orbital::OrderTransmitted;
 using orbital::StepId;
+using orbital::arena_authority::Food;
 using orbital::game_boundary::Views;
 
 void put(CellGrid& cells, Point p, Cell cell) {
@@ -69,8 +70,8 @@ CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors
              CellRole::ACTIVE_ROUTE,
              player);
   }
-  for (const Point& food : views.arena.food) {
-    put(cells, food, Cell{CellRole::FOOD, std::nullopt});
+  for (const Food& food : views.arena.food) {
+    put(cells, food.position, Cell{CellRole::FOOD, std::nullopt});
   }
   for (const auto& [player, selection] : views.selections.selections) {
     put(cells, selection.order.target, Cell{CellRole::TARGET, player});

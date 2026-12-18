@@ -291,7 +291,11 @@ std::map<FoodId, Point> identifiedFood(const State& state) {
 }
 
 View view(const State& state) {
-  return View{state.board_, state.snakes_, state.food_, state.active_, state.step_, state.ended_};
+  Foods food;
+  for (Point position : state.food_) {
+    food.push_back(Food{position, food_identity_authority::idAt(state.food_ids_, position)});
+  }
+  return View{state.board_, state.snakes_, std::move(food), state.active_, state.step_, state.ended_};
 }
 
 }  // namespace arena_authority
