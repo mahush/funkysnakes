@@ -311,9 +311,9 @@ ftxui::Element keyHelp() {
   return ftxui::hbox({
              ftxui::text(" "),
              ftxui::text("●") | ftxui::color(playerColor(PLAYER_A)),
-             ftxui::text(" w a s d · e     "),
+             ftxui::text(" 1 to 0     "),
              ftxui::text("●") | ftxui::color(playerColor(PLAYER_B)),
-             ftxui::text(" ← ↑ → ↓ · Enter     n new   q quit"),
+             ftxui::text(" q to p     n new   Esc quit"),
          }) |
          ftxui::color(labelColor());
 }
