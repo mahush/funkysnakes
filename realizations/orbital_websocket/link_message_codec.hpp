@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <variant>
 
@@ -53,6 +54,11 @@ using HostToPhoneMessage = std::variant<placements::placement_link::GameStarted,
                                         game_boundary::HandoverProspectView,
                                         game_boundary::FoodView,
                                         round_authority::RoundConcluded>;
+
+/**
+ * @brief The longest text a link carries: every message of a game is far shorter, so a longer text is none
+ */
+constexpr std::size_t MAX_TEXT_BYTES{4096};
 
 /**
  * @brief Why a text could not be decoded
