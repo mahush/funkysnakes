@@ -324,18 +324,18 @@ if(SNAKE_BUILD_TESTS)
   gtest_discover_tests(test_orbital_conformance)
 endif()
 
-# Every build, also of a single executable, checks that no domain artifact depends on a platform artifact
-add_custom_target(check_domain_includes ALL
-  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/check_domain_includes.cmake
+# Every build, also of a single executable, checks which directories depend on which
+add_custom_target(check_includes ALL
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/check_includes.cmake
   VERBATIM
 )
-add_dependencies(snake_actors check_domain_includes)
-add_dependencies(orbital_domain_runner check_domain_includes)
-add_dependencies(orbital_loopback_runner check_domain_includes)
-add_dependencies(orbital_snake check_domain_includes)
+add_dependencies(snake_actors check_includes)
+add_dependencies(orbital_domain_runner check_includes)
+add_dependencies(orbital_loopback_runner check_includes)
+add_dependencies(orbital_snake check_includes)
 if(SNAKE_BUILD_TESTS)
-  add_dependencies(test_snake check_domain_includes)
-  add_dependencies(test_orbital_conformance check_domain_includes)
+  add_dependencies(test_snake check_includes)
+  add_dependencies(test_orbital_conformance check_includes)
 endif()
 
 # Install target (optional)
