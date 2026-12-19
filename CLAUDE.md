@@ -47,6 +47,10 @@ GTEST_BRIEF=0 ./build/test_snake
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
   Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
   through `ctest -j10`, which runs all tests in half the time the executable alone takes; CI runs both executables.
+- `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and compares them with the Domain
+  Application (about 20 s). It is built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which downloads two more libraries. Run it
+  when a change touches `realizations/orbital_websocket/` or `realizations/orbital_placements/` and before such a PR,
+  with nothing else running: a busy machine makes the games late, which fails the test. It prints how late they were.
 - Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
   If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
 
@@ -123,6 +127,8 @@ skills already loaded.
 - **Standalone Asio 1.30.2**: Auto-downloaded via CMake FetchContent
 - **FTXUI 7.0.3**: Auto-downloaded via CMake FetchContent, terminal UI of `orbital_snake`
 - **nlohmann/json 3.12.0**: Auto-downloaded via CMake FetchContent, JSON messages of the Orbital WebSocket realization
+- **Crow 1.3.5** and **IXWebSocket 13.0.0**: Auto-downloaded via CMake FetchContent with `SNAKE_BUILD_WEBSOCKET` only;
+  WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
 - **C++17**: Required (GCC 11+, Clang 14+)
 - **CMake 3.12+**: Build system
@@ -130,3 +136,4 @@ skills already loaded.
 ## CI/CD
 
 Every push and PR builds and tests with each compiler listed in `.github/workflows/ci.yml`, with warnings as errors.
+The real-time test has a job of its own there, with the newest GCC and Clang.
