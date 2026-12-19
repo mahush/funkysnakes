@@ -41,6 +41,7 @@ namespace orbital_controls = snake::orbital_controls;
 namespace orbital_frame = snake::orbital_frame;
 namespace orbital_view = snake::orbital_view;
 namespace app = orbital::orbital_game_domain_application;
+using orbital::game_boundary::FoodView;
 using orbital::game_boundary::Submit;
 using orbital::game_boundary::Views;
 
@@ -98,8 +99,9 @@ class NulDroppingCout {
   NulDroppingBuffer buffer_;
 };
 
-// The side of each player in the terminal: both players watch the shared screen, which shows every outcome in its views
-class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
+// One player's side in the terminal: the player watches the shared screen, which shows every outcome in its views, so
+// only the food they can name by id is kept
+class TerminalPlayer : public orbital::game_boundary::PlayersEndOutbound {
  public:
   void startRejected(const orbital::game_boundary::StartRejected& /* rejected */) override {}
   void submissionOutcome(const orbital::game_boundary::SubmissionOutcome& /* outcome */) override {}
@@ -108,7 +110,12 @@ class TerminalPlayers : public orbital::game_boundary::PlayersEndOutbound {
   void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
   void selectionViewUpdated(const orbital::game_boundary::SelectionView& /* view */) override {}
   void handoverProspectUpdated(const orbital::game_boundary::HandoverProspectView& /* view */) override {}
-  void foodViewUpdated(const orbital::game_boundary::FoodView& /* view */) override {}
+  void foodViewUpdated(const FoodView& view) override { food_view_ = view; }
+
+  const FoodView& foodView() const { return food_view_; }
+
+ private:
+  FoodView food_view_;
 };
 
 // The shared screen in the terminal: it shows the game through its views and lights up granted handovers
@@ -173,14 +180,15 @@ int main() {
     return std::uniform_int_distribution<int>{min, max}(engine);
   };
 
-  TerminalPlayers players;
+  TerminalPlayer player_a;
+  TerminalPlayer player_b;
   TerminalSharedScreen shared_screen;
   int round = 0;
   std::optional<app::DomainApplication> game;
   // One Domain Application plays one game, so every game starts in a fresh one
   auto start_new_game = [&] {
     game.emplace(
-        orbital::game_boundary::PlayersEndOutboundByPlayer{{snake::PLAYER_A, players}, {snake::PLAYER_B, players}},
+        orbital::game_boundary::PlayersEndOutboundByPlayer{{snake::PLAYER_A, player_a}, {snake::PLAYER_B, player_b}},
         shared_screen,
         random_int_fn);
     // The players share one keyboard and its new-game key, which starts the game as player A
