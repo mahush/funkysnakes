@@ -5,7 +5,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 /**
  * @brief The next uniform integer in [min, max] from the engine, alike with every standard library
@@ -22,6 +22,6 @@ namespace loopback {
  */
 std::int64_t uniformInt(std::mt19937& engine, std::int64_t min, std::int64_t max);
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

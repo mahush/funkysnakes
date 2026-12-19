@@ -1,10 +1,10 @@
-#include "orbital_loopback/uniform_int.hpp"
+#include "orbital_conformance/uniform_int.hpp"
 
 #include <stdexcept>
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 namespace {
 
@@ -35,6 +35,6 @@ std::int64_t uniformInt(std::mt19937& engine, std::int64_t min, std::int64_t max
   return min + static_cast<std::int64_t>(scaled >> 32);
 }
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

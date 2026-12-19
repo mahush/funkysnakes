@@ -4,16 +4,16 @@
 
 #include "domain/common/players.hpp"
 #include "orbital_boundary_values.hpp"
-#include "orbital_loopback/observations.hpp"
+#include "orbital_conformance/observations.hpp"
 
 using namespace snake;
 using namespace snake::orbital;
-using namespace snake::orbital::loopback;
+using namespace snake::orbital::conformance;
 
 /// @section ObservationsRecorder::orderSubmitted, ObservationsRecorder::orderTransmitted
 
 /// @brief Within one end the order of the calls counts, also across the two kinds of record
-TEST(OrbitalLoopbackObservations, KeepsRecordsOfSideInOrderTold) {
+TEST(OrbitalConformanceObservations, KeepsRecordsOfSideInOrderTold) {
   // When: the side is told a transmission record, then a submission record
   Observations observations = makeObservations({PLAYER_A});
   ObservationsRecorder side{observations, PLAYER_A};
@@ -28,7 +28,7 @@ TEST(OrbitalLoopbackObservations, KeepsRecordsOfSideInOrderTold) {
 /// @section ObservationsRecorder::foodViewUpdated
 
 /// @brief Food views name no step, so their order is all that tells them apart
-TEST(OrbitalLoopbackObservations, KeepsFoodViewsOfSideInOrderTold) {
+TEST(OrbitalConformanceObservations, KeepsFoodViewsOfSideInOrderTold) {
   // When: the side is told food at (3,4) holding 0, then food at (5,6) holding 1
   Observations observations = makeObservations({PLAYER_A});
   ObservationsRecorder side{observations, PLAYER_A};
@@ -42,7 +42,7 @@ TEST(OrbitalLoopbackObservations, KeepsFoodViewsOfSideInOrderTold) {
 
 /// @section SharedScreenRecorder::orderSubmitted, SharedScreenRecorder::orderTransmitted
 
-TEST(OrbitalLoopbackObservations, KeepsRecordsShownWithLastStepShownBefore) {
+TEST(OrbitalConformanceObservations, KeepsRecordsShownWithLastStepShownBefore) {
   // When: the shared screen shows a submission record, step 1, then a transmission record
   SharedScreenObservations observations;
   SharedScreenRecorder shared_screen{observations};
@@ -60,7 +60,7 @@ TEST(OrbitalLoopbackObservations, KeepsRecordsShownWithLastStepShownBefore) {
 
 /// @section SharedScreenRecorder::viewsUpdated
 
-TEST(OrbitalLoopbackObservations, CountsRecordsShownBeforeCheckpointViews) {
+TEST(OrbitalConformanceObservations, CountsRecordsShownBeforeCheckpointViews) {
   // When: the shared screen shows a submission record, step 1, views, then a transmission record
   SharedScreenObservations observations;
   SharedScreenRecorder shared_screen{observations};

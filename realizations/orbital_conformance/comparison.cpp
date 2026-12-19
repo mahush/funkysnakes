@@ -1,4 +1,4 @@
-#include "orbital_loopback/comparison.hpp"
+#include "orbital_conformance/comparison.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -14,7 +14,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 namespace {
 
@@ -817,6 +817,6 @@ Comparison compare(const Observations& reference, const Observations& realizatio
   return comparison;
 }
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

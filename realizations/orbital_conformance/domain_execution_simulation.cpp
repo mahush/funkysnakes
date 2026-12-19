@@ -1,4 +1,4 @@
-#include "orbital_loopback/domain_execution_simulation.hpp"
+#include "orbital_conformance/domain_execution_simulation.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -9,7 +9,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 namespace {
 
@@ -45,6 +45,6 @@ Observations simulateDomainExecution(const Inputs& inputs) {
   return observations;
 }
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

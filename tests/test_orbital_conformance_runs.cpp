@@ -13,7 +13,7 @@
 
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
-#include "orbital_loopback/comparison.hpp"
+#include "orbital_conformance/comparison.hpp"
 #include "orbital_loopback/conformance_runs.hpp"
 #include "platform/orbital/link_delivery_guarantee.hpp"
 
@@ -21,6 +21,8 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+using namespace conformance;
+using conformance::describe;  // Otherwise hidden by the describe below
 using placements::Record;
 using placements::SubmissionReceipt;
 using placements::TransmissionReceipt;

@@ -10,9 +10,9 @@
 #include <utility>
 #include <vector>
 
+#include "orbital_conformance/observations.hpp"
+#include "orbital_conformance/run_inputs.hpp"
 #include "orbital_loopback/event_queue.hpp"
-#include "orbital_loopback/observations.hpp"
-#include "orbital_loopback/run_inputs.hpp"
 #include "orbital_placements/placement_link.hpp"
 
 namespace snake {
@@ -86,7 +86,7 @@ struct Timing {
  * transmission reaches the host before its step and every step has its checkpoint. Beyond the assumption, the start
  * reaches the phones before the first tap the run plays, no delay is overridden, and the integration is correct.
  */
-bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
+bool keepsTimingContract(const conformance::Inputs& inputs, const Timing& timing);
 
 /**
  * @brief One link of a run: the phone at its other end and the direction it carries
@@ -122,7 +122,7 @@ struct PlatformDiagnosis {
  * @brief A run of the Platform Application over the loopback platform simulation
  */
 struct LoopbackRun {
-  Observations observations;
+  conformance::Observations observations;
   PlatformDiagnosis diagnosis;
   TieBreaker tie_breaker;  // The tie-breaker after the run, holding every tie it broke
 };
@@ -133,7 +133,7 @@ struct LoopbackRun {
  *
  * After the run's last step, timer and tap, the links deliver what is still in flight.
  */
-LoopbackRun simulateLoopbackPlatform(const Inputs& inputs, const Timing& timing, TieBreaker tie_breaker);
+LoopbackRun simulateLoopbackPlatform(const conformance::Inputs& inputs, const Timing& timing, TieBreaker tie_breaker);
 
 }  // namespace loopback
 }  // namespace orbital

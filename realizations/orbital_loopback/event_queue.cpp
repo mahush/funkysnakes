@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "orbital_loopback/uniform_int.hpp"
+#include "orbital_conformance/uniform_int.hpp"
 
 namespace snake {
 namespace orbital {
@@ -85,7 +85,7 @@ std::size_t TieBreaker::breakTie(std::size_t among) {
   }
   std::size_t picked = 0;
   if (seeded_) {
-    picked = static_cast<std::size_t>(uniformInt(engine_, 0, static_cast<std::int64_t>(among) - 1));
+    picked = static_cast<std::size_t>(conformance::uniformInt(engine_, 0, static_cast<std::int64_t>(among) - 1));
   } else if (tie_breaks_.size() < picks_.size()) {
     picked = picks_[tie_breaks_.size()];
     if (picked >= among) {
