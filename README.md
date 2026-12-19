@@ -229,6 +229,7 @@ cmake --build build
 - **funkyactors** — actor framework, auto-downloaded via FetchContent from [github.com/mahush/funkyactors](https://github.com/mahush/funkyactors)
 - **funkypipes** — function-pipeline library, auto-downloaded via FetchContent from [github.com/mahush/funkypipes](https://github.com/mahush/funkypipes)
 - **FTXUI 7.0.3** — terminal UI of `orbital_snake`, auto-downloaded via FetchContent from [github.com/ArthurSonzogni/FTXUI](https://github.com/ArthurSonzogni/FTXUI)
+- **nlohmann/json 3.12.0** — JSON messages of the Orbital WebSocket realization, auto-downloaded via FetchContent from [github.com/nlohmann/json](https://github.com/nlohmann/json)
 - **Standalone Asio 1.30.2** (bundled with funkyactors)
 - **GoogleTest 1.15.2** (optional, for tests, auto-downloaded)
 

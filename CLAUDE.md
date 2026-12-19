@@ -113,6 +113,7 @@ skills already loaded.
 
 - **Standalone Asio 1.30.2**: Auto-downloaded via CMake FetchContent
 - **FTXUI 7.0.3**: Auto-downloaded via CMake FetchContent, terminal UI of `orbital_snake`
+- **nlohmann/json 3.12.0**: Auto-downloaded via CMake FetchContent, JSON messages of the Orbital WebSocket realization
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
 - **C++17**: Required (GCC 11+, Clang 14+)
 - **CMake 3.12+**: Build system
