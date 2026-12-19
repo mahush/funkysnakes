@@ -33,6 +33,12 @@ rather than up front.
 The "Working practice" section holds rules on applying ESA effectively; new ones go there (W<n>, with the case they
 come from).
 
+## Orient in the Code
+
+Before planning a change or reviewing one, choose what to read around it with the ESA model (queries in CLAUDE.md, "ESA
+model"): `context` and `deps --reverse` for the owners it may affect, `tests` for the behavior already pinned,
+`calltree` for the level of a large owner the change belongs to.
+
 ## Role Declarations
 
 Each owner, Platform Guarantee, Platform Assumption, Domain Application, Domain System Boundary and execution interface declares its ESA role in the doc

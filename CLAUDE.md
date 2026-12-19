@@ -69,12 +69,21 @@ clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I inc
 python3 -m venv tools/esa_model/.venv
 tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
-tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # also: semantic-artifacts, deps, sites, calltree, tests
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # other queries: see below
 tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          # its tests (about 6 s)
 ```
 
-- Answers which semantic artifacts there are, which resolved references connect them, what their functions call and which
-  tests they have, from the `@esa role` declarations and libclang; details in `tools/esa_model/README.md`.
+- **Use it to choose what to read, then read that code.** Names and signatures are no evidence for what the code does.
+
+  | To find | Query |
+  |---|---|
+  | the owner of a concern | `semantic-artifacts`, then `context` |
+  | the case that shows a behavior | `tests <semantic-artifact>` |
+  | the function that decides | `calltree <semantic-artifact or function>`, one level at a time |
+  | who a change to an owner may affect | `deps <semantic-artifact> --reverse` |
+
+- Read directly instead: a small policy, and the code you change or review. Uses of a type or field: grep or LSP.
+- Details and limits: `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
 ## Skills
