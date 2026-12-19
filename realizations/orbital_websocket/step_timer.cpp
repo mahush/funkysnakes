@@ -2,8 +2,6 @@
 
 #include <utility>
 
-#include "domain/orbital/pacing_policy.hpp"
-
 namespace snake {
 namespace orbital {
 namespace websocket {
@@ -13,8 +11,9 @@ using std::chrono::milliseconds;
 StepTimer::StepTimer(asio::io_context& io_context, const GameClock& clock, FireFn fire_fn)
     : timer_{io_context}, clock_{clock}, fire_fn_{std::move(fire_fn)} {}
 
-void StepTimer::start(milliseconds t0) {
+void StepTimer::start(milliseconds t0, StepId last_step) {
   t0_ = t0;
+  last_step_ = last_step;
   waitFor(StepId{1});
 }
 
@@ -26,7 +25,7 @@ void StepTimer::stop() {
 const std::vector<FiringLateness>& StepTimer::latenessLog() const { return lateness_log_; }
 
 void StepTimer::waitFor(StepId step) {
-  if (stopped_ || pacing_policy::LAST_STEP < step) {
+  if (stopped_ || last_step_ < step) {
     return;
   }
   timer_.expires_at(clock_.realTimeOf(t0_ + pacing_policy::timeOfStep(step)));

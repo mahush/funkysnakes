@@ -84,6 +84,15 @@ TEST_F(StepTimerTest, FiresNoMoreAfterLastStep) {
   EXPECT_EQ(firings_.size(), 1U);
 }
 
+TEST_F(StepTimerTest, FiresNoMoreAfterGivenLastStep) {
+  // When: the timer runs up to step 2 of a round whose step 2 already fell due, for as long as it waits for anything
+  timer_.start(-pacing_policy::timeOfStep(StepId{2}), StepId{2});
+  io_context_.run();
+
+  // Then: it fired once, for both steps
+  EXPECT_EQ(firings_.size(), 1U);
+}
+
 /// @section StepTimer::stop
 
 TEST_F(StepTimerTest, FiresNoMoreOnceStopped) {
