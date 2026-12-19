@@ -339,18 +339,27 @@ if(SNAKE_BUILD_TESTS)
       PRIVATE ixwebsocket snake_compile_options
     )
 
+    # Scripted games over the WebSocket realization in real time
+    add_library(orbital_real_time_run STATIC realizations/orbital_websocket/real_time_run.cpp)
+    target_link_libraries(orbital_real_time_run
+      PUBLIC orbital_conformance orbital_real_time
+      PRIVATE orbital_test_phone orbital_websocket_host snake_compile_options
+    )
+
     # Tests of the WebSocket realization run in real time, over sockets of this machine
     add_executable(test_orbital_real_time
+      tests/test_orbital_real_time_runs.cpp
       tests/test_orbital_test_phone.cpp
       tests/test_orbital_websocket_host.cpp
     )
     target_include_directories(test_orbital_real_time PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     target_link_libraries(test_orbital_real_time PRIVATE
-      orbital_test_phone orbital_websocket_host ixwebsocket
+      orbital_real_time_run orbital_test_phone orbital_websocket_host ixwebsocket
       gtest_main
       snake_compile_options
     )
-    gtest_discover_tests(test_orbital_real_time)
+    # One at a time and beside no other test, as a busy machine makes them late
+    gtest_discover_tests(test_orbital_real_time PROPERTIES RUN_SERIAL TRUE)
   endif()
 endif()
 
