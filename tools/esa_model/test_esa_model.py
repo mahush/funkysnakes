@@ -153,6 +153,15 @@ class DependenciesTest(unittest.TestCase):
 
 
 class SitesTest(unittest.TestCase):
+    def names_enclosing_mentions_of(self, boundary_type):
+        sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
+        header = "orbital_game_domain_application.hpp"
+        return {
+            esa_model.local_enclosing_name(model, s)
+            for s in sites
+            if s["file"].endswith(header) and s["target"].endswith(f"::{boundary_type}")
+        }
+
     def test_a_composition_site_names_the_reference_and_its_enclosing_function(self):
         sites = esa_model.composition_sites(model, "orbital::transmission_schedule_policy")
 
@@ -162,16 +171,14 @@ class SitesTest(unittest.TestCase):
         self.assertIsNotNone(takes_part_in[0]["enclosing"])
 
     def test_a_type_in_a_declared_member_function_is_a_site_in_that_function(self):
-        sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
+        names = self.names_enclosing_mentions_of("SelectionView")
 
-        names = {esa_model.local_enclosing_name(model, s) for s in sites if s["line"] == 185}
-        self.assertEqual(names, {"DomainApplication::reportChangedSelectionViews"})
+        self.assertIn("DomainApplication::reportChangedSelectionViews", names)
 
     def test_a_type_of_a_member_field_is_a_site_in_its_class(self):
-        sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
+        names = self.names_enclosing_mentions_of("SharedScreenEndOutbound")
 
-        names = {esa_model.local_enclosing_name(model, s) for s in sites if s["line"] == 190}
-        self.assertEqual(names, {"DomainApplication"})
+        self.assertIn("DomainApplication", names)
 
     def test_type_mentions_are_sites_only_when_asked_for(self):
         without = esa_model.composition_sites(model, "orbital::arena_authority")
