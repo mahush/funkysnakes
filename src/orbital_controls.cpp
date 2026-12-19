@@ -1,6 +1,7 @@
 #include "snake/orbital_controls.hpp"
 
 #include "domain/common/snake_authority.hpp"
+#include "snake/container_utils.hpp"
 
 namespace snake {
 namespace orbital_controls {
@@ -74,6 +75,10 @@ Cursors makeCursors(const orbital::game_boundary::Views& views) {
     cursors[player] = snake_authority::head(snake);
   }
   return cursors;
+}
+
+std::optional<Point> positionOf(const orbital::game_boundary::FoodView& view, orbital::FoodId id) {
+  return containers::valueAt(view.food, id);
 }
 
 std::tuple<Cursors, std::optional<Intent>> interpretKey(const Board& board, Cursors cursors, const Key& key) {

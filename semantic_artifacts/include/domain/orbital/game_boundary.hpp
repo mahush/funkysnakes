@@ -198,15 +198,6 @@ struct FoodView {
   bool operator==(const FoodView& other) const { return food == other.food; }
 };
 
-/**
- * @brief Position of the food a view knows by an id
- *
- * @param view A food view
- * @param id Any food id, also one no food holds
- * @return Position of the food holding the id in the view; nothing if no food in the view holds it
- */
-std::optional<Point> positionOf(const FoodView& view, FoodId id);
-
 // ============================================================================
 // Domain System Boundary - players end, interfaces
 // ============================================================================

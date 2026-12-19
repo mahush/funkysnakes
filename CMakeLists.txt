@@ -98,7 +98,6 @@ add_executable(orbital_domain_runner
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-  semantic_artifacts/src/domain/orbital/game_boundary.cpp
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
@@ -142,7 +141,6 @@ set(ORBITAL_LOOPBACK_SOURCES
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-  semantic_artifacts/src/domain/orbital/game_boundary.cpp
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
@@ -183,7 +181,6 @@ add_executable(orbital_snake
   semantic_artifacts/src/domain/orbital/handover_authority.cpp
   semantic_artifacts/src/domain/orbital/order_selection_authority.cpp
   semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-  semantic_artifacts/src/domain/orbital/game_boundary.cpp
   semantic_artifacts/src/domain/orbital/routing_policy.cpp
   semantic_artifacts/src/domain/orbital/scoring_policy.cpp
   semantic_artifacts/src/domain/common/game_logic.cpp
@@ -273,7 +270,6 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_food_identity_authority.cpp
     semantic_artifacts/src/domain/orbital/round_authority.cpp
     semantic_artifacts/src/domain/orbital/handover_authority.cpp
-    tests/test_orbital_game_boundary.cpp
     tests/test_orbital_game_domain_application.cpp
     tests/test_orbital_delivery_order.cpp
     tests/test_orbital_frame.cpp
@@ -281,7 +277,6 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_controls.cpp
     src/orbital_controls.cpp
     semantic_artifacts/src/domain/orbital/orbital_game_domain_application.cpp
-    semantic_artifacts/src/domain/orbital/game_boundary.cpp
     semantic_artifacts/src/domain/orbital/routing_policy.cpp
     tests/test_classic_game_domain_application.cpp
     semantic_artifacts/src/domain/classic/classic_arena_authority.cpp

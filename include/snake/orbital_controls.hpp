@@ -8,6 +8,7 @@
 #include "domain/common/game_primitives.hpp"
 #include "domain/common/players.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "domain/orbital/identities.hpp"
 #include "snake/key.hpp"
 
 namespace snake {
@@ -35,6 +36,15 @@ using Cursors = std::map<PlayerId, Point>;
  * @return Cursor per player
  */
 Cursors makeCursors(const orbital::game_boundary::Views& views);
+
+/**
+ * @brief Position of the food a view knows by an id
+ *
+ * @param view A food view
+ * @param id Any food id, also one no food holds
+ * @return Position of the food holding the id in the view; nothing if no food in the view holds it
+ */
+std::optional<Point> positionOf(const orbital::game_boundary::FoodView& view, orbital::FoodId id);
 
 /**
  * @brief Start a new game
