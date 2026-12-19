@@ -30,11 +30,11 @@ enum class CellRole {
   SELECTED_ROUTE,  // Route the selected order would get if it activated now
   SENT_ROUTE,      // Route the transmitted order would get if it activated now
   ACTIVE_ROUTE,    // Remaining route of the executing order
-  FOOD,
-  TARGET,  // Target of a selected, transmitted or executing order
+  TARGET,          // Target of a selected, transmitted or executing order
   SNAKE_BODY,
   SNAKE_HEAD,
-  DEAD_HEAD  // Head of a dead snake
+  DEAD_HEAD,  // Head of a dead snake
+  FOOD
 };
 
 /**

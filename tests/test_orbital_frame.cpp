@@ -104,6 +104,20 @@ TEST_F(OrbitalFrame, ShowsSelectedTargetAndRoute) {
   EXPECT_FALSE(frame.players.at(PLAYER_A).transmitted_target.has_value());
 }
 
+/// @brief Both players can read the id of a food one of them already ordered their snake to
+TEST_F(OrbitalFrame, KeepsIdOfTargetedFoodVisible) {
+  // Given: a game started
+  start();
+
+  // When: A selects the food at (10,5)
+  submit(PLAYER_A, Point{10, 5});
+  Frame frame = orbital_frame::build(views());
+
+  // Then: the food shows with its id, and the selected route leads up to it
+  EXPECT_EQ(cellAt(frame, Point{10, 5}), (Cell{CellRole::FOOD, std::nullopt, orbital::FoodId{0}}));
+  EXPECT_EQ(cellAt(frame, Point{10, 4}), (Cell{CellRole::SELECTED_ROUTE, PLAYER_A}));
+}
+
 /// @brief Players see that their order has left and can no longer be changed
 TEST_F(OrbitalFrame, ShowsSentTargetAndRoute) {
   // Given: A selected (8,5) at 0 ms
