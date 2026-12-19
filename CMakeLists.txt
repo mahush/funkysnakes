@@ -261,6 +261,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_scoring_policy.cpp
     tests/test_orbital_step_timer.cpp
+    tests/test_orbital_step_timer_placements.cpp
     tests/test_orbital_timing_assumption.cpp
     tests/test_orbital_transmission_participation_policy.cpp
     tests/test_orbital_transmission_schedule_policy.cpp
