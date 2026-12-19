@@ -5,6 +5,7 @@ Run from the repository root: tools/esa_model/.venv/bin/python -m unittest disco
 
 import contextlib
 import io
+import re
 import unittest
 from types import SimpleNamespace
 
@@ -297,6 +298,62 @@ class CallTreeTest(unittest.TestCase):
         short = esa_model.short_file_names(["a/x.hpp", "b/x.hpp", "b/y.hpp"])
 
         self.assertEqual(short, {"a/x.hpp": "a/x.hpp", "b/x.hpp": "b/x.hpp", "b/y.hpp": "y.hpp"})
+
+
+class TestsQueryTest(unittest.TestCase):
+    def lines(self, name, max_tokens=2000):
+        return esa_model.tests_lines(model, model.resolve(name), max_tokens)
+
+    def test_every_test_in_the_sources_is_in_the_model(self):
+        declaration = re.compile(r"^\s*TEST(?:_F|_P)?\((\w+),\s*(\w+)\)", re.MULTILINE)
+        files = (extraction.REPO / "tests").glob("*.cpp")
+        declared = {names for file in files for names in declaration.findall(file.read_text())}
+
+        self.assertEqual({(t.suite, t.name) for t in esa_model.all_tests(model)}, declared)
+
+    def test_the_tests_of_an_owner_are_listed_by_name_under_their_suite(self):
+        lines = self.lines("round_authority")
+
+        self.assertRegex(lines[0], r"^FILE +tests/test_orbital_round_authority\.cpp  \d+ tests$")
+        self.assertRegex(lines[1], r"^SUITE +OrbitalRoundAuthority$")
+        self.assertRegex(lines[2], r"^  \d+ StartsRunningWithZeroPointsAndFullDuration$")
+
+    def test_every_owner_with_tests_reaches_them_through_the_call_graph(self):
+        tests = esa_model.all_tests(model)
+        files = {t.file for t in tests}
+        tested = [a for a in model.declarations if esa_model.own_test_file(a) in files]
+
+        self.assertIn("orbital::round_authority", tested)
+        for artifact in tested:
+            with self.subTest(artifact):
+                own = [t for t in tests if t.file == esa_model.own_test_file(artifact)]
+                self.assertTrue(any(esa_model.reaches(model, t, artifact) for t in own))
+
+    def test_the_test_file_of_an_owner_names_its_outer_namespace_once(self):
+        self.assertEqual(
+            [esa_model.own_test_file(a) for a in ("orbital::round_authority", "orbital::platform::timing_assumption",
+                                                  "orbital::orbital_game_domain_application", "scoring_policy")],
+            ["tests/test_orbital_round_authority.cpp", "tests/test_orbital_timing_assumption.cpp",
+             "tests/test_orbital_game_domain_application.cpp", "tests/test_scoring_policy.cpp"],
+        )
+
+    def test_tests_in_other_files_are_only_counted(self):
+        elsewhere = [line for line in self.lines("pacing_policy") if line.startswith("ELSEWHERE")]
+
+        self.assertTrue(elsewhere)
+        for line in elsewhere:
+            self.assertRegex(line, r"tests/\S+\.cpp  \d+ of \d+ tests reach it$")
+
+    def test_a_semantic_artifact_without_a_test_file_points_to_those_that_use_it(self):
+        lines = [line.split() for line in self.lines("orbital::food_policy")]
+
+        self.assertEqual(lines[0][0], "NONE")
+        self.assertIn(["NEXT", "tests", "orbital::arena_authority"], lines)
+
+    def test_names_beyond_the_budget_are_counted_as_omitted(self):
+        lines = self.lines("orbital_game_domain_application", max_tokens=300)
+
+        self.assertTrue(any(re.match(r"OMITTED +\d+ more tests", line) for line in lines))
 
 
 if __name__ == "__main__":

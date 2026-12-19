@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""ESA model of funkysnakes: the declared semantic artifacts and the resolved references between them.
+"""ESA model of funkysnakes: the declared semantic artifacts, the references between them, their calls and their tests.
 
-The semantic artifacts come from the `@esa role` declarations in their headers (see the esa skill), the references
-from libclang over the translation units of `semantic_artifacts/` in `build/compile_commands.json`. Every reference is
-static and resolved by libclang; a missing reference is no proof of absence. See README.md for setup and use.
+The facts come from extraction.py: the `@esa role` declarations in the headers (see the esa skill) and what libclang
+resolves over the translation units in `build/compile_commands.json`. Every reference and call is static; a missing one
+is no proof of absence. See README.md for setup and use.
 """
 
 import argparse
@@ -265,6 +265,55 @@ def call_tree(model, roots, depth):
     return entries
 
 
+TEST_BODY = re.compile(r"(?:.*::)?([^_:]+)_(\w+)_Test::TestBody$")  # the function GoogleTest makes of TEST(Suite, Name)
+
+
+class Test(NamedTuple):
+    suite: str
+    name: str
+    file: str
+    line: int
+    usr: str
+
+
+def all_tests(model):
+    """Every test in source order"""
+    tests = []
+    for usr in model.call_graph.declared:
+        function = model.call_graph.function(usr)
+        body = TEST_BODY.match(function["name"])
+        if body:
+            tests.append(Test(body.group(1), body.group(2), function["file"], function["line"], usr))
+    return sorted(tests, key=lambda t: (t.file, t.line))
+
+
+def reaches(model, test, artifact):
+    """Whether a test calls a function of artifact or passes it on, itself or through helpers of the tests"""
+    graph = model.call_graph
+    visited = set()
+    pending = [test.usr]
+    while pending:
+        usr = pending.pop()
+        visited.add(usr)
+        for call in graph.calls(usr):
+            if call.get("callee") is None:
+                continue
+            callee = graph.function(call["callee"])
+            if model.declaration_of(callee["namespace"]) == artifact:
+                return True
+            if is_test_code(callee) and callee["usr"] not in visited:
+                pending.append(callee["usr"])
+    return False
+
+
+def own_test_file(artifact):
+    """Where the tests of an owner are by convention: test_orbital_<owner>.cpp below orbital::, test_<owner>.cpp
+    directly below the root namespace"""
+    *enclosing, owner = artifact.split("::")
+    prefix = f"{enclosing[0]}_" if enclosing else ""
+    return f"tests/test_{prefix}{owner.removeprefix(prefix)}.cpp"
+
+
 # --- commands -------------------------------------------------------------------------------------------------------
 
 
@@ -458,6 +507,60 @@ def print_call_tree(model, arguments):
     print("\n".join([head_line(), *parse_error_lines(model), *lines, f"{'NOT-SHOWN':<{LABEL_WIDTH}} {limits}"]))
 
 
+def tests_by_suite_lines(tests):
+    lines = []
+    suite = None
+    for test in tests:
+        if test.suite != suite:
+            suite = test.suite
+            lines.append(f"{'SUITE':<{LABEL_WIDTH}} {suite}")
+        lines.append(f"  {test.line} {test.name}")
+    return lines
+
+
+def tests_elsewhere_lines(model, artifact, tests):
+    """Per file the number of tests that reach artifact"""
+    in_file = {}
+    for test in tests:
+        in_file.setdefault(test.file, []).append(test)
+    lines = []
+    for file, candidates in in_file.items():
+        reaching = sum(reaches(model, test, artifact) for test in candidates)
+        if reaching:
+            lines.append(f"{'ELSEWHERE':<{LABEL_WIDTH}} {file}  {reaching} of {len(candidates)} tests reach it")
+    return lines
+
+
+def tests_lines(model, artifact, max_tokens):
+    own_file = own_test_file(artifact)
+    tests = all_tests(model)
+    own = [t for t in tests if t.file == own_file]
+    elsewhere = tests_elsewhere_lines(model, artifact, [t for t in tests if t.file != own_file])
+    if not own:
+        none = f"{'NONE':<{LABEL_WIDTH}} no test file of its own ({own_file})"
+        next_lines = [
+            f"{'NEXT':<{LABEL_WIDTH}} tests {d.other}" for d in dependencies(model, artifact, reverse=True)
+        ]
+        return [none, *elsewhere, *next_lines]
+    shown = own
+    while shown and not fits([*tests_by_suite_lines(shown), *elsewhere], max_tokens):
+        shown = shown[:-1]
+    omitted = len(own) - len(shown)
+    return [
+        f"{'FILE':<{LABEL_WIDTH}} {own_file}  {len(own)} tests",
+        *tests_by_suite_lines(shown),
+        *([f"{'OMITTED':<{LABEL_WIDTH}} {omitted} more tests: raise --max-tokens"] if omitted else []),
+        *elsewhere,
+    ]
+
+
+def print_tests(model, arguments):
+    artifact = model.resolve(arguments.semantic_artifact)
+    first = f"{'SEMANTIC-ARTIFACT':<{LABEL_WIDTH}} {artifact}  {model.declarations[artifact]['role']}"
+    lines = tests_lines(model, artifact, arguments.max_tokens)
+    print("\n".join([first, head_line(), *parse_error_lines(model), *lines]))
+
+
 def add_budget_argument(command):
     command.add_argument("--max-tokens", type=int, default=2000, help="rough size limit of the answer (default 2000)")
 
@@ -480,6 +583,10 @@ def main(argv=None):
     context = commands.add_parser("context", help="a semantic artifact's statement, dependencies and composition sites")
     context.add_argument("semantic_artifact", metavar="semantic-artifact")
     context.set_defaults(run=print_context)
+    tests = commands.add_parser("tests", help="the names of a semantic artifact's tests, and where else tests reach it")
+    tests.add_argument("semantic_artifact", metavar="semantic-artifact")
+    add_budget_argument(tests)
+    tests.set_defaults(run=print_tests)
     calltree = commands.add_parser("calltree", help="signatures of a function and what it calls, level by level")
     calltree.add_argument("symbol", help="a function, or a semantic artifact for all its public functions")
     calltree.add_argument("--depth", type=int, default=1, help="levels of calls below the function (default 1)")
