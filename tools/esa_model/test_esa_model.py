@@ -3,7 +3,10 @@
 Run from the repository root: tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model
 """
 
+import contextlib
+import io
 import unittest
+from types import SimpleNamespace
 
 import esa_model
 import extraction
@@ -94,7 +97,8 @@ class DependenciesTest(unittest.TestCase):
                         {"file": "b.hpp", "line": 1, "namespace": "y", "type": "int"}]
         declarations = [{"id": "x", "role": "Domain Authority"}, {"id": "y", "role": "Domain Authority"}]
         stub = esa_model.Model({"declarations": declarations, "unparsed": [], "namespaces": [], "references": [],
-                                "state_fields": state_fields})
+                                "state_fields": state_fields, "functions": [], "calls": [], "unresolved_calls": [],
+                                "parse_errors": {}})
 
         self.assertEqual(list(esa_model.state_references(stub)), [])
 
@@ -176,6 +180,123 @@ class ContextTest(unittest.TestCase):
         lines = esa_model.context_lines(model, "orbital::scoring_policy")
 
         self.assertIn(["NEXT", "sites", "orbital::round_authority"], [line.split() for line in lines])
+
+
+def root(name):
+    (function,) = esa_model.call_tree_roots(model, name)
+    return function
+
+
+def names_at(entries, level):
+    return [e.function["name"].split("::")[-1] for e in entries if e.level == level and e.function]
+
+
+class CallTreeTest(unittest.TestCase):
+    def test_the_first_level_names_the_direct_calls_in_source_order(self):
+        entries = esa_model.call_tree(model, [root("round_authority::observeStep")], depth=1)
+
+        self.assertEqual(names_at(entries, 0), ["observeStep"])
+        self.assertEqual(
+            names_at(entries, 1),
+            ["isRunning", "scoreEvents", "observeStep", "applyEffects", "roundIsOver", "settleAtConclusion",
+             "endChains", "decideResult"],
+        )
+
+    def test_a_deeper_level_shows_what_the_direct_calls_call(self):
+        entries = esa_model.call_tree(model, [root("round_authority::observeStep")], depth=2)
+
+        self.assertIn("settleOrder", names_at(entries, 2))
+
+    def test_the_tree_ends_at_another_semantic_artifact_and_counts_the_calls_left_out(self):
+        entries = esa_model.call_tree(model, [root("round_authority::observeStep")], depth=3)
+
+        (end_chains,) = [e for e in entries if e.function and e.function["name"].endswith("::endChains")]
+        self.assertGreater(end_chains.hidden_calls, 0)
+
+    def test_the_tree_ends_at_a_domain_free_helper(self):
+        entries = esa_model.call_tree(model, [root("handover_authority::observeStep")], depth=4)
+
+        helpers = [e for e in entries if e.function and e.function["file"].startswith("include/")]
+        self.assertTrue(helpers)
+        self.assertFalse([e for e in entries if e.kind == "unresolved" and e.call["file"].startswith("include/")])
+
+    def test_the_headers_whose_helpers_are_not_expanded_are_domain_free(self):
+        """A new header here needs a look: a rule decided in it would be left out of the tree as if it were generic"""
+        graph = model.call_graph
+        callees = {
+            call["callee"]
+            for calls in graph.body.values()
+            for call in calls
+            if call.get("callee") and esa_model.is_semantic_artifact_code(call)
+        }
+
+        headers = {f["file"] for f in map(graph.function, callees) if f["file"].startswith("include/")}
+
+        self.assertEqual(
+            headers,
+            {"include/snake/container_utils.hpp", "include/snake/functional_utils.hpp",
+             "include/snake/generic_lens.hpp"},
+        )
+
+    def test_a_semantic_artifact_of_constants_only_says_so(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            esa_model.print_call_tree(model, SimpleNamespace(symbol="orbital::food_policy", depth=1, max_tokens=2000))
+
+        self.assertRegex(output.getvalue(), r"NONE +no public functions.*food_policy\.hpp:\d+")
+
+    def test_a_rule_outside_every_semantic_artifact_is_expanded(self):
+        entries = esa_model.call_tree(model, [root("arena_authority::tick")], depth=2)
+
+        (move_snakes,) = [e for e in entries if e.function and e.function["name"] == "moveSnakes"]
+        self.assertEqual(move_snakes.hidden_calls, 0)
+
+    def test_a_function_met_below_another_root_is_still_expanded_as_a_root(self):
+        roots = [root("round_authority::observeStep"), root("settleAtConclusion")]
+
+        entries = esa_model.call_tree(model, roots, depth=3)
+
+        self.assertEqual([e.hidden_calls for e in entries if e.level == 0], [0, 0])
+
+    def test_a_call_through_a_callback_is_listed_with_its_location_and_source(self):
+        entries = esa_model.call_tree(model, [root("orbital::scoring_policy::effectsOf")], depth=1)
+
+        lines = esa_model.call_tree_lines(model, entries)
+
+        self.assertRegex(lines[1], r"^  UNRESOLVED scoring_policy\.cpp:\d+  return std::visit\(")
+
+    def test_a_function_passed_on_is_marked(self):
+        lines = esa_model.call_tree_lines(model, esa_model.call_tree(model, [root("arena_authority::tick")], depth=1))
+
+        self.assertTrue(any(line.startswith("  passes ") and "resolveCollisions(" in line for line in lines))
+
+    def test_the_roots_of_a_semantic_artifact_are_its_public_functions(self):
+        names = [f["name"].split("::")[-1] for f in esa_model.call_tree_roots(model, "round_authority")]
+
+        self.assertEqual(
+            names,
+            ["startRound", "observeStep", "observeTransmission", "isRunning", "view", "handoverProspect"],
+        )
+
+    def test_overloads_are_roots_side_by_side(self):
+        self.assertGreater(len(esa_model.call_tree_roots(model, "round_authority::mechanics::applyEffect")), 1)
+
+    def test_a_name_of_functions_in_several_places_is_ambiguous(self):
+        with self.assertRaisesRegex(SystemExit, "ambiguous"):
+            esa_model.call_tree_roots(model, "observeStep")
+
+    def test_a_tree_beyond_the_budget_loses_its_deepest_levels_first(self):
+        roots = esa_model.call_tree_roots(model, "round_authority")
+
+        lines = esa_model.call_tree_within_budget(model, roots, depth=4, max_tokens=1000)
+
+        self.assertTrue(esa_model.fits(lines[:-1], max_tokens=1000))
+        self.assertRegex(lines[-1], r"^OMITTED +levels below \d")
+
+    def test_files_of_the_same_name_keep_their_paths(self):
+        short = esa_model.short_file_names(["a/x.hpp", "b/x.hpp", "b/y.hpp"])
+
+        self.assertEqual(short, {"a/x.hpp": "a/x.hpp", "b/x.hpp": "b/x.hpp", "b/y.hpp": "y.hpp"})
 
 
 if __name__ == "__main__":
