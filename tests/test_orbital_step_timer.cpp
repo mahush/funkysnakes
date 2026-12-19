@@ -19,20 +19,20 @@ using std::chrono::milliseconds;
 namespace {
 
 /**
- * @brief A step timer on a game clock that reads zero when the test begins; it stops itself at a given number of ticks
+ * @brief A step timer on a game clock that reads zero when the test begins; it stops itself at a given firing
  */
 class StepTimerTest : public ::testing::Test {
  protected:
   StepTimerTest()
-      : stop_at_tick_{0}, timer_{io_context_, GameClock{std::chrono::steady_clock::now()}, [this](milliseconds now) {
-                                   ticks_.push_back(now);
-                                   if (ticks_.size() == stop_at_tick_) {
-                                     timer_.stop();
-                                   }
-                                 }} {}
+      : stop_at_firing_{0}, timer_{io_context_, GameClock{std::chrono::steady_clock::now()}, [this](milliseconds now) {
+                                     firings_.push_back(now);
+                                     if (firings_.size() == stop_at_firing_) {
+                                       timer_.stop();
+                                     }
+                                   }} {}
 
-  std::vector<milliseconds> ticks_;  // What the game clock read at each tick
-  std::size_t stop_at_tick_;         // Zero never stops the timer
+  std::vector<milliseconds> firings_;  // What the game clock read at each firing
+  std::size_t stop_at_firing_;         // Zero never stops the timer
   asio::io_context io_context_;
   StepTimer timer_;
 };
@@ -42,37 +42,37 @@ class StepTimerTest : public ::testing::Test {
 /// @section StepTimer::start
 
 TEST_F(StepTimerTest, FiresAtNextStepStillToComeAndNeverEarly) {
-  // Given: a round whose step 1 falls due in 10 ms
-  const milliseconds t0 = milliseconds{10} - pacing_policy::timeOfStep(StepId{1});
-  stop_at_tick_ = 2;
+  // Given: the timer is stopped at its second firing
+  stop_at_firing_ = 2;
 
-  // When: the timer fires twice
+  // When: it runs for a round whose step 1 falls due in 10 ms
+  const milliseconds t0 = milliseconds{10} - pacing_policy::timeOfStep(StepId{1});
   timer_.start(t0);
   io_context_.run();
 
-  // Then: at step 1, then at the first step after that tick, neither before its time
-  ASSERT_EQ(ticks_.size(), 2U);
+  // Then: at step 1, then at the first step after that firing, neither before its time
+  ASSERT_EQ(firings_.size(), 2U);
   ASSERT_EQ(timer_.latenessLog().size(), 2U);
   const StepId second_step = timer_.latenessLog()[1].step;
-  EXPECT_EQ(second_step, StepId{pacing_policy::stepAt(ticks_[0] - t0).value + 1});
-  EXPECT_GE(ticks_[0], t0 + pacing_policy::timeOfStep(StepId{1}));
-  EXPECT_GE(ticks_[1], t0 + pacing_policy::timeOfStep(second_step));
+  EXPECT_EQ(second_step, StepId{pacing_policy::stepAt(firings_[0] - t0).value + 1});
+  EXPECT_GE(firings_[0], t0 + pacing_policy::timeOfStep(StepId{1}));
+  EXPECT_GE(firings_[1], t0 + pacing_policy::timeOfStep(second_step));
 }
 
-/// @brief What runs at a tick runs everything due by then, so the steps missed need no ticks of their own
+/// @brief What runs at a firing runs everything due by then, so the steps missed need no firing of their own
 TEST_F(StepTimerTest, FiresOnceForStepsThatFellDueTogether) {
-  // Given: a round whose steps 1 to 3 already fell due, the third 150 ms ago
-  const milliseconds t0 = -pacing_policy::timeOfStep(StepId{3}) - milliseconds{150};
-  stop_at_tick_ = 2;
+  // Given: the timer is stopped at its second firing
+  stop_at_firing_ = 2;
 
-  // When: the timer fires twice
+  // When: it runs for a round whose steps 1 to 3 already fell due, the third 150 ms ago
+  const milliseconds t0 = -pacing_policy::timeOfStep(StepId{3}) - milliseconds{150};
   timer_.start(t0);
   io_context_.run();
 
-  // Then: the first tick is for step 1 and stands for all steps due by then, the second is for the step after them
+  // Then: the first firing is for step 1 and stands for all steps due by then, the second is for the step after them
   ASSERT_EQ(timer_.latenessLog().size(), 2U);
   EXPECT_EQ(timer_.latenessLog()[0].step, StepId{1});
-  EXPECT_EQ(timer_.latenessLog()[1].step, StepId{pacing_policy::stepAt(ticks_[0] - t0).value + 1});
+  EXPECT_EQ(timer_.latenessLog()[1].step, StepId{pacing_policy::stepAt(firings_[0] - t0).value + 1});
 }
 
 TEST_F(StepTimerTest, FiresNoMoreAfterLastStep) {
@@ -81,7 +81,7 @@ TEST_F(StepTimerTest, FiresNoMoreAfterLastStep) {
   io_context_.run();
 
   // Then: it fired once, for all its steps
-  EXPECT_EQ(ticks_.size(), 1U);
+  EXPECT_EQ(firings_.size(), 1U);
 }
 
 /// @section StepTimer::stop
@@ -95,34 +95,34 @@ TEST_F(StepTimerTest, FiresNoMoreOnceStopped) {
   io_context_.run();
 
   // Then: it does not fire
-  EXPECT_TRUE(ticks_.empty());
+  EXPECT_TRUE(firings_.empty());
 }
 
-TEST_F(StepTimerTest, FiresNoMoreOnceStoppedFromItsTick) {
-  // Given: the timer is stopped from within its first tick
-  stop_at_tick_ = 1;
+TEST_F(StepTimerTest, FiresNoMoreOnceStoppedFromItsFiring) {
+  // Given: the timer is stopped from within its first firing
+  stop_at_firing_ = 1;
 
   // When: it runs for as long as it waits for anything
   timer_.start(-pacing_policy::timeOfStep(StepId{1}));
   io_context_.run();
 
-  // Then: no tick follows the first
-  EXPECT_EQ(ticks_.size(), 1U);
+  // Then: no firing follows the first
+  EXPECT_EQ(firings_.size(), 1U);
 }
 
 /// @section StepTimer::latenessLog
 
 TEST_F(StepTimerTest, LogsLatenessFromTimeStepFellDue) {
-  // Given: a round whose step 1 fell due 70 ms ago
-  const milliseconds t0 = -pacing_policy::timeOfStep(StepId{1}) - milliseconds{70};
-  stop_at_tick_ = 1;
+  // Given: the timer is stopped at its first firing
+  stop_at_firing_ = 1;
 
-  // When: the timer fires for it
+  // When: it runs for a round whose step 1 fell due 70 ms ago
+  const milliseconds t0 = -pacing_policy::timeOfStep(StepId{1}) - milliseconds{70};
   timer_.start(t0);
   io_context_.run();
 
-  // Then: it logs the step with the time from its due time to the tick
-  EXPECT_EQ(timer_.latenessLog(), (std::vector<StepLateness>{{StepId{1}, ticks_.front() + milliseconds{70}}}));
+  // Then: it logs the step with the time from its due time to the firing
+  EXPECT_EQ(timer_.latenessLog(), (std::vector<FiringLateness>{{StepId{1}, firings_.front() + milliseconds{70}}}));
 }
 
 }  // namespace websocket
