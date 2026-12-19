@@ -86,7 +86,7 @@ exploration or unrelated work.
 | Skill | Load before |
 |---|---|
 | `cpp-style` | writing, changing or reviewing any C++ code |
-| `functional-programming` | state transformations, lenses, views, decorators, pipes or functional helpers |
+| `functional-programming` | writing, changing or reviewing any code |
 | `unit-tests` | writing, changing or reviewing tests in `tests/` |
 | `actor-patterns` | actors and messages of the classic snake (`include/snake`, `src/`) |
 | `esa-explore` | answering how, when or why the game behaves as it does, or where a behavior is decided, before any broad search |
