@@ -99,9 +99,8 @@ class HostComposition {
  public:
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
-   * @param phones The players' devices, told of the start, their player's refused start, their player's handover
-   *               prospect, the food view and the conclusion; must outlive the composition, their callbacks must not
-   * throw
+   * @param phones The players' devices, told of the start, their player's refused start and handover prospect, the
+   *               food view and the conclusion; must outlive the composition, their callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
    */
