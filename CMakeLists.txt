@@ -157,10 +157,13 @@ target_link_libraries(orbital_link_codec
   PRIVATE nlohmann_json::nlohmann_json snake_compile_options
 )
 
-# Real clock of the WebSocket realization; a library of its own, so that its tests need no WebSocket library
-add_library(orbital_real_time STATIC realizations/orbital_websocket/game_clock.cpp)
+# Real clock and step timer of the WebSocket realization; a library of its own, so that its tests need no WebSocket library
+add_library(orbital_real_time STATIC
+  realizations/orbital_websocket/game_clock.cpp
+  realizations/orbital_websocket/step_timer.cpp
+)
 target_include_directories(orbital_real_time PUBLIC ${PROJECT_SOURCE_DIR}/realizations)
-target_link_libraries(orbital_real_time PRIVATE snake_compile_options)
+target_link_libraries(orbital_real_time PUBLIC domain_orbital asio PRIVATE snake_compile_options)
 
 # Actors of the classic snake
 add_library(classic_actors STATIC
@@ -257,6 +260,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_round_authority.cpp
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_scoring_policy.cpp
+    tests/test_orbital_step_timer.cpp
     tests/test_orbital_timing_assumption.cpp
     tests/test_orbital_transmission_participation_policy.cpp
     tests/test_orbital_transmission_schedule_policy.cpp
