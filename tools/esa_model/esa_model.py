@@ -8,10 +8,10 @@ static and resolved by libclang; a missing reference is no proof of absence. See
 
 import argparse
 import re
-import sys
+from pathlib import Path
 from typing import NamedTuple
 
-from extraction import ANONYMOUS_NAMESPACE, ROLES, ROOT_NAMESPACE, STATE_TYPE, load_facts
+from extraction import ANONYMOUS_NAMESPACE, REPO, ROLES, ROOT_NAMESPACE, STATE_TYPE, load_facts, run, source_line
 
 LABEL_WIDTH = len("SEMANTIC-ARTIFACT") + 1  # labels such as APPLIES, SITE, NEXT pad to it
 
@@ -28,6 +28,7 @@ class Model:
         self.namespaces = facts["namespaces"]
         self.references = facts["references"]
         self.state_fields = facts["state_fields"]
+        self.call_graph = CallGraph(facts)
 
     def declaration_of(self, namespace):
         """The declared namespace that is namespace or encloses it most closely, or None for vocabulary"""
@@ -64,6 +65,52 @@ class Model:
             raise SystemExit(f"no semantic artifact named {name}; the semantic-artifacts command lists them")
         qualified = sorted(m if "::" in m else f"::{m}" for m in matches)
         raise SystemExit(f"{name} is ambiguous: {', '.join(qualified)}")
+
+
+class CallGraph:
+    """The project's functions and what their bodies call, pass on, or call without a function libclang can name"""
+
+    def __init__(self, facts):
+        self.declared = {}  # usr -> every declaration of the function, its definition among them
+        for function in facts["functions"]:
+            self.declared.setdefault(function["usr"], []).append(function)
+        self.body = {}  # usr of the caller -> its calls and unresolved calls in source order
+        for call in [*facts["calls"], *facts["unresolved_calls"]]:
+            if call.get("callee") is None or call["callee"] in self.declared:
+                self.body.setdefault(call["caller"], []).append(call)
+        for calls in self.body.values():
+            calls.sort(key=lambda c: (c["file"], c["line"], c.get("column", 0)))
+        self.parse_errors = facts["parse_errors"]
+
+    def function(self, usr):
+        """The definition, or a declaration where the project defines none, as for a pure virtual function"""
+        declarations = self.declared[usr]
+        return next((d for d in declarations if d["definition"]), declarations[0])
+
+    def calls(self, usr):
+        return self.body.get(usr, [])
+
+    def named(self, name):
+        """The functions of that name or of a qualified one ending in it, several for overloads. Functions of tests
+        count only where nothing else has the name."""
+        name = name.removeprefix(f"{ROOT_NAMESPACE}::").removeprefix("::")
+        functions = map(self.function, self.declared)
+        found = [f for f in functions if f"::{plain_name(f['name'])}".endswith(f"::{name}")]
+        found = [f for f in found if not is_test_code(f)] or found
+        exact = [f for f in found if plain_name(f["name"]) == name]
+        return sorted(exact or found, key=lambda f: (f["file"], f["line"]))
+
+
+def plain_name(name):
+    return name.replace(f"{ANONYMOUS_NAMESPACE}::", "")
+
+
+def is_semantic_artifact_code(item):
+    return item["file"].startswith("semantic_artifacts/")
+
+
+def is_test_code(item):
+    return item["file"].startswith("tests/")
 
 
 RELATIONS = {  # relation: its reverse
@@ -167,6 +214,57 @@ def reached_through(model, artifact):
     ]
 
 
+def public_functions(model, artifact):
+    """The functions a semantic artifact's headers offer, in their order"""
+    found = {}
+    for usr, declarations in model.call_graph.declared.items():
+        for d in declarations:
+            in_header = d["file"].startswith("semantic_artifacts/include/")
+            is_operator = d["name"].split("::")[-1].startswith("operator")
+            if in_header and d["public"] and not is_operator and model.declaration_of(d["namespace"]) == artifact:
+                found[usr] = (d["file"], d["line"])
+    return [model.call_graph.function(usr) for usr in sorted(found, key=found.get)]
+
+
+class CallTreeEntry(NamedTuple):
+    level: int
+    kind: str  # root, call, passed or unresolved
+    function: dict  # the callee, None for an unresolved call
+    call: dict  # None for a root
+    hidden_calls: int  # calls below that the tree leaves out
+
+
+def call_tree(model, roots, depth):
+    """The calls below roots, down to depth. The tree ends at a function of another semantic artifact: how that one
+    reaches its answer is a question of its own. It ends too at the domain-free helpers semantic artifacts take from
+    include/, whose names and tests state what they guarantee. A function met again expands only where more levels fit
+    below it."""
+    graph = model.call_graph
+    expanded = {}  # usr -> the highest level where the function was expanded
+    entries = []
+
+    def visit(function, level, kind, call, caller_artifact):
+        enters_helper = call is not None and is_semantic_artifact_code(call) and function["file"].startswith("include/")
+        artifact = model.declaration_of(function["namespace"])
+        enters_other = call is not None and artifact is not None and artifact != caller_artifact
+        calls = graph.calls(function["usr"])
+        ends_here = enters_other or enters_helper
+        expand = level < depth and not ends_here and level < expanded.get(function["usr"], depth)
+        entries.append(CallTreeEntry(level, kind, function, call, 0 if expand else len(calls)))
+        if not expand:
+            return
+        expanded[function["usr"]] = level
+        for below in calls:
+            if below.get("callee") is None:
+                entries.append(CallTreeEntry(level + 1, "unresolved", None, below, 0))
+            else:
+                visit(graph.function(below["callee"]), level + 1, below["kind"], below, artifact)
+
+    for root in roots:
+        visit(root, 0, "root", None, None)
+    return entries
+
+
 # --- commands -------------------------------------------------------------------------------------------------------
 
 
@@ -266,6 +364,104 @@ def print_context(model, arguments):
     print("\n".join(context_lines(model, model.resolve(arguments.semantic_artifact))))
 
 
+CHARACTERS_PER_TOKEN = 4  # roughly, for code and names
+
+
+def fits(lines, max_tokens):
+    return len("\n".join(lines)) <= max_tokens * CHARACTERS_PER_TOKEN
+
+
+def head_line():
+    """The revision an answer holds for"""
+    changed = run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"])
+    revision = run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"])
+    return f"{'HEAD':<{LABEL_WIDTH}} {revision}{', uncommitted changes included' if changed else ''}"
+
+
+def parse_error_lines(model):
+    return [f"{'NOT-PARSED':<{LABEL_WIDTH}} {error}" for error in model.call_graph.parse_errors.values()]
+
+
+def short_file_names(files):
+    """File names for locations; the whole path where two files share a name"""
+    names = [Path(f).name for f in files]
+    return {f: Path(f).name if names.count(Path(f).name) == 1 else f for f in files}
+
+
+def function_text(model, function, artifact):
+    """Result, name and parameters; the name is relative to artifact for its own functions and qualified for others"""
+    name = plain_name(function["name"])
+    if artifact is not None and model.declaration_of(function["namespace"]) == artifact:
+        name = name.removeprefix(f"{artifact}::")
+    result = f"{function['result']} " if function["result"] else ""
+    return f"{result}{name}({function['parameters']})"
+
+
+def call_tree_lines(model, entries):
+    files = sorted({(e.function or e.call)["file"] for e in entries})
+    short = short_file_names(files)
+    artifacts = []  # per level, the semantic artifact of the last function there
+    lines = []
+    for entry in entries:
+        indent = "  " * entry.level
+        place = entry.function or entry.call
+        at = f"{short[place['file']]}:{place['line']}"
+        if entry.kind == "unresolved":
+            lines.append(f"{indent}UNRESOLVED {at}  {source_line(entry.call)}")
+            continue
+        artifact = model.declaration_of(entry.function["namespace"])
+        artifacts[entry.level :] = [artifact]
+        text = function_text(model, entry.function, artifacts[entry.level - 1] if entry.level else None)
+        passed = "passes " if entry.kind == "passed" else ""
+        hidden = f"  +{entry.hidden_calls} calls" if entry.hidden_calls else ""
+        lines.append(f"{indent}{passed}{text}  {at}{hidden}")
+    return lines + [f"{'FILE':<{LABEL_WIDTH}} {f}" for f in files]
+
+
+def call_tree_within_budget(model, roots, depth, max_tokens):
+    """Lines of the deepest call tree that fits, cut at its end if even the roots alone do not, and what is left out"""
+    for fitting_depth in range(depth, -1, -1):
+        entries = call_tree(model, roots, fitting_depth)
+        if fits(call_tree_lines(model, entries), max_tokens):
+            break
+    shown = entries
+    while shown and not fits(call_tree_lines(model, shown), max_tokens):
+        shown = shown[:-1]
+    omitted = []
+    if fitting_depth < depth:
+        omitted.append(f"{'OMITTED':<{LABEL_WIDTH}} levels below {fitting_depth}: ask for one of the functions")
+    if len(shown) < len(entries):
+        omitted.append(f"{'OMITTED':<{LABEL_WIDTH}} {len(entries) - len(shown)} more functions: raise --max-tokens")
+    return call_tree_lines(model, shown) + omitted
+
+
+def call_tree_roots(model, symbol):
+    """The public functions of the semantic artifact of that name, or else the functions of that name"""
+    if any(artifact.split("::")[-1] == symbol.split("::")[-1] for artifact in model.declarations):
+        return public_functions(model, model.resolve(symbol))
+    functions = model.call_graph.named(symbol)
+    if not functions:
+        raise SystemExit(f"no semantic artifact or function named {symbol}")
+    names = sorted({plain_name(f["name"]) for f in functions})
+    if len(names) > 1:
+        raise SystemExit(f"{symbol} is ambiguous: {', '.join(names)}")
+    return functions
+
+
+def print_call_tree(model, arguments):
+    roots = call_tree_roots(model, arguments.symbol)
+    lines = call_tree_within_budget(model, roots, arguments.depth, arguments.max_tokens)
+    if not roots:
+        declaration = model.declarations[model.resolve(arguments.symbol)]
+        lines = [f"{'NONE':<{LABEL_WIDTH}} no public functions, only types or constants: {location(declaration)}"]
+    limits = "conditions, repetition and state invariants; a missing call is no proof of absence"
+    print("\n".join([head_line(), *parse_error_lines(model), *lines, f"{'NOT-SHOWN':<{LABEL_WIDTH}} {limits}"]))
+
+
+def add_budget_argument(command):
+    command.add_argument("--max-tokens", type=int, default=2000, help="rough size limit of the answer (default 2000)")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--refresh", action="store_true", help="extract again even if the facts are up to date")
@@ -284,11 +480,15 @@ def main(argv=None):
     context = commands.add_parser("context", help="a semantic artifact's statement, dependencies and composition sites")
     context.add_argument("semantic_artifact", metavar="semantic-artifact")
     context.set_defaults(run=print_context)
+    calltree = commands.add_parser("calltree", help="signatures of a function and what it calls, level by level")
+    calltree.add_argument("symbol", help="a function, or a semantic artifact for all its public functions")
+    calltree.add_argument("--depth", type=int, default=1, help="levels of calls below the function (default 1)")
+    add_budget_argument(calltree)
+    calltree.set_defaults(run=print_call_tree)
     arguments = parser.parse_args(argv)
     model = Model(load_facts(arguments.refresh))
     arguments.run(model, arguments)
 
 
 if __name__ == "__main__":
-    sys.setrecursionlimit(10000)
     main()
