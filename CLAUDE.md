@@ -22,7 +22,7 @@ target instead of a progress line per file (a full build drops from ~25 KB to ~0
 ```bash
 ./build/snake_actors      # Run main application
 ./build/test_snake        # Run tests (about 1 s)
-./build/test_orbital_conformance  # Run Orbital conformance runs (about 30 s)
+ctest --test-dir build -j10 --output-on-failure  # Run all tests, conformance runs included, in parallel (about 35 s)
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
@@ -34,7 +34,7 @@ target instead of a progress line per file (a full build drops from ~25 KB to ~0
 cmake -S . -B build -DSNAKE_BUILD_TESTS=ON
 cmake --build build
 ./build/test_snake
-./build/test_orbital_conformance
+ctest --test-dir build -j10 --output-on-failure
 
 # Run specific test
 ./build/test_snake --gtest_filter=TestName.*
@@ -45,8 +45,8 @@ GTEST_BRIEF=0 ./build/test_snake
 
 - `test_snake` holds every test except the conformance runs; run it after each change.
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
-  Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR;
-  CI runs both.
+  Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
+  through `ctest -j10`, which runs all tests in half the time the executable alone takes; CI runs both executables.
 - Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
   If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
 
