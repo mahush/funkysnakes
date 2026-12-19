@@ -52,7 +52,8 @@ Scoring Policy beside `orbital::scoring_policy`.
   look in review.
 - References are static and resolved by libclang. A missing reference is no proof of absence; references inside
   templates that are never instantiated and in macros may be missing.
-- Only the translation units of `semantic_artifacts/` are read, not the realizations, front ends or tests.
+- The queries about semantic artifacts use the translation units of `semantic_artifacts/` only, not the realizations,
+  front ends or tests. The facts about functions and their calls cover all of them.
 
 ## Tests
 
