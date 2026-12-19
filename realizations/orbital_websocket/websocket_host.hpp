@@ -44,13 +44,16 @@ class WebSocketHost {
    * @param random_int_fn Random number source the owners draw from
    * @param clock Host game clock, the one the phones read
    * @param last_step The last step the timer fires for; the round's last one plays the whole game
+   * @param step_clock_ahead An integration fault, for showing that a comparison reveals one: the steps read the host
+   *                         game clock this much ahead of the clock the game started with; zero in a correct host
    * @throws std::runtime_error if the host cannot accept connections
    */
   WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_screen,
                 const std::vector<PlayerId>& players,
                 RandomIntGeneratorFn random_int_fn,
                 const GameClock& clock,
-                StepId last_step = pacing_policy::LAST_STEP);
+                StepId last_step = pacing_policy::LAST_STEP,
+                std::chrono::milliseconds step_clock_ahead = std::chrono::milliseconds{0});
   ~WebSocketHost();
 
   WebSocketHost(const WebSocketHost&) = delete;

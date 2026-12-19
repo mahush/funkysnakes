@@ -3,6 +3,7 @@
 #include <ixwebsocket/IXWebSocket.h>
 
 #include <chrono>
+#include <thread>
 #include <utility>
 #include <variant>
 
@@ -31,16 +32,19 @@ std::string addressOf(std::uint16_t port, const PlayerId& player) {
 // The WebSocket library: holds the connection and posts what happens on it to the io_context
 class LinkClient::WebSocket {
  public:
-  WebSocket(LinkClient& client, const std::string& address) {
+  WebSocket(LinkClient& client, const std::string& address, std::chrono::milliseconds first_message_delay)
+      : pending_delay_{first_message_delay} {
     socket_.setUrl(address);
     socket_.setMaxMessageSize(MAX_TEXT_BYTES);
     socket_.disableAutomaticReconnection();
-    socket_.setOnMessageCallback([&client](const ix::WebSocketMessagePtr& message) {
+    socket_.setOnMessageCallback([this, &client](const ix::WebSocketMessagePtr& message) {
       switch (message->type) {
         case ix::WebSocketMessageType::Open:
           asio::post(client.io_context_, [&client] { client.connected_ = true; });
           break;
         case ix::WebSocketMessageType::Message:
+          // Holds up the library's thread, so later messages keep their place behind this one
+          std::this_thread::sleep_for(std::exchange(pending_delay_, std::chrono::milliseconds{0}));
           asio::post(client.io_context_, [&client, text = message->str] { client.receive(text); });
           break;
         case ix::WebSocketMessageType::Error:
@@ -68,6 +72,7 @@ class LinkClient::WebSocket {
   void stop() { socket_.stop(); }
 
  private:
+  std::chrono::milliseconds pending_delay_;  // Of the next message; used by the library's thread only
   ix::WebSocket socket_;
 };
 
@@ -75,11 +80,12 @@ LinkClient::LinkClient(asio::io_context& io_context,
                        const GameClock& clock,
                        std::uint16_t port,
                        const PlayerId& player,
-                       ReceiveFn receive_fn)
+                       ReceiveFn receive_fn,
+                       std::chrono::milliseconds first_message_delay)
     : io_context_{io_context},
       clock_{clock},
       receive_fn_{std::move(receive_fn)},
-      web_socket_{std::make_unique<WebSocket>(*this, addressOf(port, player))} {}
+      web_socket_{std::make_unique<WebSocket>(*this, addressOf(port, player), first_message_delay)} {}
 
 LinkClient::~LinkClient() { stop(); }
 

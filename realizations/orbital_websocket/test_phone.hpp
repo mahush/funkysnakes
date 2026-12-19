@@ -43,12 +43,14 @@ class TestPhone {
    * @param port The host's port
    * @param clock Host game clock
    * @param last_step The last step the timer fires for; the round's last one plays the whole game
+   * @param first_message_delay A fault of the link (LinkClient)
    */
   TestPhone(const PlayerId& player,
             game_boundary::PlayersEndOutbound& players_side,
             std::uint16_t port,
             const GameClock& clock,
-            StepId last_step = pacing_policy::LAST_STEP);
+            StepId last_step = pacing_policy::LAST_STEP,
+            std::chrono::milliseconds first_message_delay = std::chrono::milliseconds{0});
   ~TestPhone();
 
   TestPhone(const TestPhone&) = delete;

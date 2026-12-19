@@ -40,7 +40,8 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
                              const std::vector<PlayerId>& players,
                              RandomIntGeneratorFn random_int_fn,
                              const GameClock& clock,
-                             StepId last_step)
+                             StepId last_step,
+                             milliseconds step_clock_ahead)
     : clock_{clock}, last_step_{last_step} {
   placement_link::HostToPhoneByPlayer phones;
   for (const PlayerId& player : players) {
@@ -49,8 +50,9 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
   }
   composition_ =
       std::make_unique<placements::HostComposition>(shared_screen, std::move(phones), std::move(random_int_fn));
-  step_timer_ = std::make_unique<StepTimer>(
-      thread_.ioContext(), clock_, [this](milliseconds now) { composition_->runDueSteps(now); });
+  step_timer_ = std::make_unique<StepTimer>(thread_.ioContext(), clock_, [this, step_clock_ahead](milliseconds now) {
+    composition_->runDueSteps(now + step_clock_ahead);
+  });
   link_server_ = std::make_unique<LinkServer>(
       thread_.ioContext(), clock_, players, [this](const PhoneToHostMessage& message) { receive(message); });
   thread_.start();

@@ -126,6 +126,36 @@ INSTANTIATE_TEST_SUITE_P(ScriptedGames,
                          ::testing::Values(makeEventfulGame(), makeConcludedGame()),
                          [](const ::testing::TestParamInfo<ScriptedGame>& info) { return info.param.name; });
 
+/// @subsection faults
+///
+/// A test that passes shows something only if it can fail. Both games last a second and need no taps.
+
+TEST(OrbitalRealTimeFaults, ReportDelayedMessageAsLate) {
+  // When: the start of the game takes longer than the transmission window to reach the phones
+  Faults faults;
+  faults.start_delay = milliseconds{300};
+  const RealTimeRun run = playInRealTime(Inputs{ROUND, 1, {}, milliseconds{1100}}, faults);
+
+  // Then: every message arrived in order, and the violation names the late one
+  EXPECT_EQ(joinedLines(deliveryViolations(run.diagnosis)), "");
+  const std::string violations = joinedLines(timingViolations(run.diagnosis));
+  EXPECT_NE(violations.find("broke the Timing Assumption: host to Player "), std::string::npos) << violations;
+  EXPECT_NE(violations.find(R"("type":"gameStarted")"), std::string::npos) << violations;
+}
+
+TEST(OrbitalRealTimeFaults, ReportHostSteppingAheadOfPhonesAsDivergence) {
+  // When: the host's steps run one step ahead of the t0 it gave the phones
+  Faults faults;
+  faults.step_clock_ahead = pacing_policy::STEP_INTERVAL;
+  const RealTimeRun run = playInRealTime(Inputs{ROUND, 1, {}, milliseconds{1100}}, faults);
+  const Observations reference = conformance::simulateDomainExecution(run.recorded_inputs);
+
+  // Then: nothing was lost or late, and the game is another than the Domain Application's
+  EXPECT_EQ(joinedLines(deliveryViolations(run.diagnosis)), "");
+  EXPECT_EQ(joinedLines(timingViolations(run.diagnosis)), "");
+  EXPECT_FALSE(conformance::compare(reference, run.observations).agrees());
+}
+
 }  // namespace websocket
 }  // namespace orbital
 }  // namespace snake

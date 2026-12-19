@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #include "orbital_conformance/observations.hpp"
 #include "orbital_conformance/run_inputs.hpp"
 #include "orbital_websocket/run_diagnosis.hpp"
@@ -28,6 +30,15 @@ struct RealTimeRun {
 };
 
 /**
+ * @brief What is wrong with a run on purpose, for showing that the checks and the comparison reveal it; nothing by
+ *        default
+ */
+struct Faults {
+  std::chrono::milliseconds step_clock_ahead{0};  // The host's steps read the game clock this much ahead
+  std::chrono::milliseconds start_delay{0};       // The start of the game reaches every phone this much late
+};
+
+/**
  * @brief Play a script in real time, which takes as long as the game lasts
  *
  * Admitted input: a script in which the taps and the end lie well inside their steps, so that they stay in them when
@@ -39,7 +50,7 @@ struct RealTimeRun {
  * @throws std::invalid_argument if a tap is of a player outside playersOfRun()
  * @throws std::runtime_error if the phones cannot connect or the game does not start
  */
-RealTimeRun playInRealTime(const conformance::Inputs& script);
+RealTimeRun playInRealTime(const conformance::Inputs& script, const Faults& faults = {});
 
 }  // namespace websocket
 }  // namespace orbital
