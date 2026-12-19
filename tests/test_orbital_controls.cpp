@@ -3,7 +3,6 @@
 #include <gtest/gtest.h>
 
 #include <optional>
-#include <tuple>
 #include <variant>
 
 #include "snake/orbital_controls.hpp"
@@ -15,12 +14,15 @@ namespace {
 using orbital::FoodId;
 using orbital::game_boundary::FoodView;
 using orbital::game_boundary::Submit;
-using orbital_controls::Cursors;
 using orbital_controls::Intent;
+using orbital_controls::PerPlayerFoodViews;
 
-const Board BOARD{20, 10};
-
-Cursors makeStartCursors() { return Cursors{{PLAYER_A, Point{4, 2}}, {PLAYER_B, Point{4, 7}}}; }
+// A food view per player that differs in where food 3 lies; no food holds any id but 0, 3 and 6
+PerPlayerFoodViews makePerPlayerFoodViews() {
+  return PerPlayerFoodViews{
+      {PLAYER_A, FoodView{{{FoodId{0}, Point{1, 1}}, {FoodId{3}, Point{4, 2}}, {FoodId{6}, Point{9, 9}}}}},
+      {PLAYER_B, FoodView{{{FoodId{0}, Point{1, 1}}, {FoodId{3}, Point{8, 7}}, {FoodId{6}, Point{9, 9}}}}}};
+}
 
 }  // namespace
 
@@ -45,74 +47,50 @@ TEST(OrbitalControls, LooksUpNoPositionOfIdNoFoodHolds) {
 }
 
 /// @section orbital_controls::interpretKey
-/// @subsection cursor moves
+/// @subsection food ids
 
-struct CursorMoveCase {
+struct FoodIdKeyCase {
   Key key;
   PlayerId player;
-  Point expected;
+  Point target;
 };
 
-class OrbitalControlsCursorMove : public ::testing::TestWithParam<CursorMoveCase> {};
+class OrbitalControlsFoodIdKey : public ::testing::TestWithParam<FoodIdKeyCase> {};
 
-TEST_P(OrbitalControlsCursorMove, MovesOwnCursorOnlyWithoutIntent) {
-  // When: a movement key is pressed
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), GetParam().key);
+TEST_P(OrbitalControlsFoodIdKey, SubmitsPositionOfFoodInOwnView) {
+  // When: a key standing for the id of a food is pressed
+  const std::optional<Intent> intent = orbital_controls::interpretKey(makePerPlayerFoodViews(), GetParam().key);
 
-  // Then: only that player's cursor moved, and nothing else is asked for
-  Cursors expected = makeStartCursors();
-  expected[GetParam().player] = GetParam().expected;
-  EXPECT_EQ(cursors, expected);
-  EXPECT_FALSE(intent.has_value());
+  // Then: the key's player submits the position that food has in their view
+  ASSERT_TRUE(intent.has_value());
+  const Submit& submit = std::get<Submit>(*intent);
+  EXPECT_EQ(submit.player, GetParam().player);
+  EXPECT_EQ(submit.target, GetParam().target);
 }
 
 INSTANTIATE_TEST_SUITE_P(OrbitalControls,
-                         OrbitalControlsCursorMove,
-                         ::testing::Values(CursorMoveCase{Key{'w'}, PLAYER_A, Point{4, 1}},
-                                           CursorMoveCase{Key{'s'}, PLAYER_A, Point{4, 3}},
-                                           CursorMoveCase{Key{'a'}, PLAYER_A, Point{3, 2}},
-                                           CursorMoveCase{Key{'d'}, PLAYER_A, Point{5, 2}},
-                                           CursorMoveCase{Key{SpecialKey::ARROW_UP}, PLAYER_B, Point{4, 6}},
-                                           CursorMoveCase{Key{SpecialKey::ARROW_DOWN}, PLAYER_B, Point{4, 8}},
-                                           CursorMoveCase{Key{SpecialKey::ARROW_LEFT}, PLAYER_B, Point{3, 7}},
-                                           CursorMoveCase{Key{SpecialKey::ARROW_RIGHT}, PLAYER_B, Point{5, 7}}));
+                         OrbitalControlsFoodIdKey,
+                         ::testing::Values(FoodIdKeyCase{Key{'0'}, PLAYER_A, Point{1, 1}},
+                                           FoodIdKeyCase{Key{'3'}, PLAYER_A, Point{4, 2}},
+                                           FoodIdKeyCase{Key{'p'}, PLAYER_B, Point{1, 1}},
+                                           FoodIdKeyCase{Key{'e'}, PLAYER_B, Point{8, 7}},
+                                           FoodIdKeyCase{Key{'y'}, PLAYER_B, Point{9, 9}},
+                                           FoodIdKeyCase{Key{'z'}, PLAYER_B, Point{9, 9}}));
 
-/// @brief The cursor wraps at the board edges like the snakes do
-TEST(OrbitalControls, WrapsCursorAtBoardEdge) {
-  // When: A's cursor at the top row moves up
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, Cursors{{PLAYER_A, Point{4, 0}}}, Key{'w'});
+/// @brief A player who enters the id of a food just eaten orders nothing, rather than another food
+TEST(OrbitalControls, SubmitsNothingForIdNoFoodHolds) {
+  // When: A enters an id no food holds
+  const std::optional<Intent> intent = orbital_controls::interpretKey(makePerPlayerFoodViews(), Key{'5'});
 
-  // Then: it appears in the bottom row
-  EXPECT_EQ(cursors.at(PLAYER_A), (Point{4, 9}));
+  // Then: nothing is asked for
+  EXPECT_FALSE(intent.has_value());
 }
 
-/// @subsection intents
-
-TEST(OrbitalControls, SubmitsCursorPositionOfPlayerA) {
-  // When: A presses the submit key
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), Key{'e'});
-
-  // Then: A submits the position of their cursor
-  ASSERT_TRUE(intent.has_value());
-  const Submit& submit = std::get<Submit>(*intent);
-  EXPECT_EQ(submit.player, PLAYER_A);
-  EXPECT_EQ(submit.target, (Point{4, 2}));
-}
-
-TEST(OrbitalControls, SubmitsCursorPositionOfPlayerB) {
-  // When: B presses Enter
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), Key{'\n'});
-
-  // Then: B submits the position of their cursor
-  ASSERT_TRUE(intent.has_value());
-  const Submit& submit = std::get<Submit>(*intent);
-  EXPECT_EQ(submit.player, PLAYER_B);
-  EXPECT_EQ(submit.target, (Point{4, 7}));
-}
+/// @subsection other intents
 
 TEST(OrbitalControls, AsksForNewGame) {
   // When: 'n' is pressed
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), Key{'n'});
+  const std::optional<Intent> intent = orbital_controls::interpretKey(makePerPlayerFoodViews(), Key{'n'});
 
   // Then: a new game is asked for
   ASSERT_TRUE(intent.has_value());
@@ -120,8 +98,8 @@ TEST(OrbitalControls, AsksForNewGame) {
 }
 
 TEST(OrbitalControls, AsksToQuit) {
-  // When: 'q' is pressed
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), Key{'q'});
+  // When: Esc is pressed
+  const std::optional<Intent> intent = orbital_controls::interpretKey(makePerPlayerFoodViews(), Key{ESCAPE});
 
   // Then: quitting is asked for
   ASSERT_TRUE(intent.has_value());
@@ -130,10 +108,9 @@ TEST(OrbitalControls, AsksToQuit) {
 
 TEST(OrbitalControls, IgnoresUnboundKey) {
   // When: an unbound key is pressed
-  auto [cursors, intent] = orbital_controls::interpretKey(BOARD, makeStartCursors(), Key{'x'});
+  const std::optional<Intent> intent = orbital_controls::interpretKey(makePerPlayerFoodViews(), Key{'x'});
 
-  // Then: nothing changes and nothing is asked for
-  EXPECT_EQ(cursors, makeStartCursors());
+  // Then: nothing is asked for
   EXPECT_FALSE(intent.has_value());
 }
 

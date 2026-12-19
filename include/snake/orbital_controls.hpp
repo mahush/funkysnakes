@@ -2,7 +2,6 @@
 
 #include <map>
 #include <optional>
-#include <tuple>
 #include <variant>
 
 #include "domain/common/game_primitives.hpp"
@@ -17,25 +16,17 @@ namespace orbital_controls {
 /**
  * Orbital Controls - keyboard input of the Orbital Orders terminal shell
  *
- * Imperative-shell helper without game meaning: each player moves a cursor over the board and
- * submits its position as an order target.
- *   Player A: w/a/s/d move the cursor, e submits
- *   Player B: arrow keys move the cursor, Enter submits
- *   n starts a new game, q quits
+ * Imperative-shell helper without game meaning: each player enters the id of a food, as the shared screen shows it,
+ * and submits that food's position as an order target.
+ *   Player A: the digits 1 to 9 and 0
+ *   Player B: the letters q to p, each for the digit above it; y and z both stand for 6, as keyboards swap them
+ *   n starts a new game, Esc quits
  */
 
 /**
- * @brief The cursor position of each player
+ * @brief The food view of each player's side
  */
-using Cursors = std::map<PlayerId, Point>;
-
-/**
- * @brief Cursors at the start of a game: each player's cursor on their own snake's head
- *
- * @param views Views of a started game
- * @return Cursor per player
- */
-Cursors makeCursors(const orbital::game_boundary::Views& views);
+using PerPlayerFoodViews = std::map<PlayerId, orbital::game_boundary::FoodView>;
 
 /**
  * @brief Position of the food a view knows by an id
@@ -57,19 +48,18 @@ struct NewGame {};
 struct Quit {};
 
 /**
- * @brief What a key asks the shell to do besides moving a cursor
+ * @brief What a key asks the shell to do
  */
 using Intent = std::variant<orbital::game_boundary::Submit, NewGame, Quit>;
 
 /**
  * @brief Interpret a key
  *
- * @param board Board the cursors move on; they wrap at its edges like the snakes
- * @param cursors Cursors before the key
+ * @param per_player_food_views What each player can name by id, with one view for every player
  * @param key The pressed key
- * @return Tuple of (cursors after the key, intent of the key if any)
+ * @return Intent of the key; nothing for an unbound key and for an id that names no food in the player's view
  */
-std::tuple<Cursors, std::optional<Intent>> interpretKey(const Board& board, Cursors cursors, const Key& key);
+std::optional<Intent> interpretKey(const PerPlayerFoodViews& per_player_food_views, const Key& key);
 
 }  // namespace orbital_controls
 }  // namespace snake

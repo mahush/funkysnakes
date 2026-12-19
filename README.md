@@ -205,9 +205,10 @@ cmake --build build
 ./build/snake_actors
 
 # Play Orbital Orders in the terminal (two players on one keyboard)
-#   Player A: w/a/s/d move the target cursor, e sends the order
-#   Player B: arrow keys move the target cursor, Enter sends the order
-#   n starts a new game, q quits
+#   Enter the id shown on a food to order your snake there
+#   Player A: the digits 1 to 0
+#   Player B: the letters q to p, each for the digit above it
+#   n starts a new game, Esc quits
 ./build/orbital_snake
 
 # Print traces of the Orbital Orders domain histories (no platform needed)

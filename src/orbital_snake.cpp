@@ -15,7 +15,6 @@
 #include <streambuf>
 #include <string>
 #include <thread>
-#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -35,7 +34,6 @@ namespace {
 
 using snake::Key;
 using snake::RandomIntGeneratorFn;
-using snake::SpecialKey;
 namespace orbital = snake::orbital;
 namespace orbital_controls = snake::orbital_controls;
 namespace orbital_frame = snake::orbital_frame;
@@ -151,20 +149,8 @@ struct HandoverFlash {
 
 // Key of a terminal event, if the shell has a use for it
 std::optional<Key> tryKey(const ftxui::Event& event) {
-  if (event == ftxui::Event::ArrowUp) {
-    return Key{SpecialKey::ARROW_UP};
-  }
-  if (event == ftxui::Event::ArrowDown) {
-    return Key{SpecialKey::ARROW_DOWN};
-  }
-  if (event == ftxui::Event::ArrowLeft) {
-    return Key{SpecialKey::ARROW_LEFT};
-  }
-  if (event == ftxui::Event::ArrowRight) {
-    return Key{SpecialKey::ARROW_RIGHT};
-  }
-  if (event == ftxui::Event::Return) {
-    return Key{'\n'};
+  if (event == ftxui::Event::Escape) {
+    return Key{snake::ESCAPE};
   }
   if (event.is_character() && event.character().size() == 1) {
     return Key{event.character().front()};
@@ -195,15 +181,13 @@ int main() {
     game->start(app::Start{snake::PLAYER_A, orbital::RoundId{++round}});
   };
   start_new_game();
-  orbital_controls::Cursors cursors = orbital_controls::makeCursors(shared_screen.views());
 
   const NulDroppingCout nul_dropping_cout;  // Outlives the screen, which writes on teardown too
   auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
   std::map<snake::PlayerId, HandoverFlash> flashes;
   auto on_key = [&](const Key& key) {
-    auto [next_cursors, intent] =
-        orbital_controls::interpretKey(shared_screen.views().arena.board, std::move(cursors), key);
-    cursors = std::move(next_cursors);
+    const std::optional<orbital_controls::Intent> intent = orbital_controls::interpretKey(
+        {{snake::PLAYER_A, player_a.foodView()}, {snake::PLAYER_B, player_b.foodView()}}, key);
     if (!intent) {
       return;
     }
@@ -211,7 +195,6 @@ int main() {
       game->submit(*submit);
     } else if (std::holds_alternative<orbital_controls::NewGame>(*intent)) {
       start_new_game();
-      cursors = orbital_controls::makeCursors(shared_screen.views());
       flashes.clear();  // A handover of the previous game does not light up the new one
     } else {
       screen.Exit();
@@ -223,7 +206,7 @@ int main() {
                           for (const auto& [player, flash] : flashes) {
                             flashing[player] = flash.bonus;
                           }
-                          return orbital_view::draw(orbital_frame::build(shared_screen.views(), cursors, flashing));
+                          return orbital_view::draw(orbital_frame::build(shared_screen.views(), {}, flashing));
                         }),
                         [&](const ftxui::Event& event) {
                           if (auto key = tryKey(event)) {

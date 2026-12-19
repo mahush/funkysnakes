@@ -11,4 +11,7 @@ enum class SpecialKey { ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT };
 // Represents a logical key after parsing escape sequences
 using Key = std::variant<char, SpecialKey>;
 
+// Character the Escape key sends
+inline constexpr char ESCAPE = '\x1b';
+
 }  // namespace snake
