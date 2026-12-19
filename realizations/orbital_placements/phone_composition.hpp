@@ -12,11 +12,11 @@
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/round_authority.hpp"
-#include "orbital_loopback/placement_link.hpp"
+#include "orbital_placements/placement_link.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 /**
  * Phone composition - one player's device: the player's Order Selection Authority, whose facts it routes as the Domain
@@ -173,6 +173,6 @@ class PhoneComposition {
   bool reporting_{false};      // Whether inputs are being taken, reported and forwarded
 };
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

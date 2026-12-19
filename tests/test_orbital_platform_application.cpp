@@ -16,10 +16,12 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+namespace placement_link = placements::placement_link;
 using game_boundary::SubmissionRejected;
 using game_boundary::SubmissionRejectionReason;
 using placement_link::GameStarted;
 using placement_link::LinkMessage;
+using placements::Record;
 using std::chrono::milliseconds;
 
 namespace {

@@ -1,4 +1,4 @@
-#include "orbital_loopback/host_composition.hpp"
+#include "orbital_placements/host_composition.hpp"
 
 #include <iterator>
 #include <stdexcept>
@@ -15,7 +15,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 namespace {
 
@@ -420,6 +420,6 @@ void HostComposition::take(Input input) {
   reporting_ = false;
 }
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

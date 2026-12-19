@@ -122,8 +122,8 @@ target_compile_options(orbital_domain_runner PRIVATE
 set(ORBITAL_LOOPBACK_SOURCES
   realizations/orbital_loopback/comparison.cpp
   realizations/orbital_loopback/observations.cpp
-  realizations/orbital_loopback/host_composition.cpp
-  realizations/orbital_loopback/phone_composition.cpp
+  realizations/orbital_placements/host_composition.cpp
+  realizations/orbital_placements/phone_composition.cpp
   realizations/orbital_loopback/platform_application.cpp
   realizations/orbital_loopback/run_inputs.cpp
   realizations/orbital_loopback/loopback_platform_simulation.cpp
@@ -239,14 +239,14 @@ if(SNAKE_BUILD_TESTS)
     semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
     tests/test_orbital_phone_composition.cpp
     tests/test_orbital_platform_application.cpp
-    realizations/orbital_loopback/phone_composition.cpp
+    realizations/orbital_placements/phone_composition.cpp
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
     tests/test_orbital_loopback_observations.cpp
     tests/test_orbital_loopback_comparison.cpp
     tests/test_orbital_loopback_event_queue.cpp
     tests/test_orbital_loopback_uniform_int.cpp
-    realizations/orbital_loopback/host_composition.cpp
+    realizations/orbital_placements/host_composition.cpp
     realizations/orbital_loopback/observations.cpp
     realizations/orbital_loopback/platform_application.cpp
     realizations/orbital_loopback/run_inputs.cpp

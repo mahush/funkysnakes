@@ -248,11 +248,11 @@ std::string describe(const game_boundary::FoodView& view) {
   return food;
 }
 
-std::string describe(const SubmissionReceipt& receipt) {
+std::string describe(const placements::SubmissionReceipt& receipt) {
   return describe(receipt.submitted) + ": " + refusalText(receipt.refusal);
 }
 
-std::string describe(const TransmissionReceipt& receipt) {
+std::string describe(const placements::TransmissionReceipt& receipt) {
   std::string text = describe(receipt.transmitted) + ": " + refusalText(receipt.refusal);
   for (const round_authority::HandoverGranted& handover : receipt.handovers) {
     text += ", " + describe(handover);
@@ -323,12 +323,12 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
   return lines;
 }
 
-std::vector<std::string> describeHostRecord(const Record& host) {
+std::vector<std::string> describeHostRecord(const placements::Record& host) {
   std::vector<std::string> lines;
-  for (const SubmissionReceipt& receipt : host.submission_receipts) {
+  for (const placements::SubmissionReceipt& receipt : host.submission_receipts) {
     lines.push_back(describe(receipt));
   }
-  for (const TransmissionReceipt& receipt : host.receipts) {
+  for (const placements::TransmissionReceipt& receipt : host.receipts) {
     lines.push_back(describe(receipt));
   }
   for (const reception::LateTransmission& late : host.late) {

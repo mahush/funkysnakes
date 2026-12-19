@@ -1,4 +1,4 @@
-// Tests for the host composition of the distributed Orbital realization: driven through its interfaces only (start,
+// Tests for the host composition of a distributed Orbital realization: driven through its interfaces only (start,
 // steps, the devices' forwarded facts), observed through what it reports, tells the devices and records.
 
 #include <gtest/gtest.h>
@@ -16,13 +16,13 @@
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
-#include "orbital_loopback/host_composition.hpp"
+#include "orbital_placements/host_composition.hpp"
 #include "orbital_recording_ends.hpp"
 #include "test_printers.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 using game_boundary::Start;
 using placement_link::GameStarted;
@@ -635,6 +635,6 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfTransmissionBeforeSta
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

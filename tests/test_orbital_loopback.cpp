@@ -13,8 +13,8 @@
 #include "domain/common/snake_authority.hpp"
 #include "domain/orbital/orbital_game_domain_application.hpp"
 #include "domain/orbital/pacing_policy.hpp"
-#include "orbital_loopback/host_composition.hpp"
-#include "orbital_loopback/phone_composition.hpp"
+#include "orbital_placements/host_composition.hpp"
+#include "orbital_placements/phone_composition.hpp"
 #include "orbital_recording_ends.hpp"
 #include "test_printers.hpp"
 
@@ -22,8 +22,11 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+namespace placement_link = placements::placement_link;
 using game_boundary::Start;
 using game_boundary::Views;
+using placements::HostComposition;
+using placements::PhoneComposition;
 using std::chrono::milliseconds;
 
 namespace {

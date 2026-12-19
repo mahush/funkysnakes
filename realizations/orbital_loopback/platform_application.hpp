@@ -10,9 +10,9 @@
 #include "domain/common/random_source.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/game_execution_interface.hpp"
-#include "orbital_loopback/host_composition.hpp"
-#include "orbital_loopback/phone_composition.hpp"
-#include "orbital_loopback/placement_link.hpp"
+#include "orbital_placements/host_composition.hpp"
+#include "orbital_placements/phone_composition.hpp"
+#include "orbital_placements/placement_link.hpp"
 
 namespace snake {
 namespace orbital {
@@ -28,7 +28,7 @@ class LinkTransport {
   /**
    * @brief Carry a message to the other end of its link, where the platform hands it to PlatformApplication::deliver
    */
-  virtual void send(const placement_link::LinkMessage& message) = 0;
+  virtual void send(const placements::placement_link::LinkMessage& message) = 0;
 };
 
 /**
@@ -123,24 +123,24 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
    *
    * @param message A message the application sent through the transport
    */
-  void deliver(const placement_link::LinkMessage& message);
+  void deliver(const placements::placement_link::LinkMessage& message);
 
   /**
    * @brief What the host recorded beside its reports
    */
-  const Record& record() const;
+  const placements::Record& record() const;
 
  private:
   class Uplink;
   class Downlink;
 
   // The player's phone; refuses a player without one
-  PhoneComposition& phoneOf(const PlayerId& player) const;
+  placements::PhoneComposition& phoneOf(const PlayerId& player) const;
 
   std::map<PlayerId, std::unique_ptr<Uplink>> uplinks_;
-  std::map<PlayerId, std::unique_ptr<PhoneComposition>> phones_;
+  std::map<PlayerId, std::unique_ptr<placements::PhoneComposition>> phones_;
   std::map<PlayerId, std::unique_ptr<Downlink>> downlinks_;
-  std::unique_ptr<HostComposition> host_;
+  std::unique_ptr<placements::HostComposition> host_;
   std::chrono::milliseconds host_time_{0};  // Host game clock, moved by elapse
 };
 

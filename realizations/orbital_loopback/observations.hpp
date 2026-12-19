@@ -13,7 +13,7 @@
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/round_authority.hpp"
-#include "orbital_loopback/host_composition.hpp"
+#include "orbital_placements/host_composition.hpp"
 #include "platform/orbital/phone_fact_reception_authority.hpp"
 
 namespace snake {
@@ -216,8 +216,8 @@ std::string describe(round_authority::HandoverProspect prospect);
 std::string describe(const game_boundary::SelectionView& view);
 std::string describe(const game_boundary::HandoverProspectView& view);
 std::string describe(const game_boundary::FoodView& view);
-std::string describe(const SubmissionReceipt& receipt);
-std::string describe(const TransmissionReceipt& receipt);
+std::string describe(const placements::SubmissionReceipt& receipt);
+std::string describe(const placements::TransmissionReceipt& receipt);
 std::string describe(const platform::phone_fact_reception_authority::LateTransmission& late);
 std::string describe(const platform::phone_fact_reception_authority::SupersededTransmission& superseded);
 std::string describe(const platform::phone_fact_reception_authority::DiscardedTransmission& discarded);
@@ -231,7 +231,7 @@ std::vector<std::string> describeTimeline(const Observations& observations);
 /**
  * @brief The host's record, one line per receipt and deviation
  */
-std::vector<std::string> describeHostRecord(const Record& host);
+std::vector<std::string> describeHostRecord(const placements::Record& host);
 
 }  // namespace loopback
 }  // namespace orbital

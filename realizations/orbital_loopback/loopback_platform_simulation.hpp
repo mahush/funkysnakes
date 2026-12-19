@@ -12,8 +12,8 @@
 
 #include "orbital_loopback/event_queue.hpp"
 #include "orbital_loopback/observations.hpp"
-#include "orbital_loopback/placement_link.hpp"
 #include "orbital_loopback/run_inputs.hpp"
+#include "orbital_placements/placement_link.hpp"
 
 namespace snake {
 namespace orbital {
@@ -60,7 +60,8 @@ constexpr std::chrono::milliseconds START_TIME{1000};
  * A run works on its own copy: state the hook holds by value starts afresh in every run, state it shares across copies
  * (e.g. through a shared_ptr) carries over to the next run.
  */
-using LinkDelayFn = std::function<std::optional<std::chrono::milliseconds>(const placement_link::LinkMessage&)>;
+using LinkDelayFn =
+    std::function<std::optional<std::chrono::milliseconds>(const placements::placement_link::LinkMessage&)>;
 
 /**
  * @brief How the timing of a run varies
@@ -92,7 +93,7 @@ bool keepsTimingContract(const Inputs& inputs, const Timing& timing);
  */
 struct LinkId {
   PlayerId phone;
-  placement_link::LinkMessage::Direction direction;
+  placements::placement_link::LinkMessage::Direction direction;
 
   bool operator<(const LinkId& other) const noexcept {
     return std::tie(phone, direction) < std::tie(other.phone, other.direction);
@@ -112,7 +113,7 @@ struct LinkTraffic {
  * @brief What a run of the Platform Application did beside what its ends showed; never compared
  */
 struct PlatformDiagnosis {
-  Record host;                          // What the host recorded beside its reports
+  placements::Record host;              // What the host recorded beside its reports
   std::vector<std::string> link_log;    // When each link message was sent and delivered
   std::map<LinkId, LinkTraffic> links;  // What each link that was given a message carried
 };
