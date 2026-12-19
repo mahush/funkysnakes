@@ -70,9 +70,6 @@ CellGrid buildCells(const Views& views) {
              CellRole::ACTIVE_ROUTE,
              player);
   }
-  for (const Food& food : views.arena.food) {
-    put(cells, food.position, Cell{CellRole::FOOD, std::nullopt, food.id});
-  }
   for (const auto& [player, selection] : views.selections.selections) {
     put(cells, selection.order.target, Cell{CellRole::TARGET, player});
   }
@@ -89,6 +86,10 @@ CellGrid buildCells(const Views& views) {
     put(cells,
         snake_authority::head(snake),
         Cell{snake_authority::alive(snake) ? CellRole::SNAKE_HEAD : CellRole::DEAD_HEAD, player});
+  }
+  // Last, as players order by the id they read on the food
+  for (const Food& food : views.arena.food) {
+    put(cells, food.position, Cell{CellRole::FOOD, std::nullopt, food.id});
   }
   return cells;
 }
