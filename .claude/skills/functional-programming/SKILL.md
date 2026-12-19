@@ -1,11 +1,12 @@
 ---
 name: functional-programming
-description: "Functional programming conventions of this repo: lens/traversal/view naming (over_, view_), with_ decorators, bindFront parameter order, functional helpers that return successors instead of mutating parameters. Load before writing, changing or reviewing state transformations, lenses, views, pipes or functional helpers."
+description: "Functional programming conventions of this repo: lens/traversal/view naming (over_, view_), with_ decorators, bindFront parameter order, functional helpers that return successors instead of mutating parameters. Load before writing, changing or reviewing any code."
 ---
 
 # Functional Programming Conventions
 
-Conventions for the functional core: state transformations, lenses, views, decorators and helpers.
+Conventions for all code, platform code, tests and tools included: state transformations, lenses, views, decorators and
+helpers.
 
 ## Lens & Traversal Naming
 
