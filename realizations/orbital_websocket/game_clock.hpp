@@ -39,7 +39,7 @@ class GameClock {
   RealTime realTimeOf(std::chrono::milliseconds game_time) const;
 
  private:
-  RealTime origin_;
+  const RealTime origin_;
 };
 
 }  // namespace websocket
