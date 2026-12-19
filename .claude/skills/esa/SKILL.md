@@ -26,7 +26,9 @@ listed is not the same as having read it.
    - `I. Changing, reviewing and delegating`
 3. When a rule you read cites a rule of a group you have not read, read that group too.
 
-To review or classify a PR, read the whole note instead: there the rule set decides what an AI may settle.
+To review or classify a PR, follow the same steps. Group I always applies, as it decides what an AI may settle;
+choose the other groups by the files and roles the diff touches, and read a further group when a finding needs it
+rather than up front.
 
 The "Working practice" section holds rules on applying ESA effectively; new ones go there (W<n>, with the case they
 come from).
