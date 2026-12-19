@@ -124,7 +124,7 @@ RunDiagnosis makeRunDiagnosis(const WebSocketHost& host,
 
 }  // namespace
 
-RealTimeRun playInRealTime(const Inputs& script) {
+RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
   const GameClock clock{steady_clock::now()};
   const StepId last_step = pacing_policy::stepAt(script.until);
 
@@ -132,11 +132,16 @@ RealTimeRun playInRealTime(const Inputs& script) {
   const auto players_sides = conformance::makePlayersRecorders(observations, playersOfRun());
   conformance::SharedScreenRecorder shared_screen{observations.shared_screen};
 
-  WebSocketHost host{
-      shared_screen, playersOfRun(), conformance::makeSeededRandom(script.random_seed), clock, last_step};
+  WebSocketHost host{shared_screen,
+                     playersOfRun(),
+                     conformance::makeSeededRandom(script.random_seed),
+                     clock,
+                     last_step,
+                     faults.step_clock_ahead};
   PhoneByPlayer phones;
   for (const PlayerId& player : playersOfRun()) {
-    phones[player] = std::make_unique<TestPhone>(player, *players_sides.at(player), host.port(), clock, last_step);
+    phones[player] = std::make_unique<TestPhone>(
+        player, *players_sides.at(player), host.port(), clock, last_step, faults.start_delay);
   }
   // The host and a phone each learn of their connection by themselves, in either order
   const bool connected = comesTrue([&host, &phones] {

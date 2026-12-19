@@ -1,6 +1,7 @@
 #pragma once
 
 #include <asio.hpp>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -41,12 +42,15 @@ class LinkClient {
    * @param port The port of the host's link server
    * @param player The player whose phone this is
    * @param receive_fn Called with each message, in the order the host sent them
+   * @param first_message_delay A fault of the link, for showing that a test reveals a late message: the host's first
+   *                            message, and what follows it, is held up this long; zero for a working link
    */
   LinkClient(asio::io_context& io_context,
              const GameClock& clock,
              std::uint16_t port,
              const PlayerId& player,
-             ReceiveFn receive_fn);
+             ReceiveFn receive_fn,
+             std::chrono::milliseconds first_message_delay = std::chrono::milliseconds{0});
   ~LinkClient();
 
   // The WebSocket library's callback refers to it: neither copied nor moved
