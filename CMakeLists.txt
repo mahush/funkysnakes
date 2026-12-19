@@ -165,6 +165,34 @@ add_library(orbital_real_time STATIC
 target_include_directories(orbital_real_time PUBLIC ${PROJECT_SOURCE_DIR}/realizations)
 target_link_libraries(orbital_real_time PUBLIC domain_orbital asio PRIVATE snake_compile_options)
 
+# Optional: the WebSocket realization, which needs two more libraries, and its test in real time
+option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders and its real-time test" OFF)
+if(SNAKE_BUILD_WEBSOCKET)
+  # Only the headers of Crow are used, as its own CMake project looks for an installed Asio. The empty SOURCE_SUBDIR
+  # keeps CMake from adding that project.
+  FetchContent_Declare(
+    crow
+    GIT_REPOSITORY https://github.com/CrowCpp/Crow.git
+    GIT_TAG v1.3.5
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR headers-only
+  )
+  FetchContent_MakeAvailable(crow)
+  add_library(crow_headers INTERFACE)
+  target_include_directories(crow_headers SYSTEM INTERFACE ${crow_SOURCE_DIR}/include)
+  target_link_libraries(crow_headers INTERFACE asio)
+
+  # Host of the WebSocket realization
+  add_library(orbital_websocket_host STATIC
+    realizations/orbital_websocket/link_server.cpp
+    realizations/orbital_websocket/websocket_host.cpp
+  )
+  target_link_libraries(orbital_websocket_host
+    PUBLIC orbital_link_codec orbital_real_time
+    PRIVATE crow_headers snake_compile_options
+  )
+endif()
+
 # Actors of the classic snake
 add_library(classic_actors STATIC
   src/game_engine_actor.cpp
@@ -283,6 +311,31 @@ if(SNAKE_BUILD_TESTS)
   include(GoogleTest)
   gtest_discover_tests(test_snake)
   gtest_discover_tests(test_orbital_conformance)
+
+  if(SNAKE_BUILD_WEBSOCKET)
+    # WebSocket client of the C++ test phone; neither TLS nor compression is needed on one machine
+    set(USE_TLS OFF CACHE BOOL "" FORCE)
+    set(USE_ZLIB OFF CACHE BOOL "" FORCE)
+    set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+      ixwebsocket
+      GIT_REPOSITORY https://github.com/machinezone/IXWebSocket.git
+      GIT_TAG v13.0.0
+      GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(ixwebsocket)
+    target_compile_options(ixwebsocket PRIVATE -w)
+
+    # Tests of the WebSocket realization run in real time, over sockets of this machine
+    add_executable(test_orbital_real_time tests/test_orbital_websocket_host.cpp)
+    target_include_directories(test_orbital_real_time PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(test_orbital_real_time PRIVATE
+      orbital_websocket_host ixwebsocket
+      gtest_main
+      snake_compile_options
+    )
+    gtest_discover_tests(test_orbital_real_time)
+  endif()
 endif()
 
 # Every build, also of a single executable, checks which directories depend on which: every executable uses domain_common

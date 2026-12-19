@@ -1,0 +1,114 @@
+#pragma once
+
+#include <asio.hpp>
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "domain/common/players.hpp"
+#include "orbital_websocket/game_clock.hpp"
+#include "orbital_websocket/link_end_log.hpp"
+#include "orbital_websocket/link_message_codec.hpp"
+
+namespace snake {
+namespace orbital {
+namespace websocket {
+
+/**
+ * Link server - the host's ends of the placement links, one per player, over WebSocket
+ *
+ * Platform code without meaning. A phone connects to ws://<host>:<port>/link?player=<player>, so the connection tells
+ * whose phone is at the other end. Each player's phone connects once: a second connection for a player, and one for
+ * anyone else, is refused.
+ *
+ * Each message is one text of the link message codec. The WebSocket carries the texts of a connection completely and in
+ * order, which keeps the Link Delivery Guarantee as long as the connection lasts. A connection that ends takes the
+ * messages still on their way with it, and they are not sent again.
+ *
+ * A text that is no message, a message that names another player than the connection's, or a text longer than the codec
+ * admits is never skipped, as that would break the Link Delivery Guarantee: the link fails, which is logged with the
+ * reason, its connection is closed and nothing that arrives on it afterwards is handed on.
+ *
+ * The WebSocket library's threads only hand over what arrived; everything else happens on the one thread that runs the
+ * io_context, the calls included unless stated otherwise. The server must not be destroyed while its io_context may
+ * still run handlers.
+ */
+class LinkServer {
+ public:
+  // Called with each message a phone sent
+  using ReceiveFn = std::function<void(const PhoneToHostMessage&)>;
+
+  /**
+   * @brief Accept connections from this machine from now on, on a free port
+   *
+   * @param io_context Runs whatever follows from a phone's connection or message; must outlive the server
+   * @param clock Host game clock, for the logs
+   * @param players The players whose phones may connect
+   * @param receive_fn Called with each message, per phone in the order it sent them
+   * @throws std::runtime_error if the server cannot accept connections
+   */
+  LinkServer(asio::io_context& io_context,
+             const GameClock& clock,
+             const std::vector<PlayerId>& players,
+             ReceiveFn receive_fn);
+  ~LinkServer();
+
+  // The WebSocket library's callbacks refer to it: neither copied nor moved
+  LinkServer(const LinkServer&) = delete;
+  LinkServer& operator=(const LinkServer&) = delete;
+  LinkServer(LinkServer&&) = delete;
+  LinkServer& operator=(LinkServer&&) = delete;
+
+  /**
+   * @brief The port phones connect to; may be called from any thread
+   */
+  std::uint16_t port() const;
+
+  /**
+   * @brief Whether every player's phone has connected, also if its connection ended since
+   */
+  bool everyPhoneConnected() const;
+
+  /**
+   * @brief Send a message to a player's phone; without a connection to it, the message is logged and lost
+   *
+   * @param player One of the players given at construction
+   */
+  void send(const PlayerId& player, const HostToPhoneMessage& message);
+
+  /**
+   * @brief End all connections and accept no more; called from any thread but the one that runs the io_context
+   *
+   * No handler is added to the io_context afterwards.
+   */
+  void stop();
+
+  /**
+   * @brief What happened at the host's end of each player's link
+   */
+  std::map<PlayerId, LinkEndLog> logs() const;
+
+ private:
+  struct Link;
+  class WebSockets;
+
+  // A text arrived on a link
+  void receive(Link& link, const std::string& text);
+
+  // The link failed: log why, close its connection
+  void fail(Link& link, const std::string& reason);
+
+  asio::io_context& io_context_;
+  const GameClock clock_;
+  const ReceiveFn receive_fn_;
+  std::map<PlayerId, std::unique_ptr<Link>> links_;
+  std::unique_ptr<WebSockets> web_sockets_;  // Hides the WebSocket library; its callbacks refer to the links
+};
+
+}  // namespace websocket
+}  // namespace orbital
+}  // namespace snake

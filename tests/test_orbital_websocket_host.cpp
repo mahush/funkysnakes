@@ -1,0 +1,256 @@
+// Tests for the WebSocket host over real sockets, with bare WebSocket clients in place of the phones. They wait for
+// what is to arrive, up to a deadline no working host comes near, and check nothing that depends on how fast it was.
+
+#include <gtest/gtest.h>
+#include <ixwebsocket/IXWebSocket.h>
+
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <type_traits>
+#include <vector>
+
+#include "orbital_recording_ends.hpp"
+#include "orbital_websocket/websocket_host.hpp"
+
+namespace snake {
+namespace orbital {
+namespace websocket {
+
+using game_boundary::Start;
+
+namespace {
+
+constexpr RoundId ROUND{1};
+constexpr std::chrono::seconds DEADLINE{10};
+
+// A WebSocket client that keeps what it is told
+class BareClient {
+ public:
+  // query: what follows /link in the address
+  BareClient(std::uint16_t port, const std::string& query) {
+    socket_.setUrl("ws://127.0.0.1:" + std::to_string(port) + "/link" + query);
+    socket_.disableAutomaticReconnection();
+    socket_.setOnMessageCallback([this](const ix::WebSocketMessagePtr& message) {
+      const std::lock_guard<std::mutex> lock{mutex_};
+      if (message->type == ix::WebSocketMessageType::Message) {
+        texts_.push_back(message->str);
+      } else if (message->type == ix::WebSocketMessageType::Close) {
+        close_code_ = message->closeInfo.code;
+      } else if (message->type == ix::WebSocketMessageType::Error) {
+        refusal_status_ = message->errorInfo.http_status;
+      }
+      changed_.notify_all();
+    });
+    socket_.start();
+  }
+
+  ~BareClient() { socket_.stop(); }
+
+  BareClient(const BareClient&) = delete;
+  BareClient& operator=(const BareClient&) = delete;
+
+  bool isOpen() const { return socket_.getReadyState() == ix::ReadyState::Open; }
+
+  void send(const std::string& text) { socket_.sendText(text); }
+
+  // The first text the host sent; empty if none came by the deadline
+  std::optional<std::string> firstText() {
+    return waitFor([this] { return texts_.empty() ? std::nullopt : std::optional<std::string>{texts_.front()}; });
+  }
+
+  // The code the host closed the connection with; empty if it did not by the deadline
+  std::optional<std::uint16_t> closeCode() {
+    return waitFor([this] { return close_code_; });
+  }
+
+  // The HTTP status the host refused the connection with; empty if it did not by the deadline
+  std::optional<int> refusalStatus() {
+    return waitFor([this] { return refusal_status_; });
+  }
+
+ private:
+  // What the query answers as soon as it does, or at the deadline
+  template <typename TQueryFn>
+  std::invoke_result_t<TQueryFn> waitFor(const TQueryFn& query_fn) {
+    std::unique_lock<std::mutex> lock{mutex_};
+    changed_.wait_for(lock, DEADLINE, [&query_fn] { return query_fn().has_value(); });
+    return query_fn();
+  }
+
+  std::mutex mutex_;
+  std::condition_variable changed_;
+  std::vector<std::string> texts_;
+  std::optional<std::uint16_t> close_code_;
+  std::optional<int> refusal_status_;
+  ix::WebSocket socket_;  // Last, so its thread ends before what it writes to
+};
+
+/**
+ * @brief A host for both players, which plays one step at most
+ */
+class WebSocketHostTest : public ::testing::Test {
+ protected:
+  WebSocketHostTest()
+      : host_{shared_screen_,
+              {PLAYER_A, PLAYER_B},
+              [](int /* min */, int max) { return max; },
+              GameClock{std::chrono::steady_clock::now()},
+              StepId{1}} {}
+
+  // Whether the condition came true by the deadline
+  static bool comesTrue(const std::function<bool()>& condition_fn) {
+    const auto deadline = std::chrono::steady_clock::now() + DEADLINE;
+    while (!condition_fn()) {
+      if (std::chrono::steady_clock::now() > deadline) {
+        return false;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds{2});
+    }
+    return true;
+  }
+
+  // Why Player A's link failed; empty if it did not by the deadline
+  std::optional<std::string> failureOfPlayerA() {
+    comesTrue([this] { return host_.linkLogs().at(PLAYER_A).failure.has_value(); });
+    return host_.linkLogs().at(PLAYER_A).failure;
+  }
+
+  RecordingSharedScreen shared_screen_;
+  WebSocketHost host_;
+};
+
+const std::string AS_PLAYER_A = "?player=Player%20A";
+const std::string AS_PLAYER_B = "?player=Player%20B";
+
+}  // namespace
+
+/// @section WebSocketHost, a game
+
+TEST_F(WebSocketHostTest, TellsEveryPhoneOfStart) {
+  // Given: both players' phones are connected
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([this] { return host_.everyPhoneConnected(); }));
+
+  // When: Player A's phone sends a start
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+
+  // Then: both are told that the game started
+  EXPECT_NE(phone_a.firstText().value_or("").find(R"("type":"gameStarted")"), std::string::npos);
+  EXPECT_NE(phone_b.firstText().value_or("").find(R"("type":"gameStarted")"), std::string::npos);
+}
+
+TEST_F(WebSocketHostTest, RunsStepsUpToLastOne) {
+  // Given: both players' phones are connected
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([this] { return host_.everyPhoneConnected(); }));
+
+  // When: Player A's phone sends a start and the timer fired for the last step
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  ASSERT_TRUE(comesTrue([this] { return !host_.stepLateness().empty(); }));
+  host_.stop();
+
+  // Then: the shared screen was shown step 1
+  ASSERT_FALSE(shared_screen_.steps.empty());
+  EXPECT_EQ(shared_screen_.steps.front().step, StepId{1});
+}
+
+/// @section WebSocketHost, connections
+
+TEST_F(WebSocketHostTest, RefusesConnectionOfUnknownPlayer) {
+  // When: a phone of nobody in the game connects
+  BareClient phone{host_.port(), "?player=Player%20C"};
+
+  // Then: it is refused
+  EXPECT_EQ(phone.refusalStatus(), 400);
+}
+
+TEST_F(WebSocketHostTest, RefusesConnectionThatNamesNoPlayer) {
+  // When: a phone connects without naming its player
+  BareClient phone{host_.port(), ""};
+
+  // Then: it is refused
+  EXPECT_EQ(phone.refusalStatus(), 400);
+}
+
+TEST_F(WebSocketHostTest, RefusesSecondConnectionOfPlayer) {
+  // Given: Player A's phone and Player B's phone are connected
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([this] { return host_.everyPhoneConnected(); }));
+
+  // When: another phone connects for Player A
+  BareClient second{host_.port(), AS_PLAYER_A};
+
+  // Then: it is refused
+  EXPECT_EQ(second.refusalStatus(), 400);
+}
+
+/// @section WebSocketHost, failing links
+///
+/// Skipping a text would break the Link Delivery Guarantee, so the link fails as a whole.
+
+TEST_F(WebSocketHostTest, ClosesLinkThatDeliversNoMessage) {
+  // Given: Player A's phone is connected
+  BareClient phone{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone] { return phone.isOpen(); }));
+
+  // When: it sends a text that is no message
+  phone.send("hello");
+
+  // Then: the connection is closed, and the host logged the codec's reason
+  EXPECT_EQ(phone.closeCode(), 1008);
+  EXPECT_EQ(failureOfPlayerA(), "received no message: the text is no JSON object");
+}
+
+TEST_F(WebSocketHostTest, ClosesLinkWhoseMessageNamesAnotherPlayer) {
+  // Given: Player A's phone is connected
+  BareClient phone{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone] { return phone.isOpen(); }));
+
+  // When: it sends a start of Player B
+  phone.send(encode(Start{PLAYER_B, ROUND}));
+
+  // Then: the connection is closed, the host logged why, and no game started
+  EXPECT_EQ(phone.closeCode(), 1008);
+  EXPECT_EQ(failureOfPlayerA(), "received a message that names Player B");
+  EXPECT_EQ(host_.startedAt(), std::nullopt);
+}
+
+TEST_F(WebSocketHostTest, ClosesLinkWhoseTextIsTooLong) {
+  // Given: Player A's phone is connected
+  BareClient phone{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone] { return phone.isOpen(); }));
+
+  // When: it sends a text one byte longer than the limit
+  phone.send(std::string(MAX_TEXT_BYTES + 1, ' '));
+
+  // Then: the link failed without the text reaching the host
+  EXPECT_EQ(failureOfPlayerA(), "Message length exceeds maximum payload.");
+  EXPECT_TRUE(host_.linkLogs().at(PLAYER_A).received.empty());
+}
+
+TEST_F(WebSocketHostTest, HandsOnNothingAfterLinkFailed) {
+  // Given: Player A's phone is connected
+  BareClient phone{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone] { return phone.isOpen(); }));
+
+  // When: it sends a text that is no message, followed by a start
+  phone.send("hello");
+  phone.send(encode(Start{PLAYER_A, ROUND}));
+
+  // Then: no game has started by the time the connection is closed
+  ASSERT_TRUE(phone.closeCode().has_value());
+  EXPECT_EQ(host_.startedAt(), std::nullopt);
+}
+
+}  // namespace websocket
+}  // namespace orbital
+}  // namespace snake

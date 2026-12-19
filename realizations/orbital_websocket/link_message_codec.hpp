@@ -38,7 +38,7 @@ namespace websocket {
  *
  * Text is decoded only if it is a message of the link's direction with every field present, of its type and in its
  * range, and no food id listed twice; further fields are ignored. What becomes of a link that delivered anything else
- * is the receiver's to handle: a receiver that skips the message and goes on breaks the Link Delivery Guarantee.
+ * is its receiving end's to handle.
  */
 
 /**
