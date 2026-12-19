@@ -3,10 +3,11 @@
 Run from the repository root: tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model
 """
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
+from unittest import mock
 
 import extraction
 
@@ -21,7 +22,7 @@ class RoleDeclarationTest(unittest.TestCase):
             (Path(repo) / file).write_text(header)
             saved, extraction.REPO = extraction.REPO, Path(repo)
             try:
-                return extraction.declared_roles(SimpleNamespace(namespace_extents={file: extents}))
+                return extraction.declared_roles({file: extents})
             finally:
                 extraction.REPO = saved
 
@@ -80,6 +81,34 @@ class FactsCacheTest(unittest.TestCase):
         facts = self.facts_with_files_read(lambda files_read: {k: v for k, v in files_read.items() if k != source})
 
         self.assertTrue(extraction.is_stale(facts))
+
+
+class UnitCacheTest(unittest.TestCase):
+    """Which translation units are parsed again, after a first extraction cached them all"""
+
+    file = "semantic_artifacts/src/domain/orbital/scoring_policy.cpp"
+
+    def setUp(self):
+        extraction.load_facts()
+        self.unit = json.loads(extraction.unit_facts_path(self.file).read_text())
+
+    def test_the_facts_of_an_unchanged_unit_are_reused(self):
+        self.assertEqual(extraction.cached_unit(self.file, self.unit["arguments"]), self.unit)
+
+    def test_a_unit_compiled_with_other_arguments_is_parsed_again(self):
+        self.assertIsNone(extraction.cached_unit(self.file, [*self.unit["arguments"], "-DOTHER"]))
+
+    def test_a_unit_whose_header_changed_is_parsed_again(self):
+        header = "semantic_artifacts/include/domain/orbital/scoring_policy.hpp"
+        changed = {**self.unit, "files_read": {**self.unit["files_read"], header: 0}}
+
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(extraction, "UNIT_FACTS", Path(directory)):
+            extraction.write_json(extraction.unit_facts_path(self.file), changed)
+
+            self.assertIsNone(extraction.cached_unit(self.file, self.unit["arguments"]))
+
+    def test_a_unit_depends_only_on_the_files_it_reads(self):
+        self.assertNotIn("semantic_artifacts/include/domain/orbital/round_authority.hpp", self.unit["files_read"])
 
 
 class LibclangChoiceTest(unittest.TestCase):
