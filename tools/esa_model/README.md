@@ -1,9 +1,9 @@
 # ESA model
 
-Answers structural questions about the semantic artifacts from the code: which there are, and which resolved
-references connect them. The semantic artifacts are the owners, Domain Applications, boundaries and execution
-interfaces; they come from the `@esa role` declarations in their headers (see the `esa` skill), the
-references from libclang over the translation units of `semantic_artifacts/`.
+Answers structural questions about the semantic artifacts from the code: which there are, which resolved references
+connect them, what their functions call, and which tests describe them. The semantic artifacts are the owners, Domain
+Applications, boundaries and execution interfaces; they come from the `@esa role` declarations in their headers (see the
+`esa` skill), the references and calls from libclang over the translation units of the build.
 
 ## Setup
 
@@ -32,6 +32,7 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 | `sites <semantic-artifact> [--types]` | Where a Domain Application uses it: location, the nearest enclosing function or class, and the call or value referenced; `--types` adds places that only name one of its types, and `State` fields that hold its state. Without sites, `NEXT` names the semantic artifacts through which it is reached. |
 | `context <semantic-artifact>` | One compact view: role, scope, location and statement, its dependencies in both directions, and its composition sites or `NEXT` hints. |
 | `calltree <function or semantic-artifact> [--depth n] [--max-tokens n]` | The signature of a function and of what it calls, level by level (default one level); for a semantic artifact, all its public functions. `passes` marks a function handed on rather than called, `UNRESOLVED` a call through a callback or among overloads in a template, with its source line, and `+n calls` what is left out below. The tree ends at functions of other semantic artifacts; ask for one of them to go on. |
+| `tests <semantic-artifact> [--max-tokens n]` | The names and lines of the tests in its own test file, an index of its behavior, and per other file the number of tests that reach it (`ELSEWHERE`). Without a test file of its own, `NEXT` names the semantic artifacts that use it. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
 The first run extracts the facts into `build/esa_model/` (a few seconds, in parallel). Later runs parse only the
@@ -40,8 +41,8 @@ translation units again that read a changed file or are compiled with other argu
 fetched dependencies among them. `esa_model.py --refresh <command>` extracts everything again; the flag goes before the
 command.
 
-`calltree` keeps to a rough size limit, 2,000 tokens by default: it drops the deepest levels first and says so under
-`OMITTED`. Locations use file names, the `FILE` lines give their paths. `HEAD` names the revision of the checkout the
+`calltree` and `tests` keep to a rough size limit, 2,000 tokens by default, and say under `OMITTED` what they left out;
+`calltree` drops the deepest levels first. Its locations use file names, the `FILE` lines give their paths. `HEAD` names the revision of the checkout the
 answer holds for, `NOT-PARSED` a file whose functions and calls may be missing. A function is named by a qualified name
 or a unique end of one, such as `round_authority::observeStep`; overloads are shown together.
 
@@ -63,6 +64,9 @@ Scoring Policy beside `orbital::scoring_policy`.
 
 - `calltree` shows which functions are called, not conditions, repetition or state invariants. A call of a virtual
   function names its declaration, not the implementations behind it.
+- `tests` finds an owner's tests by its file name: `tests/test_orbital_<owner>.cpp` below `orbital::`, `tests/test_<owner>.cpp`
+  directly below `snake`. A test elsewhere counts when its body
+  calls the owner, directly or through helpers in `tests/`; calls through realizations or a fixture's construction do not.
 
 ## Tests
 
