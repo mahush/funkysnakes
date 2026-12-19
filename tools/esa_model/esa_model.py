@@ -84,11 +84,11 @@ class CallGraph:
         self.declared = {}  # usr -> every declaration of the function, its definition among them
         for function in facts["functions"]:
             self.declared.setdefault(function["usr"], []).append(function)
-        self.body = {}  # usr of the caller -> its calls and unresolved calls in source order
+        self.calls_by_caller = {}  # usr of the caller -> its calls and unresolved calls in source order
         for call in [*facts["calls"], *facts["unresolved_calls"]]:
             if call.get("callee") is None or call["callee"] in self.declared:
-                self.body.setdefault(call["caller"], []).append(call)
-        for calls in self.body.values():
+                self.calls_by_caller.setdefault(call["caller"], []).append(call)
+        for calls in self.calls_by_caller.values():
             calls.sort(key=lambda c: (c["file"], c["line"], c.get("column", 0)))
         self.parse_errors = facts["parse_errors"]
 
@@ -98,7 +98,7 @@ class CallGraph:
         return next((d for d in declarations if d["definition"]), declarations[0])
 
     def calls(self, usr):
-        return self.body.get(usr, [])
+        return self.calls_by_caller.get(usr, [])
 
     def named(self, name):
         """The functions of that name or of a qualified one ending in it, several for overloads. Functions of tests
@@ -196,6 +196,19 @@ def dependencies(model, artifact, reverse=False):
         label = relation(model.declarations[source]["role"], model.declarations[target]["role"], references)
         found.append(Dependency(RELATIONS[label] if reverse else label, source if reverse else target, references))
     return found
+
+
+def functions_used_outside(model, artifact):
+    """Per file outside semantic_artifacts/ and the tests, the functions of artifact it calls or passes on"""
+    graph = model.call_graph
+    used = {}
+    for calls in graph.calls_by_caller.values():
+        for call in calls:
+            if call.get("callee") is None or is_semantic_artifact_file(call["file"]) or is_test_code(call):
+                continue
+            if model.declaration_of(graph.function(call["callee"])["namespace"]) == artifact:
+                used.setdefault(call["file"], set()).add(call["callee"])
+    return dict(sorted(used.items()))
 
 
 def composition_sites(model, artifact, types=False):
@@ -365,8 +378,13 @@ def print_dependencies(model, arguments):
     if found:
         print("\n".join(dependency_lines(found, arguments.evidence)))
     else:
-        none = "no declaration references it" if arguments.reverse else "references no other declaration"
+        none = "no other semantic artifact references it" if arguments.reverse else "references no other declaration"
         print(f"{'NONE':<{LABEL_WIDTH}} {none}")
+    if arguments.reverse:
+        for file, functions in functions_used_outside(model, artifact).items():
+            print(f"{'OUTSIDE':<{LABEL_WIDTH}} {file}  functions used: {len(functions)}")
+        for line in parse_error_lines(model):
+            print(line)
 
 
 def local_enclosing_name(model, reference):

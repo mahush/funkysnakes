@@ -36,8 +36,8 @@ come from).
 ## Orient in the Code
 
 Before planning a change or reviewing one, choose what to read around it with the ESA model (queries in CLAUDE.md, "ESA
-model"): `context` and `deps --reverse` for the owners it may affect, `tests` for the behavior already pinned,
-`calltree` for the level of a large owner the change belongs to.
+model"): `context` and `deps --reverse` for the owners, realizations and front ends it may affect, `tests` for the
+behavior already pinned, `calltree` for the level of a large owner the change belongs to.
 
 ## Role Declarations
 
