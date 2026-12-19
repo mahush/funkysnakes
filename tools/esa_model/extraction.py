@@ -1,14 +1,19 @@
-"""Facts about the sources for the ESA model: the `@esa role` declarations and the references libclang resolves
+"""Facts about the sources for the ESA model, resolved by libclang
 
-Reads the translation units of `semantic_artifacts/` in `build/compile_commands.json` and caches what it found in
+The `@esa role` declarations and the references between namespaces come from the translation units of
+`semantic_artifacts/`, the functions and their calls from all of the project's in `build/compile_commands.json`.
+Caches what it found in
 `build/esa_model/`: the facts of each translation unit until a file it read changes, and all of them merged.
 """
 
+import functools
 import importlib.metadata
 import json
+import multiprocessing
 import os
 import re
 import subprocess
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -51,6 +56,7 @@ FUNCTION_KINDS = {
     K.CONVERSION_FUNCTION,
     K.FUNCTION_TEMPLATE,
 }
+PROJECT_DIRECTORIES = ("semantic_artifacts", "realizations", "include", "src", "tests")
 EXPRESSION_REFERENCE_KINDS = {K.DECL_REF_EXPR, K.MEMBER_REF_EXPR}
 TYPE_REFERENCE_KINDS = {K.TYPE_REF, K.TEMPLATE_REF}
 CLASS_KINDS = {
@@ -113,6 +119,8 @@ def system_libclangs():
 def configure_libclang():
     """Use a system libclang where one fits: it matches the system's C++ headers and ships clang's builtin headers,
     which the one bundled with the pip bindings lacks"""
+    if ci.Config.loaded:
+        return  # it can be configured only once per process
     library = os.environ.get("ESA_MODEL_LIBCLANG") or next(iter(system_libclangs()), None)
     if library:
         ci.Config.set_library_file(library)
@@ -148,18 +156,14 @@ def compile_arguments(command):
 # --- extraction -----------------------------------------------------------------------------------------------------
 
 
+@functools.lru_cache(maxsize=None)
 def relative_path(name):
     return os.path.relpath(os.path.realpath(name), REPO)
 
 
-def is_source(cursor, cache={}):
+def is_source(cursor):
     file = cursor.location.file
-    if file is None:
-        return False
-    name = file.name
-    if name not in cache:
-        cache[name] = os.path.realpath(name).startswith(str(SOURCES) + os.sep)
-    return cache[name]
+    return file is not None and (REPO / relative_path(file.name)).is_relative_to(SOURCES)
 
 
 def namespace_id(names):
@@ -190,8 +194,154 @@ def qualified_name(cursor):
     return "::".join(names[1:] if names[0] == ROOT_NAMESPACE else names)
 
 
+def is_project_file(file):
+    return file.split(os.sep)[0] in PROJECT_DIRECTORIES
+
+
+def is_project_code(cursor):
+    file = cursor.location.file
+    return file is not None and is_project_file(relative_path(file.name))
+
+
+def declared_function(cursor):
+    """The function as written: for an instantiation of a template, the template"""
+    return ci.conf.lib.clang_getSpecializedCursorTemplate(cursor) or cursor
+
+
+def spelled_type(cursor_type):
+    """As this project writes it: const State& rather than libclang's const State &"""
+    return re.sub(r" (?=[&*])", "", cursor_type.spelling)
+
+
+def spelled_parameters(cursor):
+    """Types and names as written, default arguments left out: State state, StepId step"""
+    parameters = [c for c in cursor.get_children() if c.kind == K.PARM_DECL]
+    return ", ".join(f"{spelled_type(p.type)} {p.spelling}".strip() for p in parameters)
+
+
+def function_id(cursor):
+    """The function's USR; a main also by its file, since each program has its own under the same USR"""
+    is_main = cursor.spelling == "main" and cursor.semantic_parent.kind == K.TRANSLATION_UNIT
+    return f"{cursor.get_usr()}{relative_path(cursor.location.file.name)}" if is_main else cursor.get_usr()
+
+
+class FunctionExtraction:
+    """Collects the functions the project declares and what their bodies call"""
+
+    def __init__(self):
+        self.functions = {}  # (usr, file, line) -> function
+        self.calls = {}  # (caller, callee, kind) -> call, the first one
+        self.unresolved_calls = {}  # (caller, file, line) -> unresolved call
+
+    def add_translation_unit(self, unit):
+        self.visit(unit.cursor, None, None)
+
+    def visit(self, cursor, caller, called_usr):
+        """caller is the enclosing function, called_usr the callee of the nearest enclosing call"""
+        for child in cursor.get_children():
+            if not is_project_code(child):
+                continue
+            child_caller, child_called_usr = caller, called_usr
+            if child.kind in FUNCTION_KINDS:
+                child_caller = child
+                self.add_function(child)
+            elif child.kind == K.CALL_EXPR and caller is not None:
+                child_called_usr = self.add_call(child, caller)
+            elif child.kind in EXPRESSION_REFERENCE_KINDS and caller is not None:
+                self.add_passed_function(child, caller, called_usr)
+            self.visit(child, child_caller, child_called_usr)
+
+    def add_function(self, cursor):
+        if cursor.is_default_method() or cursor.is_deleted_method():
+            return  # the compiler's, no behavior of the project
+        file, line = relative_path(cursor.location.file.name), cursor.extent.start.line
+        self.functions[(function_id(cursor), file, line)] = {
+            "usr": function_id(cursor),
+            "name": qualified_name(cursor),
+            "namespace": namespace_id(enclosing_namespaces(cursor)),
+            "result": None if cursor.kind in (K.CONSTRUCTOR, K.DESTRUCTOR) else spelled_type(cursor.result_type),
+            "parameters": spelled_parameters(cursor),
+            "file": file,
+            "line": line,
+            "end_line": cursor.extent.end.line,
+            "definition": cursor.is_definition(),
+            "public": cursor.access_specifier in (ci.AccessSpecifier.PUBLIC, ci.AccessSpecifier.INVALID),
+        }
+
+    def add_call(self, cursor, caller):
+        """Adds the call and returns the callee's usr, None for a call that cannot be resolved to a function"""
+        callee = cursor.referenced
+        if callee is None and not may_reach_project_code(cursor):
+            return None
+        if callee is None or callee.kind not in FUNCTION_KINDS:  # in a template, or through a function pointer
+            self.add_unresolved_call(cursor, caller)
+            return None
+        callee = declared_function(callee)
+        if is_lambda_body(callee) and is_project_code(callee) and is_inside(callee, caller):
+            return None  # what a lambda of the caller calls counts as called by the caller
+        if callee.spelling == "operator()" and (is_lambda_body(callee) or not is_project_code(callee)):
+            self.add_unresolved_call(cursor, caller)  # a std::function, or a callable another function made
+        elif is_project_code(callee):
+            self.add_call_fact(cursor, caller, callee, "call")
+        return callee.get_usr()
+
+    def add_passed_function(self, cursor, caller, called_usr):
+        target = cursor.referenced
+        if target is None or target.kind not in FUNCTION_KINDS:
+            return
+        target = declared_function(target)
+        if target.get_usr() != called_usr and is_project_code(target):
+            self.add_call_fact(cursor, caller, target, "passed")
+
+    def add_call_fact(self, cursor, caller, callee, kind):
+        key = (function_id(caller), callee.get_usr(), kind)
+        self.calls.setdefault(
+            key,
+            {
+                "caller": function_id(caller),
+                "callee": callee.get_usr(),
+                "kind": kind,
+                "file": relative_path(cursor.location.file.name),
+                "line": cursor.location.line,
+                "column": cursor.location.column,
+            },
+        )
+
+    def add_unresolved_call(self, cursor, caller):
+        file, line = relative_path(cursor.location.file.name), cursor.location.line
+        self.unresolved_calls[(function_id(caller), file, line)] = {
+            "caller": function_id(caller),
+            "file": file,
+            "line": line,
+        }
+
+
+def may_reach_project_code(call):
+    """Whether a call without a callee, as in a template, may reach project code: not if every function its name may
+    stand for is a library's"""
+    callee = next(call.get_children(), None)
+    names = [] if callee is None else [c for c in callee.get_children() if c.kind == K.OVERLOADED_DECL_REF]
+    candidates = [
+        ci.conf.lib.clang_getOverloadedDecl(name, i)
+        for name in names
+        for i in range(ci.conf.lib.clang_getNumOverloadedDecls(name))
+    ]
+    return not candidates or any(is_project_code(c) for c in candidates)
+
+
+def is_lambda_body(function):
+    return function.spelling == "operator()" and "(lambda" in function.semantic_parent.type.spelling
+
+
+def is_inside(cursor, enclosing):
+    return (
+        cursor.location.file.name == enclosing.location.file.name
+        and enclosing.extent.start.line <= cursor.location.line <= enclosing.extent.end.line
+    )
+
+
 class Extraction:
-    """Collects namespace extents and references from the translation units"""
+    """Collects namespace extents and references from the translation units of semantic_artifacts/"""
 
     def __init__(self):
         self.namespace_extents = {}  # file -> [(start line, end line, namespace id)]
@@ -330,16 +480,25 @@ def merged_by_location(units, kind):
     return [fact for _location, fact in sorted(merged.items(), key=lambda item: item[0])]
 
 
+def is_semantic_artifact_unit(file):
+    return (REPO / file).is_relative_to(SOURCES)
+
+
 def extract_unit(file, directory, arguments):
     """The facts of one translation unit and what they depend on: its arguments and the files it read"""
     cwd = os.getcwd()
     os.chdir(directory)
     try:
         unit = ci.Index.create().parse(str(REPO / file), args=arguments)
+    except ci.TranslationUnitLoadError:
+        return unreadable_unit(file, arguments)
     finally:
         os.chdir(cwd)
     extraction = Extraction()
-    extraction.add_translation_unit(unit)
+    if is_semantic_artifact_unit(file):
+        extraction.add_translation_unit(unit)
+    function_extraction = FunctionExtraction()
+    function_extraction.add_translation_unit(unit)
     return {
         "file": file,
         "arguments": arguments,
@@ -347,19 +506,44 @@ def extract_unit(file, directory, arguments):
         "namespace_extents": sorted([f, *e] for f, extents in extraction.namespace_extents.items() for e in extents),
         "references": list(extraction.references.values()),
         "state_fields": list(extraction.state_fields.values()),
+        "functions": list(function_extraction.functions.values()),
+        "calls": list(function_extraction.calls.values()),
+        "unresolved_calls": list(function_extraction.unresolved_calls.values()),
         "files_read": modification_times(sorted({EXTRACTION_FILE, file, *repository_includes(unit)})),
     }
 
 
+def unreadable_unit(file, arguments):
+    """What is known of a translation unit libclang cannot open, as after its file was renamed or deleted"""
+    kinds = ("namespace_extents", "references", "state_fields", "functions", "calls", "unresolved_calls")
+    return {
+        "file": file,
+        "arguments": arguments,
+        "parse_errors": [f"{file}: cannot be read; if it was renamed or deleted, configure again: cmake -S . -B build"],
+        "files_read": modification_times([EXTRACTION_FILE, file]),
+        **{kind: [] for kind in kinds},
+    }
+
+
 def compiled_units():
-    """(file, directory, arguments) of each translation unit of the sources in the compilation database"""
+    """(file, directory, arguments) of each translation unit of the project in the compilation database"""
     units = {}
     for command in ci.CompilationDatabase.fromDirectory(str(BUILD)).getAllCompileCommands():
         path = os.path.realpath(os.path.join(command.directory, command.filename))
-        if path.startswith(str(SOURCES) + os.sep):
-            file = relative_path(path)
+        file = relative_path(path)
+        if is_project_file(file):
             units[file] = (file, command.directory, compile_arguments(command))
     return list(units.values())
+
+
+def prepare_worker():
+    sys.setrecursionlimit(10000)  # the extraction recurses as deep as the code nests
+    configure_libclang()
+
+
+def worker_pool(size):
+    """Processes started afresh: a forked one would inherit a loaded libclang, which cannot be configured again"""
+    return ProcessPoolExecutor(size, mp_context=multiprocessing.get_context("spawn"), initializer=prepare_worker)
 
 
 def extract(refresh=False):
@@ -369,7 +553,7 @@ def extract(refresh=False):
     cached = {} if refresh else {file: cached_unit(file, arguments) for file, _directory, arguments in compiled}
     stale = [unit for unit in compiled if cached.get(unit[0]) is None]
     if stale:
-        with ProcessPoolExecutor(min(len(stale), os.cpu_count() or 1), initializer=configure_libclang) as pool:
+        with worker_pool(min(len(stale), os.cpu_count() or 1)) as pool:
             for unit in pool.map(extract_unit, *zip(*stale)):
                 cached[unit["file"]] = unit
                 if not unit["parse_errors"]:  # what is missing may appear without a file the unit read changing
@@ -378,7 +562,7 @@ def extract(refresh=False):
 
 
 def merge(units):
-    errors = [error for unit in units for error in unit["parse_errors"]]
+    errors = [error for unit in units if is_semantic_artifact_unit(unit["file"]) for error in unit["parse_errors"]]
     if errors:
         raise SystemExit("libclang could not parse the sources:\n  " + "\n  ".join(errors[:10]))
     namespace_extents = {}
@@ -394,6 +578,10 @@ def merge(units):
         "namespaces": sorted({e[2] for extents in namespace_extents.values() for e in extents}),
         "references": merged_by_location(units, "references"),
         "state_fields": merged_by_location(units, "state_fields"),
+        "functions": merged_by_location(units, "functions"),
+        "calls": merged_by_location(units, "calls"),
+        "unresolved_calls": merged_by_location(units, "unresolved_calls"),
+        "parse_errors": {unit["file"]: unit["parse_errors"][0] for unit in units if unit["parse_errors"]},
         "files_read": files_read,
     }
 
@@ -432,6 +620,11 @@ def repository_includes(unit):
     return {relative_path(name) for name in names if name.startswith(str(REPO) + os.sep)}
 
 
+def source_line(item):
+    """The text of the line where a fact was found"""
+    return (REPO / item["file"]).read_text().split("\n")[item["line"] - 1].strip()
+
+
 def modification_times(files):
     """Modification time in nanoseconds of each file relative to the repository, None for a missing one"""
     times = {}
@@ -444,8 +637,11 @@ def modification_times(files):
 
 
 def is_stale(facts):
-    """Whether a file the extraction read changed or disappeared since, or a source file appeared"""
+    """Whether a file the extraction read changed or disappeared since, a source file appeared, or a file did not parse:
+    what it misses, such as a fetched dependency, may have appeared"""
     files_read = facts.get("files_read", {})
+    if facts.get("parse_errors"):
+        return True
     return modification_times(files_read) != files_read or not source_files() <= files_read.keys()
 
 
