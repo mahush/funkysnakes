@@ -119,7 +119,4 @@ skills already loaded.
 
 ## CI/CD
 
-Automated builds on push/PR test against:
-- GCC: 11, 12, 13, 14
-- Clang: 14, 15, 16, 17, 18
-- All with `-Werror` (warnings as errors)
+Every push and PR builds and tests with each compiler listed in `.github/workflows/ci.yml`, with warnings as errors.
