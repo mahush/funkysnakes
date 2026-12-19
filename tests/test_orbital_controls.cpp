@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <tuple>
 #include <variant>
 
@@ -11,6 +12,8 @@ namespace snake {
 
 namespace {
 
+using orbital::FoodId;
+using orbital::game_boundary::FoodView;
 using orbital::game_boundary::Submit;
 using orbital_controls::Cursors;
 using orbital_controls::Intent;
@@ -20,6 +23,26 @@ const Board BOARD{20, 10};
 Cursors makeStartCursors() { return Cursors{{PLAYER_A, Point{4, 2}}, {PLAYER_B, Point{4, 7}}}; }
 
 }  // namespace
+
+/// @section orbital_controls::positionOf
+
+TEST(OrbitalControls, LooksUpPositionOfFoodHoldingId) {
+  // When: an id a food holds in the view is looked up
+  const std::optional<Point> position =
+      orbital_controls::positionOf(FoodView{{{FoodId{0}, Point{3, 4}}, {FoodId{3}, Point{20, 2}}}}, FoodId{3});
+
+  // Then: that food's position results
+  EXPECT_EQ(position, (Point{20, 2}));
+}
+
+/// @brief An id that rests, or that no food took yet, names no food, so a lookup finds none rather than another food
+TEST(OrbitalControls, LooksUpNoPositionOfIdNoFoodHolds) {
+  // When: an id no food holds in the view is looked up
+  const std::optional<Point> position = orbital_controls::positionOf(FoodView{{{FoodId{0}, Point{3, 4}}}}, FoodId{3});
+
+  // Then: no position results
+  EXPECT_EQ(position, std::nullopt);
+}
 
 /// @section orbital_controls::interpretKey
 /// @subsection cursor moves
