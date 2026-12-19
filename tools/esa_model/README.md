@@ -33,7 +33,7 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 | `context <semantic-artifact>` | One compact view: role, scope, location and statement, its dependencies in both directions, and its composition sites or `NEXT` hints. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
-The first run extracts the facts into `build/esa_model/facts.json` (about 20 s); later runs reuse them until a file the
+The first run extracts the facts into `build/esa_model/facts.json` (about 6 s); later runs reuse them until a file the
 extraction read changes or disappears, or a source file appears. It reads the sources, every file of the repository they
 include (fetched dependencies among them), the compilation database and the model. `esa_model.py --refresh <command>`
 extracts again; the flag goes before the command.
