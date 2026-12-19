@@ -313,7 +313,8 @@ if(SNAKE_BUILD_TESTS)
   gtest_discover_tests(test_orbital_conformance)
 
   if(SNAKE_BUILD_WEBSOCKET)
-    # WebSocket client of the C++ test phone; neither TLS nor compression is needed on one machine
+    # C++ test phone of the WebSocket realization; the phones of the product are browsers
+    # Neither TLS nor compression is needed on one machine
     set(USE_TLS OFF CACHE BOOL "" FORCE)
     set(USE_ZLIB OFF CACHE BOOL "" FORCE)
     set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
@@ -326,11 +327,23 @@ if(SNAKE_BUILD_TESTS)
     FetchContent_MakeAvailable(ixwebsocket)
     target_compile_options(ixwebsocket PRIVATE -w)
 
+    add_library(orbital_test_phone STATIC
+      realizations/orbital_websocket/link_client.cpp
+      realizations/orbital_websocket/test_phone.cpp
+    )
+    target_link_libraries(orbital_test_phone
+      PUBLIC orbital_link_codec orbital_real_time
+      PRIVATE ixwebsocket snake_compile_options
+    )
+
     # Tests of the WebSocket realization run in real time, over sockets of this machine
-    add_executable(test_orbital_real_time tests/test_orbital_websocket_host.cpp)
+    add_executable(test_orbital_real_time
+      tests/test_orbital_test_phone.cpp
+      tests/test_orbital_websocket_host.cpp
+    )
     target_include_directories(test_orbital_real_time PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     target_link_libraries(test_orbital_real_time PRIVATE
-      orbital_websocket_host ixwebsocket
+      orbital_test_phone orbital_websocket_host ixwebsocket
       gtest_main
       snake_compile_options
     )

@@ -1,0 +1,120 @@
+#include "orbital_websocket/link_client.hpp"
+
+#include <ixwebsocket/IXWebSocket.h>
+
+#include <chrono>
+#include <utility>
+#include <variant>
+
+namespace snake {
+namespace orbital {
+namespace websocket {
+
+namespace {
+
+// Close codes of the WebSocket protocol
+constexpr std::uint16_t NORMAL_CLOSURE{1000};
+constexpr std::uint16_t POLICY_VIOLATED{1008};
+
+// The address of the player's link on a host of this machine; a player's name holds no character that is special in a
+// query but the space
+std::string addressOf(std::uint16_t port, const PlayerId& player) {
+  std::string address = "ws://127.0.0.1:" + std::to_string(port) + "/link?player=";
+  for (const char character : player) {
+    address += character == ' ' ? std::string{"%20"} : std::string{character};
+  }
+  return address;
+}
+
+}  // namespace
+
+// The WebSocket library: holds the connection and posts what happens on it to the io_context
+class LinkClient::WebSocket {
+ public:
+  WebSocket(LinkClient& client, const std::string& address) {
+    socket_.setUrl(address);
+    socket_.setMaxMessageSize(MAX_TEXT_BYTES);
+    socket_.disableAutomaticReconnection();
+    socket_.setOnMessageCallback([&client](const ix::WebSocketMessagePtr& message) {
+      switch (message->type) {
+        case ix::WebSocketMessageType::Open:
+          asio::post(client.io_context_, [&client] { client.connected_ = true; });
+          break;
+        case ix::WebSocketMessageType::Message:
+          asio::post(client.io_context_, [&client, text = message->str] { client.receive(text); });
+          break;
+        case ix::WebSocketMessageType::Error:
+          asio::post(client.io_context_, [&client, error = message->errorInfo.reason] { client.fail(error); });
+          break;
+        case ix::WebSocketMessageType::Close:
+          if (message->closeInfo.code != NORMAL_CLOSURE) {
+            asio::post(client.io_context_, [&client, close = message->closeInfo] {
+              client.fail("the connection was closed with code " + std::to_string(close.code) + ": " + close.reason);
+            });
+          }
+          break;
+        default:
+          break;
+      }
+    });
+    socket_.start();
+  }
+
+  void send(const std::string& text) { socket_.sendText(text); }
+
+  void close() { socket_.close(POLICY_VIOLATED, "the link failed"); }
+
+  // Closes the connection and waits until the library's thread ended
+  void stop() { socket_.stop(); }
+
+ private:
+  ix::WebSocket socket_;
+};
+
+LinkClient::LinkClient(asio::io_context& io_context,
+                       const GameClock& clock,
+                       std::uint16_t port,
+                       const PlayerId& player,
+                       ReceiveFn receive_fn)
+    : io_context_{io_context},
+      clock_{clock},
+      receive_fn_{std::move(receive_fn)},
+      web_socket_{std::make_unique<WebSocket>(*this, addressOf(port, player))} {}
+
+LinkClient::~LinkClient() { stop(); }
+
+bool LinkClient::connected() const { return connected_; }
+
+void LinkClient::send(const PhoneToHostMessage& message) {
+  const std::string text = encode(message);
+  log_.sent.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
+  web_socket_->send(text);
+}
+
+void LinkClient::stop() { web_socket_->stop(); }
+
+const LinkEndLog& LinkClient::log() const { return log_; }
+
+void LinkClient::receive(const std::string& text) {
+  if (log_.failure) {
+    return;
+  }
+  log_.received.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
+  const std::variant<HostToPhoneMessage, DecodingError> decoded = decodeHostToPhone(text);
+  if (const auto* error = std::get_if<DecodingError>(&decoded)) {
+    fail("received no message: " + error->reason);
+    return;
+  }
+  receive_fn_(std::get<HostToPhoneMessage>(decoded));
+}
+
+void LinkClient::fail(const std::string& reason) {
+  if (!log_.failure) {
+    log_.failure = reason;
+    web_socket_->close();
+  }
+}
+
+}  // namespace websocket
+}  // namespace orbital
+}  // namespace snake
