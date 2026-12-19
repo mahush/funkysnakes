@@ -94,7 +94,9 @@ exploration or unrelated work.
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
 | `stratified-design` (user level) | deciding where behavior belongs, what to extract or what an interface hides, in any code including `tools/`, and reviewing that structure |
 
-To check a change against all of these at once, run the `convention-reviewer` agent.
+To check a change against all of these at once, run the `convention-reviewer` agent at most once per PR, after the
+author accepted the result, and ask first: it starts cold and is expensive. Until then, check the diff against the
+skills already loaded.
 
 ## Commits and History
 
