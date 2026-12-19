@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "domain/orbital/identities.hpp"
+#include "domain/orbital/pacing_policy.hpp"
 #include "orbital_websocket/game_clock.hpp"
 
 namespace snake {
@@ -31,8 +32,8 @@ struct FiringLateness {
  *
  * Platform code without meaning. It fires at the step's time or later, never earlier, and a late firing does not shift
  * the ones after it. A firing that comes after further steps fell due stands for them too: it is logged for the first
- * of them, the latest, and the timer goes on with the first step still to come. It does not fire after the round's last
- * step.
+ * of them, the latest, and the timer goes on with the first step still to come. It does not fire for a step
+ * after the last one it was started for.
  *
  * Everything happens on the one thread that runs the io_context, the calls included. The timer must not be destroyed
  * while its io_context may still run handlers.
@@ -59,8 +60,9 @@ class StepTimer {
    * @brief Fire at every step from step 1 on; called at most once, as a timer serves one round
    *
    * @param t0 Host game clock when the round started, possibly already past
+   * @param last_step The last step to fire for, not after the round's last one
    */
-  void start(std::chrono::milliseconds t0);
+  void start(std::chrono::milliseconds t0, StepId last_step = pacing_policy::LAST_STEP);
 
   /**
    * @brief Fire no more; a stopped timer stays stopped
@@ -73,7 +75,7 @@ class StepTimer {
   const std::vector<FiringLateness>& latenessLog() const;
 
  private:
-  // Wait for the step's time, unless the timer is stopped or the step follows the round's last one
+  // Wait for the step's time, unless the timer is stopped or the step follows the last one to fire for
   void waitFor(StepId step);
 
   void fire(StepId step);
@@ -82,6 +84,7 @@ class StepTimer {
   const GameClock clock_;
   const FireFn fire_fn_;
   std::chrono::milliseconds t0_{0};
+  StepId last_step_{pacing_policy::LAST_STEP};
   bool stopped_{false};
   std::vector<FiringLateness> lateness_log_;
 };
