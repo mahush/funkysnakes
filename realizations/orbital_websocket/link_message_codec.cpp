@@ -1,5 +1,8 @@
 #include "orbital_websocket/link_message_codec.hpp"
 
+#include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -10,6 +13,14 @@
 namespace snake {
 namespace orbital {
 namespace websocket {
+
+using game_boundary::FoodView;
+using game_boundary::HandoverProspectView;
+using game_boundary::StartRejected;
+using game_boundary::StartRejectionReason;
+using placements::placement_link::GameStarted;
+using round_authority::HandoverProspect;
+using round_authority::RoundConcluded;
 
 namespace {
 
@@ -92,6 +103,47 @@ Point pointAt(const Json& object, const char* name) {
 }
 
 // ============================================================================
+// Names of enum values
+// ============================================================================
+
+constexpr std::array<StartRejectionReason, 1> START_REJECTION_REASONS{StartRejectionReason::ALREADY_STARTED};
+
+const char* nameOf(StartRejectionReason reason) {
+  switch (reason) {
+    case StartRejectionReason::ALREADY_STARTED:
+      return "alreadyStarted";
+  }
+  throw std::invalid_argument{"no start rejection reason"};
+}
+
+constexpr std::array<HandoverProspect, 3> HANDOVER_PROSPECTS{
+    HandoverProspect::NONE, HandoverProspect::CHOOSE_NOW, HandoverProspect::SUCCESSOR_READY};
+
+const char* nameOf(HandoverProspect prospect) {
+  switch (prospect) {
+    case HandoverProspect::NONE:
+      return "none";
+    case HandoverProspect::CHOOSE_NOW:
+      return "chooseNow";
+    case HandoverProspect::SUCCESSOR_READY:
+      return "successorReady";
+  }
+  throw std::invalid_argument{"no handover prospect"};
+}
+
+// The one of the values that the field names
+template <typename TEnum, std::size_t COUNT>
+TEnum enumAt(const Json& object, const char* name, const std::array<TEnum, COUNT>& values) {
+  const std::string value_name = stringAt(object, name);
+  for (const TEnum value : values) {
+    if (value_name == nameOf(value)) {
+      return value;
+    }
+  }
+  throw makeUnreadableText(name, "has the unknown value \"" + value_name + "\"");
+}
+
+// ============================================================================
 // Writing values
 // ============================================================================
 
@@ -170,6 +222,116 @@ struct Format<OrderTransmitted> {
   }
 };
 
+template <>
+struct Format<StartRejected> {
+  static constexpr const char* TYPE = "startRejected";
+
+  static OrderedJson write(const StartRejected& rejected) {
+    return OrderedJson::object({{"player", rejected.player}, {"reason", nameOf(rejected.reason)}});
+  }
+
+  static StartRejected read(const Json& fields) {
+    return StartRejected{stringAt(fields, "player"), enumAt(fields, "reason", START_REJECTION_REASONS)};
+  }
+};
+
+template <>
+struct Format<HandoverProspectView> {
+  static constexpr const char* TYPE = "handoverProspectView";
+
+  static OrderedJson write(const HandoverProspectView& view) {
+    return OrderedJson::object(
+        {{"player", view.player}, {"step", view.step.value}, {"prospect", nameOf(view.prospect)}});
+  }
+
+  static HandoverProspectView read(const Json& fields) {
+    return HandoverProspectView{
+        stringAt(fields, "player"), idAt<StepId>(fields, "step"), enumAt(fields, "prospect", HANDOVER_PROSPECTS)};
+  }
+};
+
+template <>
+struct Format<FoodView> {
+  static constexpr const char* TYPE = "foodView";
+
+  static OrderedJson write(const FoodView& view) {
+    OrderedJson food = OrderedJson::array();
+    for (const auto& [id, position] : view.food) {
+      food.push_back(OrderedJson::object({{"id", id.value}, {"position", toJson(position)}}));
+    }
+    return OrderedJson::object({{"food", food}});
+  }
+
+  static FoodView read(const Json& fields) {
+    const Json& food = fieldAt(fields, "food");
+    if (!food.is_array()) {
+      throw makeUnreadableText("food", "is no list");
+    }
+    FoodView view;
+    for (const Json& item : food) {
+      const FoodId id = idAt<FoodId>(item, "id");
+      const bool is_new = view.food.emplace(id, pointAt(item, "position")).second;
+      if (!is_new) {
+        throw makeUnreadableText("food", "lists an id twice");
+      }
+    }
+    return view;
+  }
+};
+
+template <>
+struct Format<GameStarted> {
+  static constexpr const char* TYPE = "gameStarted";
+
+  static OrderedJson write(const GameStarted& started) {
+    return OrderedJson::object(
+        {{"round", started.round.value},
+         {"t0Ms", started.t0.count()},
+         {"prospect", started.prospect ? Format<HandoverProspectView>::write(*started.prospect) : OrderedJson(nullptr)},
+         {"foodView", Format<FoodView>::write(started.food_view)}});
+  }
+
+  static GameStarted read(const Json& fields) {
+    return GameStarted{idAt<RoundId>(fields, "round"),
+                       std::chrono::milliseconds{integerAt<std::chrono::milliseconds::rep>(fields, "t0Ms")},
+                       prospectAt(fields),
+                       Format<FoodView>::read(objectAt(fields, "foodView"))};
+  }
+
+ private:
+  static std::optional<HandoverProspectView> prospectAt(const Json& fields) {
+    if (fieldAt(fields, "prospect").is_null()) {
+      return std::nullopt;
+    }
+    return Format<HandoverProspectView>::read(objectAt(fields, "prospect"));
+  }
+};
+
+template <>
+struct Format<RoundConcluded> {
+  static constexpr const char* TYPE = "roundConcluded";
+
+  static OrderedJson write(const RoundConcluded& concluded) {
+    const std::optional<PlayerId>& winner = concluded.result.winner;
+    return OrderedJson::object(
+        {{"round", concluded.round.value},
+         {"result", OrderedJson::object({{"winner", winner ? OrderedJson(*winner) : OrderedJson(nullptr)}})}});
+  }
+
+  static RoundConcluded read(const Json& fields) {
+    return RoundConcluded{idAt<RoundId>(fields, "round"),
+                          round_authority::Result{winnerAt(objectAt(fields, "result"))}};
+  }
+
+ private:
+  static std::optional<PlayerId> winnerAt(const Json& result) {
+    if (fieldAt(result, "winner").is_null()) {
+      return std::nullopt;
+    }
+    return stringAt(result, "winner");
+  }
+};
+
 // ============================================================================
 // Messages: one of several facts, told apart by the type name
 // ============================================================================
@@ -233,8 +395,14 @@ std::variant<TMessage, DecodingError> decode(const std::string& text) {
 
 std::string encode(const PhoneToHostMessage& message) { return encodeMessage(message); }
 
+std::string encode(const HostToPhoneMessage& message) { return encodeMessage(message); }
+
 std::variant<PhoneToHostMessage, DecodingError> decodePhoneToHost(const std::string& text) {
   return decode<PhoneToHostMessage>(text);
+}
+
+std::variant<HostToPhoneMessage, DecodingError> decodeHostToPhone(const std::string& text) {
+  return decode<HostToPhoneMessage>(text);
 }
 
 }  // namespace websocket
