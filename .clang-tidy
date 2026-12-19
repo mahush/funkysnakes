@@ -2,6 +2,7 @@
 Checks: >
     *,
     -altera-struct-pack-align,
+    -altera-unroll-loops,
     -clang-diagnostic-c++17-extensions,
     -fuchsia-default-arguments-calls,
     -fuchsia-overloaded-operator,
