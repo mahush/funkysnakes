@@ -220,6 +220,12 @@ cmake --build build
 
 # Run tests
 ./build/test_snake
+
+# Play Orbital Orders games over WebSocket in real time, a host and two test phones on this machine, and compare them
+# with the Domain Application (about 20 s; optional, as it downloads two more libraries)
+cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
+cmake --build build --target test_orbital_real_time
+./build/test_orbital_real_time
 ```
 
 ## Dependencies
@@ -230,6 +236,8 @@ cmake --build build
 - **funkypipes** — function-pipeline library, auto-downloaded via FetchContent from [github.com/mahush/funkypipes](https://github.com/mahush/funkypipes)
 - **FTXUI 7.0.3** — terminal UI of `orbital_snake`, auto-downloaded via FetchContent from [github.com/ArthurSonzogni/FTXUI](https://github.com/ArthurSonzogni/FTXUI)
 - **nlohmann/json 3.12.0** — JSON messages of the Orbital WebSocket realization, auto-downloaded via FetchContent from [github.com/nlohmann/json](https://github.com/nlohmann/json)
+- **Crow 1.3.5** — WebSocket server of the Orbital host (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/CrowCpp/Crow](https://github.com/CrowCpp/Crow)
+- **IXWebSocket 13.0.0** — WebSocket client of the C++ test phone (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/machinezone/IXWebSocket](https://github.com/machinezone/IXWebSocket)
 - **Standalone Asio 1.30.2** (bundled with funkyactors)
 - **GoogleTest 1.15.2** (optional, for tests, auto-downloaded)
 
