@@ -1,4 +1,4 @@
-#include "orbital_loopback/run_inputs.hpp"
+#include "orbital_conformance/run_inputs.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -6,11 +6,11 @@
 #include <random>
 #include <stdexcept>
 
-#include "orbital_loopback/uniform_int.hpp"
+#include "orbital_conformance/uniform_int.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 const std::vector<PlayerId>& playersOfRun() {
   static const std::vector<PlayerId> PLAYERS{PLAYER_A, PLAYER_B};
@@ -37,6 +37,6 @@ std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
   return taps;
 }
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

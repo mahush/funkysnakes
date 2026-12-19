@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 
-#include "orbital_loopback/observations.hpp"
+#include "orbital_conformance/observations.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 /**
  * Comparison of what a realization and the Domain Application observably did with the same inputs
@@ -95,6 +95,6 @@ Comparison compare(const Observations& reference, const Observations& realizatio
  */
 bool settled(StepId step, const Observations& realization);
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

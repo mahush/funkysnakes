@@ -12,7 +12,10 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
-Observations playInDomainApplication(const Inputs& inputs) { return simulateDomainExecution(inputs); }
+using conformance::Inputs;
+using conformance::Observations;
+
+Observations playInDomainApplication(const Inputs& inputs) { return conformance::simulateDomainExecution(inputs); }
 
 std::pair<Observations, PlatformDiagnosis> playInPlatformApplicationWithDiagnosis(const Inputs& inputs,
                                                                                   const Timing& timing) {

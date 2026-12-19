@@ -25,13 +25,14 @@
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
-#include "orbital_loopback/comparison.hpp"
+#include "orbital_conformance/comparison.hpp"
 #include "orbital_loopback/conformance_runs.hpp"
 
 namespace {
 
 using namespace snake;
 using namespace snake::orbital;
+using namespace snake::orbital::conformance;
 using namespace snake::orbital::loopback;
 namespace placement_link = placements::placement_link;
 using std::chrono::milliseconds;

@@ -18,7 +18,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 /**
  * Observations of Orbital runs: what the players' devices and the host of a realization reported, or what the Domain
@@ -233,6 +233,6 @@ std::vector<std::string> describeTimeline(const Observations& observations);
  */
 std::vector<std::string> describeHostRecord(const placements::Record& host);
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

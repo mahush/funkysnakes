@@ -41,7 +41,8 @@ for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp
 - **Shared vocabulary:** `order.hpp`, `arena_events.hpp` and `identities.hpp` in
   `semantic_artifacts/include/domain/orbital/`.
 - **Realization:** `realizations/orbital_loopback/README.md`, which routes to the headers of the host and phone
-  compositions, the timing contract and the declared correspondence with the Domain Application.
+  compositions (`realizations/orbital_placements/`), the timing contract and the declared correspondence with the
+  Domain Application (`realizations/orbital_conformance/`).
 - **Histories:** `tests/test_orbital_game_domain_application.cpp`; `./build/orbital_domain_runner` prints traces.
 
 ### Classic snake

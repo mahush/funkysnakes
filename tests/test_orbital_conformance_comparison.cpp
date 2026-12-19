@@ -3,12 +3,12 @@
 #include "domain/common/players.hpp"
 #include "domain/orbital/round_authority.hpp"
 #include "orbital_boundary_values.hpp"
-#include "orbital_loopback/comparison.hpp"
-#include "orbital_loopback/observations.hpp"
+#include "orbital_conformance/comparison.hpp"
+#include "orbital_conformance/observations.hpp"
 
 using namespace snake;
 using namespace snake::orbital;
-using namespace snake::orbital::loopback;
+using namespace snake::orbital::conformance;
 
 namespace {
 

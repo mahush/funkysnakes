@@ -120,17 +120,17 @@ target_compile_options(orbital_domain_runner PRIVATE
 
 # Sources of a game over the loopback realization, shared by the loopback runner and the conformance tests
 set(ORBITAL_LOOPBACK_SOURCES
-  realizations/orbital_loopback/comparison.cpp
-  realizations/orbital_loopback/observations.cpp
+  realizations/orbital_conformance/comparison.cpp
+  realizations/orbital_conformance/observations.cpp
   realizations/orbital_placements/host_composition.cpp
   realizations/orbital_placements/phone_composition.cpp
   realizations/orbital_loopback/platform_application.cpp
-  realizations/orbital_loopback/run_inputs.cpp
+  realizations/orbital_conformance/run_inputs.cpp
   realizations/orbital_loopback/loopback_platform_simulation.cpp
-  realizations/orbital_loopback/domain_execution_simulation.cpp
+  realizations/orbital_conformance/domain_execution_simulation.cpp
   realizations/orbital_loopback/conformance_runs.cpp
   realizations/orbital_loopback/event_queue.cpp
-  realizations/orbital_loopback/uniform_int.cpp
+  realizations/orbital_conformance/uniform_int.cpp
   semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
   semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
   semantic_artifacts/src/platform/orbital/link_delivery_guarantee.cpp
@@ -242,20 +242,20 @@ if(SNAKE_BUILD_TESTS)
     realizations/orbital_placements/phone_composition.cpp
     tests/test_orbital_host_composition.cpp
     tests/test_orbital_loopback.cpp
-    tests/test_orbital_loopback_observations.cpp
-    tests/test_orbital_loopback_comparison.cpp
+    tests/test_orbital_conformance_observations.cpp
+    tests/test_orbital_conformance_comparison.cpp
     tests/test_orbital_loopback_event_queue.cpp
-    tests/test_orbital_loopback_uniform_int.cpp
+    tests/test_orbital_conformance_uniform_int.cpp
     realizations/orbital_placements/host_composition.cpp
-    realizations/orbital_loopback/observations.cpp
+    realizations/orbital_conformance/observations.cpp
     realizations/orbital_loopback/platform_application.cpp
-    realizations/orbital_loopback/run_inputs.cpp
+    realizations/orbital_conformance/run_inputs.cpp
     realizations/orbital_loopback/loopback_platform_simulation.cpp
-    realizations/orbital_loopback/domain_execution_simulation.cpp
+    realizations/orbital_conformance/domain_execution_simulation.cpp
     realizations/orbital_loopback/conformance_runs.cpp
     realizations/orbital_loopback/event_queue.cpp
-    realizations/orbital_loopback/uniform_int.cpp
-    realizations/orbital_loopback/comparison.cpp
+    realizations/orbital_conformance/uniform_int.cpp
+    realizations/orbital_conformance/comparison.cpp
     tests/test_orbital_admission_policy.cpp
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_order_selection_authority.cpp

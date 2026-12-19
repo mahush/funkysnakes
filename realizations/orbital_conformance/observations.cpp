@@ -1,11 +1,11 @@
-#include "orbital_loopback/observations.hpp"
+#include "orbital_conformance/observations.hpp"
 
 #include <optional>
 #include <variant>
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 namespace reception = platform::phone_fact_reception_authority;
 
@@ -365,6 +365,6 @@ game_boundary::PlayersEndOutboundByPlayer playersSidesOf(
   return sides;
 }
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

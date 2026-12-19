@@ -4,10 +4,10 @@
 #include <functional>
 #include <utility>
 
-#include "orbital_loopback/domain_execution_simulation.hpp"
+#include "orbital_conformance/domain_execution_simulation.hpp"
+#include "orbital_conformance/observations.hpp"
+#include "orbital_conformance/run_inputs.hpp"
 #include "orbital_loopback/loopback_platform_simulation.hpp"
-#include "orbital_loopback/observations.hpp"
-#include "orbital_loopback/run_inputs.hpp"
 
 namespace snake {
 namespace orbital {
@@ -24,20 +24,20 @@ namespace loopback {
 /**
  * @brief Play the inputs in the Domain Application over the domain execution simulation (simulateDomainExecution)
  */
-Observations playInDomainApplication(const Inputs& inputs);
+conformance::Observations playInDomainApplication(const conformance::Inputs& inputs);
 
 /**
  * @brief Play the inputs in the Platform Application over the loopback platform simulation, with the timing varied as
  *        given and the ties drawn from its variation seed (simulateLoopbackPlatform)
  */
-Observations playInPlatformApplication(const Inputs& inputs, const Timing& timing);
+conformance::Observations playInPlatformApplication(const conformance::Inputs& inputs, const Timing& timing);
 
 /**
  * @brief Play the inputs as playInPlatformApplication does, and also keep what the platform did beside what its ends
  *        showed
  */
-std::pair<Observations, PlatformDiagnosis> playInPlatformApplicationWithDiagnosis(const Inputs& inputs,
-                                                                                  const Timing& timing);
+std::pair<conformance::Observations, PlatformDiagnosis> playInPlatformApplicationWithDiagnosis(
+    const conformance::Inputs& inputs, const Timing& timing);
 
 /**
  * @brief Play the inputs in the Platform Application over the loopback platform simulation once for every way of
@@ -54,10 +54,10 @@ std::pair<Observations, PlatformDiagnosis> playInPlatformApplicationWithDiagnosi
  * @return Whether every order was played within max_runs
  * @throws std::invalid_argument if the timing has lateness, a range of link delays or a delay hook
  */
-bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
+bool playInPlatformApplicationInEveryOrder(const conformance::Inputs& inputs,
                                            const Timing& timing,
                                            std::size_t max_runs,
-                                           const std::function<void(const Observations&)>& on_run_fn);
+                                           const std::function<void(const conformance::Observations&)>& on_run_fn);
 
 }  // namespace loopback
 }  // namespace orbital

@@ -11,12 +11,11 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace conformance {
 
 /**
- * Run inputs of the loopback realization: what a run plays, the same in the Platform Application and in the Domain
- * Application - the round, the seed of the owners' randomness, the players' taps at given times and how long the run
- * lasts
+ * Run inputs of Orbital runs: what a run plays, the same in a realization and in the Domain Application - the round,
+ * the seed of the owners' randomness, the players' taps at given times and how long the run lasts
  *
  * Platform code: test tooling that states what a run plays and decides nothing of the product.
  */
@@ -61,6 +60,6 @@ std::vector<Tap> tapsWithinRun(const Inputs& inputs);
  */
 RandomIntGeneratorFn makeSeededRandom(unsigned seed);
 
-}  // namespace loopback
+}  // namespace conformance
 }  // namespace orbital
 }  // namespace snake

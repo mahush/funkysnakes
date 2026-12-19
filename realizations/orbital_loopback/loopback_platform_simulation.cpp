@@ -11,8 +11,8 @@
 
 #include "domain/orbital/pacing_policy.hpp"
 #include "domain/orbital/transmission_schedule_policy.hpp"
+#include "orbital_conformance/uniform_int.hpp"
 #include "orbital_loopback/platform_application.hpp"
-#include "orbital_loopback/uniform_int.hpp"
 #include "platform/orbital/timing_assumption.hpp"
 
 namespace snake {
@@ -21,6 +21,12 @@ namespace loopback {
 
 namespace {
 
+using conformance::Inputs;
+using conformance::Observations;
+using conformance::ObservationsRecorder;
+using conformance::playersOfRun;
+using conformance::SharedScreenRecorder;
+using conformance::Tap;
 using std::chrono::milliseconds;
 namespace placement_link = placements::placement_link;
 namespace timing_assumption = platform::timing_assumption;
@@ -30,19 +36,23 @@ std::string timeText(milliseconds time) { return "t=" + std::to_string(time.coun
 // A link message as one line of the link log
 std::string describe(const placement_link::LinkMessage& message) {
   struct MessageText {
-    std::string operator()(const OrderSubmitted& submitted) const { return loopback::describe(submitted); }
-    std::string operator()(const OrderTransmitted& transmitted) const { return loopback::describe(transmitted); }
+    std::string operator()(const OrderSubmitted& submitted) const { return conformance::describe(submitted); }
+    std::string operator()(const OrderTransmitted& transmitted) const { return conformance::describe(transmitted); }
     std::string operator()(const placement_link::GameStarted& started) const {
       return "game started, round " + std::to_string(started.round.value) + " at " + timeText(started.t0);
     }
     std::string operator()(const game_boundary::Start& start) const {
       return "start of " + start.player + ", round " + std::to_string(start.round.value);
     }
-    std::string operator()(const game_boundary::StartRejected& rejected) const { return loopback::describe(rejected); }
-    std::string operator()(const game_boundary::HandoverProspectView& view) const { return loopback::describe(view); }
-    std::string operator()(const game_boundary::FoodView& view) const { return loopback::describe(view); }
+    std::string operator()(const game_boundary::StartRejected& rejected) const {
+      return conformance::describe(rejected);
+    }
+    std::string operator()(const game_boundary::HandoverProspectView& view) const {
+      return conformance::describe(view);
+    }
+    std::string operator()(const game_boundary::FoodView& view) const { return conformance::describe(view); }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
-      return loopback::describe(concluded);
+      return conformance::describe(concluded);
     }
   };
   return (message.direction == placement_link::LinkMessage::Direction::TO_HOST ? message.phone + " to host: "
@@ -66,14 +76,14 @@ class Simulation : public LinkTransport {
         timing_{timing},
         tie_breaker_{std::move(tie_breaker)},
         variation_{makeVariationEngine(timing.variation_seed)},
-        observations_{makeObservations(playersOfRun())},
-        players_sides_{makePlayersRecorders(observations_, playersOfRun())},
+        observations_{conformance::makeObservations(playersOfRun())},
+        players_sides_{conformance::makePlayersRecorders(observations_, playersOfRun())},
         shared_screen_{observations_.shared_screen},
         application_{playersOfRun(),
-                     playersSidesOf(players_sides_),
+                     conformance::playersSidesOf(players_sides_),
                      shared_screen_,
                      *this,
-                     makeSeededRandom(inputs.random_seed)} {}
+                     conformance::makeSeededRandom(inputs.random_seed)} {}
 
   LoopbackRun run() {
     events_.add(EventSource{EventSource::Kind::TAPS, inputs_.starter}, START_TIME, [this] {
@@ -146,7 +156,7 @@ class Simulation : public LinkTransport {
                     [this, player] { application_.transmitAtDueOpportunities(player, now()); });
       }
     }
-    for (const Tap& tap : tapsWithinRun(inputs_)) {
+    for (const Tap& tap : conformance::tapsWithinRun(inputs_)) {
       events_.add(EventSource{EventSource::Kind::TAPS, tap.player}, t0 + tap.at, [this, tap] { takeTap(tap); });
     }
   }
@@ -169,7 +179,7 @@ class Simulation : public LinkTransport {
     if (max <= min) {
       return min;
     }
-    return milliseconds{uniformInt(variation_, min.count(), max.count())};
+    return milliseconds{conformance::uniformInt(variation_, min.count(), max.count())};
   }
 
   void runHostSteps() { application_.runDueSteps(now() + timing_.step_clock_ahead); }
@@ -217,7 +227,7 @@ class Simulation : public LinkTransport {
 
 bool keepsTimingContract(const Inputs& inputs, const Timing& timing) {
   const milliseconds zero{0};
-  const std::vector<Tap> taps = tapsWithinRun(inputs);
+  const std::vector<Tap> taps = conformance::tapsWithinRun(inputs);
   const bool taps_after_start_arrives =
       std::all_of(taps.begin(), taps.end(), [&timing](const Tap& tap) { return tap.at > timing.max_link_delay; });
   const bool well_formed = timing.max_timer_lateness >= zero && timing.max_step_lateness >= zero &&
