@@ -78,8 +78,6 @@ std::string cellSymbol(const Cell& cell) {
       return "⬤ ";
     case CellRole::DEAD_HEAD:
       return "✖ ";
-    case CellRole::CURSOR:
-      return "✚ ";
   }
   return "  ";
 }
@@ -95,7 +93,7 @@ ftxui::Element cellElement(const Cell& cell) {
   if (cell.role == CellRole::SELECTED_ROUTE) {
     return symbol | ftxui::color(dimmed(*cell.player));
   }
-  if (cell.role == CellRole::SNAKE_HEAD || cell.role == CellRole::CURSOR) {
+  if (cell.role == CellRole::SNAKE_HEAD) {
     return symbol | ftxui::color(playerColor(*cell.player)) | ftxui::bold;
   }
   return symbol | ftxui::color(playerColor(*cell.player));

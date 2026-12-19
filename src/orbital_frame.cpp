@@ -51,7 +51,7 @@ void putRoute(CellGrid& cells,
 }
 
 // Board cells, drawn lowest precedence first so that later cells cover earlier ones
-CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors) {
+CellGrid buildCells(const Views& views) {
   const Board& board = views.arena.board;
   CellGrid cells(board.height, std::vector<Cell>(board.width));
 
@@ -90,13 +90,10 @@ CellGrid buildCells(const Views& views, const std::map<PlayerId, Point>& cursors
         snake_authority::head(snake),
         Cell{snake_authority::alive(snake) ? CellRole::SNAKE_HEAD : CellRole::DEAD_HEAD, player});
   }
-  for (const auto& [player, cursor] : cursors) {
-    put(cells, cursor, Cell{CellRole::CURSOR, player});
-  }
   return cells;
 }
 
-PlayerPanel buildPanel(const Views& views, const PlayerId& player, const std::map<PlayerId, Point>& cursors) {
+PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
   PlayerPanel panel;
   if (auto score = views.game.players.find(player); score != views.game.players.end()) {
     panel.banked = score->second.banked;
@@ -115,9 +112,6 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player, const std::ma
   }
   if (auto selection = views.selections.selections.find(player); selection != views.selections.selections.end()) {
     panel.selected_target = selection->second.order.target;
-  }
-  if (auto cursor = cursors.find(player); cursor != cursors.end()) {
-    panel.cursor = cursor->second;
   }
   return panel;
 }
@@ -171,18 +165,16 @@ UplinkTimeline buildUplink(const Views& views) {
 
 }  // namespace
 
-Frame build(const Views& views,
-            const std::map<PlayerId, Point>& cursors,
-            const std::map<PlayerId, int>& handover_flashes) {
+Frame build(const Views& views, const std::map<PlayerId, int>& handover_flashes) {
   Frame frame;
-  frame.cells = buildCells(views, cursors);
+  frame.cells = buildCells(views);
   frame.uplink = buildUplink(views);
   frame.remaining = views.step_interval * views.game.remaining_steps;
   if (views.game.result) {
     frame.game_over = GameOver{views.game.result->winner};
   }
   for (const auto& [player, snake] : views.arena.snakes) {
-    frame.players[player] = buildPanel(views, player, cursors);
+    frame.players[player] = buildPanel(views, player);
     if (auto prospect = views.handover_prospects.find(player); prospect != views.handover_prospects.end()) {
       frame.players[player].handover_hint = prospect->second;
     }

@@ -200,21 +200,20 @@ int main() {
       screen.Exit();
     }
   };
-  auto component =
-      ftxui::CatchEvent(ftxui::Renderer([&] {
-                          std::map<snake::PlayerId, int> flashing;
-                          for (const auto& [player, flash] : flashes) {
-                            flashing[player] = flash.bonus;
-                          }
-                          return orbital_view::draw(orbital_frame::build(shared_screen.views(), {}, flashing));
-                        }),
-                        [&](const ftxui::Event& event) {
-                          if (auto key = tryKey(event)) {
-                            on_key(*key);
-                            return true;
-                          }
-                          return false;
-                        });
+  auto component = ftxui::CatchEvent(ftxui::Renderer([&] {
+                                       std::map<snake::PlayerId, int> flashing;
+                                       for (const auto& [player, flash] : flashes) {
+                                         flashing[player] = flash.bonus;
+                                       }
+                                       return orbital_view::draw(orbital_frame::build(shared_screen.views(), flashing));
+                                     }),
+                                     [&](const ftxui::Event& event) {
+                                       if (auto key = tryKey(event)) {
+                                         on_key(*key);
+                                         return true;
+                                       }
+                                       return false;
+                                     });
 
   ftxui::Loop loop{&screen, component};
   auto last = std::chrono::steady_clock::now();

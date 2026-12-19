@@ -18,9 +18,8 @@ namespace orbital_frame {
 /**
  * Orbital Frame - what the Orbital Orders terminal shows, without how it looks
  *
- * Imperative-shell helper without game meaning: it projects the boundary's views and the players'
- * cursors into a frame of board cells and panel values. The Orbital View decides symbols, colours
- * and layout.
+ * Imperative-shell helper without game meaning: it projects the boundary's views into a
+ * frame of board cells and panel values. The Orbital View decides symbols, colours and layout.
  */
 
 /**
@@ -35,8 +34,7 @@ enum class CellRole {
   TARGET,  // Target of a selected, transmitted or executing order
   SNAKE_BODY,
   SNAKE_HEAD,
-  DEAD_HEAD,  // Head of a dead snake
-  CURSOR
+  DEAD_HEAD  // Head of a dead snake
 };
 
 /**
@@ -81,7 +79,6 @@ struct PlayerPanel {
   std::optional<Point> selected_target;     // Waits for the next opportunity
   HandoverHint handover_hint{HandoverHint::NONE};
   std::optional<int> handover_flash;  // Bonus of a handover just granted, while it is highlighted
-  std::optional<Point> cursor;
 };
 
 /**
@@ -144,13 +141,10 @@ struct Frame {
  * @brief Build one frame
  *
  * @param views Views of the Domain Application after the latest interaction
- * @param cursors Cursor position per player
  * @param handover_flashes Bonus per player whose recently granted handover is to be highlighted
  * @return Board cells and panel values
  */
-Frame build(const orbital::game_boundary::Views& views,
-            const std::map<PlayerId, Point>& cursors,
-            const std::map<PlayerId, int>& handover_flashes = {});
+Frame build(const orbital::game_boundary::Views& views, const std::map<PlayerId, int>& handover_flashes = {});
 
 }  // namespace orbital_frame
 }  // namespace snake
