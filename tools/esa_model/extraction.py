@@ -23,7 +23,7 @@ BINDINGS_VERSION = importlib.metadata.version("libclang")
 BINDINGS_MAJOR = int(BINDINGS_VERSION.split(".")[0])
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCES = REPO / "semantic_artifacts"
+SEMANTIC_ARTIFACTS = REPO / "semantic_artifacts"
 BUILD = REPO / "build"
 COMPILE_DATABASE = BUILD / "compile_commands.json"
 FACTS = BUILD / "esa_model" / "facts.json"
@@ -161,9 +161,13 @@ def relative_path(name):
     return os.path.relpath(os.path.realpath(name), REPO)
 
 
-def is_source(cursor):
+def is_semantic_artifact_file(file):
+    return (REPO / file).is_relative_to(SEMANTIC_ARTIFACTS)
+
+
+def is_semantic_artifact_code(cursor):
     file = cursor.location.file
-    return file is not None and (REPO / relative_path(file.name)).is_relative_to(SOURCES)
+    return file is not None and is_semantic_artifact_file(relative_path(file.name))
 
 
 def namespace_id(names):
@@ -340,7 +344,7 @@ def is_inside(cursor, enclosing):
     )
 
 
-class Extraction:
+class ReferenceExtraction:
     """Collects namespace extents and references from the translation units of semantic_artifacts/"""
 
     def __init__(self):
@@ -353,7 +357,7 @@ class Extraction:
 
     def visit(self, cursor, namespaces, enclosing, called_usr):
         for child in cursor.get_children():
-            if not is_source(child):
+            if not is_semantic_artifact_code(child):
                 continue
             child_namespaces, child_enclosing, child_called_usr = namespaces, enclosing, called_usr
             if child.kind == K.NAMESPACE:
@@ -443,7 +447,7 @@ def unparsed_declarations(namespace_extents):
     """Role declarations in headers that no translation unit of semantic_artifacts/ includes, so the model lacks them"""
     return [
         f"{path.relative_to(REPO)}:{number}"
-        for path in sorted((SOURCES / "include").rglob("*.hpp"))
+        for path in sorted((SEMANTIC_ARTIFACTS / "include").rglob("*.hpp"))
         if str(path.relative_to(REPO)) not in namespace_extents
         for number, text in enumerate(path.read_text().split("\n"), start=1)
         if ROLE_LINE.search(text)
@@ -480,10 +484,6 @@ def merged_by_location(units, kind):
     return [fact for _location, fact in sorted(merged.items(), key=lambda item: item[0])]
 
 
-def is_semantic_artifact_unit(file):
-    return (REPO / file).is_relative_to(SOURCES)
-
-
 def extract_unit(file, directory, arguments):
     """The facts of one translation unit and what they depend on: its arguments and the files it read"""
     cwd = os.getcwd()
@@ -494,18 +494,20 @@ def extract_unit(file, directory, arguments):
         return unreadable_unit(file, arguments)
     finally:
         os.chdir(cwd)
-    extraction = Extraction()
-    if is_semantic_artifact_unit(file):
-        extraction.add_translation_unit(unit)
+    reference_extraction = ReferenceExtraction()
+    if is_semantic_artifact_file(file):
+        reference_extraction.add_translation_unit(unit)
     function_extraction = FunctionExtraction()
     function_extraction.add_translation_unit(unit)
     return {
         "file": file,
         "arguments": arguments,
         "parse_errors": [str(d) for d in unit.diagnostics if d.severity >= ci.Diagnostic.Error],
-        "namespace_extents": sorted([f, *e] for f, extents in extraction.namespace_extents.items() for e in extents),
-        "references": list(extraction.references.values()),
-        "state_fields": list(extraction.state_fields.values()),
+        "namespace_extents": sorted(
+            [f, *e] for f, extents in reference_extraction.namespace_extents.items() for e in extents
+        ),
+        "references": list(reference_extraction.references.values()),
+        "state_fields": list(reference_extraction.state_fields.values()),
         "functions": list(function_extraction.functions.values()),
         "calls": list(function_extraction.calls.values()),
         "unresolved_calls": list(function_extraction.unresolved_calls.values()),
@@ -562,14 +564,14 @@ def extract(refresh=False):
 
 
 def merge(units):
-    errors = [error for unit in units if is_semantic_artifact_unit(unit["file"]) for error in unit["parse_errors"]]
+    errors = [error for unit in units if is_semantic_artifact_file(unit["file"]) for error in unit["parse_errors"]]
     if errors:
         raise SystemExit("libclang could not parse the sources:\n  " + "\n  ".join(errors[:10]))
     namespace_extents = {}
     for unit in units:
         for file, *extent in unit["namespace_extents"]:
             namespace_extents.setdefault(file, set()).add(tuple(extent))
-    files_read = modification_times([EXTRACTION_FILE, COMPILE_DATABASE_FILE, *source_files()])
+    files_read = modification_times([EXTRACTION_FILE, COMPILE_DATABASE_FILE, *semantic_artifact_files()])
     for unit in units:
         files_read |= unit["files_read"]
     return {
@@ -610,8 +612,8 @@ def write_json(path, content):
     partial.replace(path)
 
 
-def source_files():
-    return {relative_path(path) for path in [*SOURCES.rglob("*.hpp"), *SOURCES.rglob("*.cpp")]}
+def semantic_artifact_files():
+    return {relative_path(path) for path in [*SEMANTIC_ARTIFACTS.rglob("*.hpp"), *SEMANTIC_ARTIFACTS.rglob("*.cpp")]}
 
 
 def repository_includes(unit):
@@ -642,7 +644,7 @@ def is_stale(facts):
     files_read = facts.get("files_read", {})
     if facts.get("parse_errors"):
         return True
-    return modification_times(files_read) != files_read or not source_files() <= files_read.keys()
+    return modification_times(files_read) != files_read or not semantic_artifact_files() <= files_read.keys()
 
 
 def load_facts(refresh=False):

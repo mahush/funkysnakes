@@ -22,11 +22,12 @@ def setUpModule():
 
 class SemanticArtifactsTest(unittest.TestCase):
     def test_every_role_declaration_in_a_header_is_in_the_model(self):
-        headers = [p for p in (extraction.SOURCES / "include").rglob("*.hpp") if "@esa role" in p.read_text()]
+        headers = (extraction.SEMANTIC_ARTIFACTS / "include").rglob("*.hpp")
+        declaring = {str(p.relative_to(extraction.REPO)) for p in headers if "@esa role" in p.read_text()}
 
         declared_files = {d["file"] for d in model.declarations.values()}
 
-        self.assertEqual(declared_files, {str(p.relative_to(extraction.REPO)) for p in headers})
+        self.assertEqual(declared_files, declaring)
 
     def test_every_role_declaration_is_reached_by_a_translation_unit(self):
         self.assertEqual(model.unparsed, [])
@@ -228,7 +229,7 @@ class CallTreeTest(unittest.TestCase):
             call["callee"]
             for calls in graph.body.values()
             for call in calls
-            if call.get("callee") and esa_model.is_semantic_artifact_code(call)
+            if call.get("callee") and extraction.is_semantic_artifact_file(call["file"])
         }
 
         headers = {f["file"] for f in map(graph.function, callees) if f["file"].startswith("include/")}

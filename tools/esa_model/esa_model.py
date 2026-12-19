@@ -11,7 +11,17 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-from extraction import ANONYMOUS_NAMESPACE, REPO, ROLES, ROOT_NAMESPACE, STATE_TYPE, load_facts, run, source_line
+from extraction import (
+    ANONYMOUS_NAMESPACE,
+    REPO,
+    ROLES,
+    ROOT_NAMESPACE,
+    STATE_TYPE,
+    is_semantic_artifact_file,
+    load_facts,
+    run,
+    source_line,
+)
 
 LABEL_WIDTH = len("SEMANTIC-ARTIFACT") + 1  # labels such as APPLIES, SITE, NEXT pad to it
 
@@ -103,10 +113,6 @@ class CallGraph:
 
 def plain_name(name):
     return name.replace(f"{ANONYMOUS_NAMESPACE}::", "")
-
-
-def is_semantic_artifact_code(item):
-    return item["file"].startswith("semantic_artifacts/")
 
 
 def is_test_code(item):
@@ -244,7 +250,8 @@ def call_tree(model, roots, depth):
     entries = []
 
     def visit(function, level, kind, call, caller_artifact):
-        enters_helper = call is not None and is_semantic_artifact_code(call) and function["file"].startswith("include/")
+        in_include = function["file"].startswith("include/")
+        enters_helper = in_include and call is not None and is_semantic_artifact_file(call["file"])
         artifact = model.declaration_of(function["namespace"])
         enters_other = call is not None and artifact is not None and artifact != caller_artifact
         calls = graph.calls(function["usr"])
