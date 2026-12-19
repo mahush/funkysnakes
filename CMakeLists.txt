@@ -157,6 +157,11 @@ target_link_libraries(orbital_link_codec
   PRIVATE nlohmann_json::nlohmann_json snake_compile_options
 )
 
+# Real clock of the WebSocket realization; a library of its own, so that its tests need no WebSocket library
+add_library(orbital_real_time STATIC realizations/orbital_websocket/game_clock.cpp)
+target_include_directories(orbital_real_time PUBLIC ${PROJECT_SOURCE_DIR}/realizations)
+target_link_libraries(orbital_real_time PRIVATE snake_compile_options)
+
 # Actors of the classic snake
 add_library(classic_actors STATIC
   src/game_engine_actor.cpp
@@ -236,6 +241,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_delivery_order.cpp
     tests/test_orbital_food_identity_authority.cpp
     tests/test_orbital_frame.cpp
+    tests/test_orbital_game_clock.cpp
     tests/test_orbital_game_domain_application.cpp
     tests/test_orbital_handover_authority.cpp
     tests/test_orbital_host_composition.cpp
@@ -260,7 +266,7 @@ if(SNAKE_BUILD_TESTS)
   )
   target_include_directories(test_snake PRIVATE ${PROJECT_SOURCE_DIR}/tests)
   target_link_libraries(test_snake PRIVATE
-    classic_actors orbital_link_codec orbital_loopback orbital_terminal
+    classic_actors orbital_link_codec orbital_loopback orbital_real_time orbital_terminal
     gtest_main gmock_main
     snake_compile_options
   )
