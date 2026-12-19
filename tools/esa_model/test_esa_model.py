@@ -114,6 +114,35 @@ class DependenciesTest(unittest.TestCase):
             self.assertRegex(line, r"semantic_artifacts/\S+:\d+$")
 
 
+class FunctionsUsedOutsideTest(unittest.TestCase):
+    def test_a_realization_that_calls_an_owner_is_listed_though_no_semantic_artifact_references_it(self):
+        artifact = "orbital::platform::phone_fact_reception_authority"
+
+        self.assertEqual(esa_model.dependencies(model, artifact, reverse=True), [])
+        self.assertIn(
+            "realizations/orbital_placements/host_composition.cpp", esa_model.functions_used_outside(model, artifact)
+        )
+
+    def test_a_front_end_that_calls_an_owner_is_listed(self):
+        self.assertIn("src/game_engine_actor.cpp", esa_model.functions_used_outside(model, "classic_arena_authority"))
+
+    def test_a_file_that_did_not_parse_is_stated_since_it_may_use_the_owner_too(self):
+        facts = {**extraction.load_facts(), "parse_errors": {"realizations/x.cpp": "realizations/x.cpp:1: broken"}}
+        arguments = SimpleNamespace(semantic_artifact="round_authority", reverse=True, evidence=False)
+        output = io.StringIO()
+
+        with contextlib.redirect_stdout(output):
+            esa_model.print_dependencies(esa_model.Model(facts), arguments)
+
+        self.assertRegex(output.getvalue(), r"NOT-PARSED +realizations/x\.cpp:1: broken")
+
+    def test_neither_tests_nor_semantic_artifacts_are_listed(self):
+        files = [f for a in model.declarations for f in esa_model.functions_used_outside(model, a)]
+
+        self.assertTrue(files)
+        self.assertFalse([f for f in files if f.startswith(("tests/", "semantic_artifacts/"))])
+
+
 class SitesTest(unittest.TestCase):
     def names_enclosing_mentions_of(self, boundary_type):
         sites = esa_model.composition_sites(model, "orbital::game_boundary", types=True)
@@ -227,7 +256,7 @@ class CallTreeTest(unittest.TestCase):
         graph = model.call_graph
         callees = {
             call["callee"]
-            for calls in graph.body.values()
+            for calls in graph.calls_by_caller.values()
             for call in calls
             if call.get("callee") and extraction.is_semantic_artifact_file(call["file"])
         }

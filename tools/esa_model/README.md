@@ -35,7 +35,7 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 
 | Command | Answers |
 |---|---|
-| `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type, or state for a field of its `State` whose type comes from the other) and the first location; `--evidence` lists every reference. |
+| `deps <semantic-artifact> [--reverse] [--evidence]` | The semantic artifacts it references, or with `--reverse` those that reference it, with the relation the two roles give, reference counts by kind (call, value, type, or state for a field of its `State` whose type comes from the other) and the first location; `--evidence` lists every reference. With `--reverse`, `OUTSIDE` names the files of realizations and front ends that call its functions or pass them on, with the number of functions used. |
 | `sites <semantic-artifact> [--types]` | Where a Domain Application uses it: location, the nearest enclosing function or class, and the call or value referenced; `--types` adds places that only name one of its types, and `State` fields that hold its state. Without sites, `NEXT` names the semantic artifacts through which it is reached. |
 | `context <semantic-artifact>` | One compact view: role, scope, location and statement, its dependencies in both directions, and its composition sites or `NEXT` hints. |
 | `calltree <function or semantic-artifact> [--depth n] [--max-tokens n]` | The signature of a function and of what it calls, level by level (default one level); for a semantic artifact, all its public functions. `passes` marks a function handed on rather than called, `UNRESOLVED` a call through a callback or among overloads in a template, with its source line, and `+n calls` the direct calls not shown there, be it for the depth, because the tree ends there or because the function is expanded elsewhere in it. The tree ends at functions of other semantic artifacts, where asking for one of them goes on, and at the domain-free helpers of `include/`. |
@@ -67,8 +67,9 @@ Scoring Policy beside `orbital::scoring_policy`.
   look in review.
 - References are static and resolved by libclang. A missing reference is no proof of absence; references inside
   templates that are never instantiated and in macros may be missing.
-- The queries about semantic artifacts use the translation units of `semantic_artifacts/` only, not the realizations,
-  front ends or tests. The facts about functions and their calls cover all of them.
+- `deps`, `sites` and `context` relate semantic artifacts only. Realizations and front ends appear in the `OUTSIDE` lines
+  of `deps --reverse`, and only where they use functions: search for uses of an owner's types and constants. `calltree`
+  and `tests` cover the whole project.
 - `calltree` shows which functions are called, not conditions, repetition or state invariants. A call of a virtual
   function names its declaration, not the implementations behind it.
 - `tests` finds an owner's tests by its file name: `tests/test_orbital_<owner>.cpp` below `orbital::`, `tests/test_<owner>.cpp`

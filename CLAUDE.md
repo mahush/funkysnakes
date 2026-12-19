@@ -80,7 +80,7 @@ tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          #
   | the owner of a concern | `semantic-artifacts`, then `context` |
   | the case that shows a behavior | `tests <semantic-artifact>` |
   | the function that decides | `calltree <semantic-artifact or function>`, one level at a time |
-  | who a change to an owner may affect | `deps <semantic-artifact> --reverse` |
+  | who a change to an owner may affect | `deps <semantic-artifact> --reverse`, realizations and front ends included; grep for uses of its types |
 
 - Read directly instead: a small policy, and the code you change or review. Uses of a type or field: grep or LSP.
 - Details and limits: `tools/esa_model/README.md`.
