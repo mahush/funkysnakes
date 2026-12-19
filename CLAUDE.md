@@ -69,12 +69,12 @@ clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I inc
 python3 -m venv tools/esa_model/.venv
 tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
-tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # also: semantic-artifacts, deps, sites
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # also: semantic-artifacts, deps, sites, calltree, tests
 tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          # its tests (about 6 s)
 ```
 
-- Answers which semantic artifacts there are and which resolved references connect them, from the `@esa role` declarations and
-  libclang; details in `tools/esa_model/README.md`.
+- Answers which semantic artifacts there are, which resolved references connect them, what their functions call and which
+  tests they have, from the `@esa role` declarations and libclang; details in `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
 ## Skills

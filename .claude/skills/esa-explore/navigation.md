@@ -9,18 +9,24 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # statement, dependencies both ways, composition sites
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py deps <semantic-artifact> [--reverse] [--evidence]
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py sites <semantic-artifact> [--types]
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py calltree <semantic-artifact or function> [--depth n]  # signatures level by level
+tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py tests <semantic-artifact>  # names of its tests
 ```
 
-The skill's queries map to these commands: the statement listing is `semantic-artifacts`, the context query
-`context`, the composition sites `sites` and the reverse dependency query `deps --reverse`. In `context` and `sites`,
-`NEXT` lines name where to continue when the Domain Application does not use an owner directly; a short name that two
-scopes share needs a leading `::` for classic snake, e.g. `::scoring_policy`.
+The skill's queries map to these commands: the statement listing is `semantic-artifacts`, the context query `context`,
+the composition sites `sites`, the reverse dependency query `deps --reverse`, the call tree query `calltree` and the
+test names query `tests`. In `context` and `sites`, `NEXT` lines name where to continue when the Domain Application does
+not use an owner directly, in `tests` the artifacts that use an owner without a test file; a short name that two scopes
+share needs a leading `::` for classic snake, e.g. `::scoring_policy`.
 
 Each reference has a kind: `call`, `value` (a constant, field or function used without calling it), `type` (a type
 named) or `state` (a `State` field that holds the other's state). `deps --evidence` lists every reference with its
 `file:line` instead of the first, for the locations in the owner report; `sites --types` adds the places that only
 name an owner's types and the `State` fields that hold its state, for what the Domain Application holds of an owner
 rather than calls.
+
+`calltree` ends at functions of other owners; run it on one of them, e.g. `round_authority::observeStep`, to go on. The
+labels in the answers of `calltree` and `tests` are explained under "Use" in `tools/esa_model/README.md`.
 
 Without the model's venv, this prints the statements of the owners named `*_authority` or `*_policy`:
 
@@ -32,9 +38,9 @@ for f in semantic_artifacts/include/{domain,platform}/*/*_{authority,policy}.hpp
 
 | What | Where |
 |---|---|
-| How an owner reaches its answers | `semantic_artifacts/src/.../<owner>.cpp`; `*_mechanics.hpp` beside it is plumbing only, never an answer |
-| Owner tests | `tests/test_<scope>_<owner>.cpp`, e.g. `tests/test_orbital_round_authority.cpp` |
-| Rules outside every semantic artifact | `semantic_artifacts/src/domain/common/game_logic.cpp`: collision, food and movement rules both arenas call; the model drops these references |
+| Source and tests of an owner | `semantic_artifacts/src/.../<owner>.cpp`; `tests/test_orbital_<owner>.cpp`, for classic snake and the common owners `tests/test_<owner>.cpp` |
+| Conditions and order within a function | its body, at the location `calltree` gives; `*_mechanics.hpp` is plumbing only, never an answer |
+| Rules outside every semantic artifact | `semantic_artifacts/src/domain/common/game_logic.cpp`: collision, food and movement rules both arenas call; `calltree` shows these calls, the other queries drop the references |
 
 ### Orbital Orders
 
