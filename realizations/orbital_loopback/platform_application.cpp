@@ -13,7 +13,11 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+namespace placement_link = placements::placement_link;
 using placement_link::LinkMessage;
+using placements::HostComposition;
+using placements::PhoneComposition;
+using placements::Record;
 
 // A phone's end of its link to the host: hands the phone's records to the transport
 class PlatformApplication::Uplink : public placement_link::PhoneToHost {

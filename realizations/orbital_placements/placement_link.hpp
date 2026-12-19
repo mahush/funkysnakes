@@ -14,11 +14,11 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 namespace placement_link {
 
 /**
- * Placement link between the host and a player's device of the distributed Orbital realization
+ * Placement link between the host and a player's device of a distributed Orbital realization
  *
  * A placement link connects two placements of one realization. It carries what the canonical composition passes
  * directly: the device forwards its player's start and what its player's Order Selection Authority published, and the
@@ -125,6 +125,6 @@ class HostToPhone {
 using HostToPhoneByPlayer = std::map<PlayerId, std::reference_wrapper<HostToPhone>>;
 
 }  // namespace placement_link
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

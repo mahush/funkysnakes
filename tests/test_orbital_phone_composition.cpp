@@ -7,12 +7,12 @@
 #include <vector>
 
 #include "domain/orbital/pacing_policy.hpp"
-#include "orbital_loopback/phone_composition.hpp"
+#include "orbital_placements/phone_composition.hpp"
 #include "orbital_recording_ends.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 using game_boundary::FoodView;
 using game_boundary::HandoverProspectView;
@@ -570,6 +570,6 @@ TEST_F(PhoneCompositionTest, ReportsNoSelectionViewAfterConclusion) {
   EXPECT_TRUE(players_.calls.empty());
 }
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

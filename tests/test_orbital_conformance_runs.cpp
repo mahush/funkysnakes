@@ -21,8 +21,12 @@ namespace snake {
 namespace orbital {
 namespace loopback {
 
+using placements::Record;
+using placements::SubmissionReceipt;
+using placements::TransmissionReceipt;
 using std::chrono::milliseconds;
 namespace link_delivery_guarantee = platform::link_delivery_guarantee;
+namespace placement_link = placements::placement_link;
 
 namespace {
 

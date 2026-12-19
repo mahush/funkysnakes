@@ -42,9 +42,9 @@ or a link, goes through one event queue in simulated time.
 
 | What | Header |
 |---|---|
-| The host and a device: their owners and how they route facts | [`host_composition.hpp`](host_composition.hpp), [`phone_composition.hpp`](phone_composition.hpp) |
+| The host and a device: their owners and how they route facts | [`host_composition.hpp`](../orbital_placements/host_composition.hpp), [`phone_composition.hpp`](../orbital_placements/phone_composition.hpp) |
 | The host and the phones composed, and the transport their links run over | [`platform_application.hpp`](platform_application.hpp) |
-| What travels between host and device | [`placement_link.hpp`](placement_link.hpp) |
+| What travels between host and device | [`placement_link.hpp`](../orbital_placements/placement_link.hpp) |
 | What a run plays, the same in both applications | [`run_inputs.hpp`](run_inputs.hpp) |
 | The events of a run and the order of simultaneous ones | [`event_queue.hpp`](event_queue.hpp) |
 | What every link delivers, and how late the platform may be (Platform Guarantee and Platform Assumption) | [`link_delivery_guarantee.hpp`](../../semantic_artifacts/include/platform/orbital/link_delivery_guarantee.hpp), [`timing_assumption.hpp`](../../semantic_artifacts/include/platform/orbital/timing_assumption.hpp) |

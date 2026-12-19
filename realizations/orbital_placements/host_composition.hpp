@@ -15,12 +15,12 @@
 #include "domain/orbital/order.hpp"
 #include "domain/orbital/order_selection_authority.hpp"
 #include "domain/orbital/round_authority.hpp"
-#include "orbital_loopback/placement_link.hpp"
+#include "orbital_placements/placement_link.hpp"
 #include "platform/orbital/phone_fact_reception_authority.hpp"
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 /**
  * @brief What became of a transmission that reached the host
@@ -62,7 +62,7 @@ struct Record {
 };
 
 /**
- * Host composition - the host of the distributed Orbital realization: Arena, Round and Phone Fact Reception
+ * Host composition - the host of a distributed Orbital realization: Arena, Round and Phone Fact Reception
  * Authorities and a selection view projected from the players' devices, with a composition of its own
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the host supplies the host time and the
@@ -199,6 +199,6 @@ class HostComposition {
   bool reporting_{false};      // Whether inputs are being taken and reported
 };
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake

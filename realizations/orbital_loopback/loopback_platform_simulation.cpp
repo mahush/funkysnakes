@@ -22,6 +22,7 @@ namespace loopback {
 namespace {
 
 using std::chrono::milliseconds;
+namespace placement_link = placements::placement_link;
 namespace timing_assumption = platform::timing_assumption;
 
 std::string timeText(milliseconds time) { return "t=" + std::to_string(time.count()) + "ms"; }

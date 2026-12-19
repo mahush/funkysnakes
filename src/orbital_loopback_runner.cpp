@@ -33,6 +33,7 @@ namespace {
 using namespace snake;
 using namespace snake::orbital;
 using namespace snake::orbital::loopback;
+namespace placement_link = placements::placement_link;
 using std::chrono::milliseconds;
 
 milliseconds atStep(int step) { return pacing_policy::timeOfStep(StepId{step}); }

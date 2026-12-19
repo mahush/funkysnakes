@@ -1,4 +1,4 @@
-#include "orbital_loopback/phone_composition.hpp"
+#include "orbital_placements/phone_composition.hpp"
 
 #include <algorithm>
 #include <tuple>
@@ -11,7 +11,7 @@
 
 namespace snake {
 namespace orbital {
-namespace loopback {
+namespace placements {
 
 using admission_policy::GamePhase;
 
@@ -176,6 +176,6 @@ void PhoneComposition::takeSubmission(Point target, std::chrono::milliseconds ho
   reportSelectionViewIfChanged(selectionViewAt(submitted.submitted_at));
 }
 
-}  // namespace loopback
+}  // namespace placements
 }  // namespace orbital
 }  // namespace snake
