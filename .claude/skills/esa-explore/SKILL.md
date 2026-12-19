@@ -35,8 +35,10 @@ context.
    owners. The headers' "out of scope" and "does not own" statements say why a boundary lies where it does; without
    structural queries, follow them alone.
 5. **Contracts.** Read the doc comment and public contract of each owner the answer rests on: construction,
-   transitions and queries, or the Policy's answers. Read the implementation only where the header leaves the answer
-   open, and the owner's focused tests where you need cases.
+   transitions and queries, or the Policy's answers. Where the header leaves the answer open, descend level by level:
+   run the call tree query on the owner or one of its functions, pick the function that decides from the signatures,
+   and read that function's body; repeat from there if it delegates. For cases, run the test names query and read the
+   tests whose names bear on the question. Without these queries, read the owner's source and its test file.
 6. **Composition.** Peer owners exchange facts only through what composes them: the Domain Application, or the
    Authority they are nested in. So for a concern spanning several owners, read where that composer connects them: the
    declared sequence, and the composition sites the context query names. They settle order, timing and which facts
