@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <limits>
 #include <optional>
 #include <string>
 #include <variant>
 
+#include "domain/orbital/board_setup_policy.hpp"
+#include "domain/orbital/food_policy.hpp"
 #include "orbital_websocket/link_message_codec.hpp"
 #include "test_printers.hpp"
 
@@ -336,6 +339,24 @@ TEST(OrbitalLinkMessageCodec, DecodesRoundConcludedWithoutWinnerAsEncoded) {
 
   // Then: It has no winner either
   EXPECT_EQ(decoded.result, Result{std::nullopt});
+}
+
+/// @brief The start with every food id in use is the longest message: the limit leaves room for at least twice its
+/// length
+TEST(OrbitalLinkMessageCodec, KeepsLongestMessageWellWithinLimit) {
+  // When: A game start with a food for every id, in the far corner, is encoded
+  FoodView food_view;
+  for (int id = 1; id <= food_policy::FOOD_ID_COUNT; ++id) {
+    food_view.food.emplace(FoodId{id},
+                           Point{board_setup_policy::BOARD.width - 1, board_setup_policy::BOARD.height - 1});
+  }
+  const std::string text = encode(GameStarted{RoundId{std::numeric_limits<int>::max()},
+                                              milliseconds::max(),
+                                              HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::CHOOSE_NOW},
+                                              food_view});
+
+  // Then: Half the limit is enough for it
+  EXPECT_LE(text.size(), MAX_TEXT_BYTES / 2);
 }
 
 class OrbitalLinkMessageCodecHostToPhone : public ::testing::TestWithParam<UndecodableText> {};
