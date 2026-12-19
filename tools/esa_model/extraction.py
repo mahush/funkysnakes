@@ -1,7 +1,7 @@
 """Facts about the sources for the ESA model: the `@esa role` declarations and the references libclang resolves
 
 Reads the translation units of `semantic_artifacts/` in `build/compile_commands.json` and caches what it found in
-`build/esa_model/facts.json` until a file it read changes.
+`build/esa_model/`: the facts of each translation unit until a file it read changes, and all of them merged.
 """
 
 import importlib.metadata
@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import clang.cindex as ci
@@ -21,6 +22,9 @@ SOURCES = REPO / "semantic_artifacts"
 BUILD = REPO / "build"
 COMPILE_DATABASE = BUILD / "compile_commands.json"
 FACTS = BUILD / "esa_model" / "facts.json"
+UNIT_FACTS = BUILD / "esa_model" / "units"  # the facts of each translation unit, which FACTS merges
+EXTRACTION_FILE = str(Path(__file__).resolve().relative_to(REPO))
+COMPILE_DATABASE_FILE = str(COMPILE_DATABASE.relative_to(REPO))
 
 ROOT_NAMESPACE = "snake"
 STATE_TYPE = "State"  # the type that holds an Authority's state
@@ -252,11 +256,11 @@ class Extraction:
         self.references[key] = reference
 
 
-def declared_roles(extraction):
+def declared_roles(namespace_extents):
     """Semantic artifacts with their declared roles, from the `@esa role` lines and the namespaces enclosing them"""
     declarations = []
     declared = {}  # namespace id -> location of its declaration
-    for file, extents in sorted(extraction.namespace_extents.items()):
+    for file, extents in sorted(namespace_extents.items()):
         lines = (REPO / file).read_text().split("\n")
         for index, text in enumerate(lines):
             match = ROLE_LINE.search(text)
@@ -285,12 +289,12 @@ def declared_roles(extraction):
     return declarations
 
 
-def unparsed_declarations(extraction):
+def unparsed_declarations(namespace_extents):
     """Role declarations in headers that no translation unit of semantic_artifacts/ includes, so the model lacks them"""
     return [
         f"{path.relative_to(REPO)}:{number}"
         for path in sorted((SOURCES / "include").rglob("*.hpp"))
-        if str(path.relative_to(REPO)) not in extraction.namespace_extents
+        if str(path.relative_to(REPO)) not in namespace_extents
         for number, text in enumerate(path.read_text().split("\n"), start=1)
         if ROLE_LINE.search(text)
     ]
@@ -317,40 +321,105 @@ def comment_paragraphs(lines, role_index):
     return [" ".join(p) for p in paragraphs if p]
 
 
-def extract():
-    configure_libclang()
-    database = ci.CompilationDatabase.fromDirectory(str(BUILD))
-    index = ci.Index.create()
+def merged_by_location(units, kind):
+    """The facts of one kind from all units in source order, those of a header several units include only once"""
+    merged = {}
+    for unit in units:
+        for fact in unit[kind]:
+            merged[(fact["file"], fact["line"], fact.get("column", 0), json.dumps(fact, sort_keys=True))] = fact
+    return [fact for _location, fact in sorted(merged.items(), key=lambda item: item[0])]
+
+
+def extract_unit(file, directory, arguments):
+    """The facts of one translation unit and what they depend on: its arguments and the files it read"""
+    cwd = os.getcwd()
+    os.chdir(directory)
+    try:
+        unit = ci.Index.create().parse(str(REPO / file), args=arguments)
+    finally:
+        os.chdir(cwd)
     extraction = Extraction()
-    errors = []
-    files_read = {relative_path(__file__), relative_path(COMPILE_DATABASE), *source_files()}
-    for command in database.getAllCompileCommands():
-        file = os.path.realpath(os.path.join(command.directory, command.filename))
-        if not file.startswith(str(SOURCES) + os.sep):
-            continue
-        cwd = os.getcwd()
-        os.chdir(command.directory)
-        try:
-            unit = index.parse(file, args=compile_arguments(command))
-        finally:
-            os.chdir(cwd)
-        errors += [str(d) for d in unit.diagnostics if d.severity >= ci.Diagnostic.Error]
-        files_read |= repository_includes(unit)
-        extraction.add_translation_unit(unit)
+    extraction.add_translation_unit(unit)
+    return {
+        "file": file,
+        "arguments": arguments,
+        "parse_errors": [str(d) for d in unit.diagnostics if d.severity >= ci.Diagnostic.Error],
+        "namespace_extents": sorted([f, *e] for f, extents in extraction.namespace_extents.items() for e in extents),
+        "references": list(extraction.references.values()),
+        "state_fields": list(extraction.state_fields.values()),
+        "files_read": modification_times(sorted({EXTRACTION_FILE, file, *repository_includes(unit)})),
+    }
+
+
+def compiled_units():
+    """(file, directory, arguments) of each translation unit of the sources in the compilation database"""
+    units = {}
+    for command in ci.CompilationDatabase.fromDirectory(str(BUILD)).getAllCompileCommands():
+        path = os.path.realpath(os.path.join(command.directory, command.filename))
+        if path.startswith(str(SOURCES) + os.sep):
+            file = relative_path(path)
+            units[file] = (file, command.directory, compile_arguments(command))
+    return list(units.values())
+
+
+def extract(refresh=False):
+    """Facts of all translation units, parsing in parallel those whose cached facts are stale, or all with refresh"""
+    configure_libclang()
+    compiled = compiled_units()
+    cached = {} if refresh else {file: cached_unit(file, arguments) for file, _directory, arguments in compiled}
+    stale = [unit for unit in compiled if cached.get(unit[0]) is None]
+    if stale:
+        with ProcessPoolExecutor(min(len(stale), os.cpu_count() or 1), initializer=configure_libclang) as pool:
+            for unit in pool.map(extract_unit, *zip(*stale)):
+                cached[unit["file"]] = unit
+                if not unit["parse_errors"]:  # what is missing may appear without a file the unit read changing
+                    write_json(unit_facts_path(unit["file"]), unit)
+    return merge([cached[file] for file, _directory, _arguments in compiled])
+
+
+def merge(units):
+    errors = [error for unit in units for error in unit["parse_errors"]]
     if errors:
         raise SystemExit("libclang could not parse the sources:\n  " + "\n  ".join(errors[:10]))
-    namespaces = sorted({e[2] for extents in extraction.namespace_extents.values() for e in extents})
+    namespace_extents = {}
+    for unit in units:
+        for file, *extent in unit["namespace_extents"]:
+            namespace_extents.setdefault(file, set()).add(tuple(extent))
+    files_read = modification_times([EXTRACTION_FILE, COMPILE_DATABASE_FILE, *source_files()])
+    for unit in units:
+        files_read |= unit["files_read"]
     return {
-        "declarations": declared_roles(extraction),
-        "unparsed": unparsed_declarations(extraction),
-        "namespaces": namespaces,
-        "references": sorted(extraction.references.values(), key=lambda r: (r["file"], r["line"], r["column"])),
-        "state_fields": sorted(extraction.state_fields.values(), key=lambda f: (f["file"], f["line"])),
-        "files_read": modification_times(sorted(files_read)),
+        "declarations": declared_roles(namespace_extents),
+        "unparsed": unparsed_declarations(namespace_extents),
+        "namespaces": sorted({e[2] for extents in namespace_extents.values() for e in extents}),
+        "references": merged_by_location(units, "references"),
+        "state_fields": merged_by_location(units, "state_fields"),
+        "files_read": files_read,
     }
 
 
 # --- facts cache ----------------------------------------------------------------------------------------------------
+
+
+def unit_facts_path(file):
+    return UNIT_FACTS / f"{file}.json"
+
+
+def cached_unit(file, arguments):
+    """The cached facts of a translation unit, or None if there are none or they are stale"""
+    path = unit_facts_path(file)
+    unit = json.loads(path.read_text()) if path.exists() else None
+    if unit is None or unit["arguments"] != arguments or modification_times(unit["files_read"]) != unit["files_read"]:
+        return None
+    return unit
+
+
+def write_json(path, content):
+    """Replaces the file in one step, so that a query running at the same time never reads half of it"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f"{path.name}.{os.getpid()}")
+    partial.write_text(json.dumps(content))
+    partial.replace(path)
 
 
 def source_files():
@@ -385,7 +454,6 @@ def load_facts(refresh=False):
         raise SystemExit(f"{COMPILE_DATABASE.relative_to(REPO)} is missing: configure first, cmake -S . -B build")
     facts = None if refresh or not FACTS.exists() else json.loads(FACTS.read_text())
     if facts is None or is_stale(facts):
-        facts = extract()
-        FACTS.parent.mkdir(parents=True, exist_ok=True)
-        FACTS.write_text(json.dumps(facts, indent=1))
+        facts = extract(refresh)
+        write_json(FACTS, facts)
     return facts

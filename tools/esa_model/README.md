@@ -33,10 +33,11 @@ tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py semantic-artifacts
 | `context <semantic-artifact>` | One compact view: role, scope, location and statement, its dependencies in both directions, and its composition sites or `NEXT` hints. |
 | `semantic-artifacts` | Every semantic artifact: role, scope, id, location and statement. Lists any namespace that lacks a role. |
 
-The first run extracts the facts into `build/esa_model/facts.json` (about 6 s); later runs reuse them until a file the
-extraction read changes or disappears, or a source file appears. It reads the sources, every file of the repository they
-include (fetched dependencies among them), the compilation database and the model. `esa_model.py --refresh <command>`
-extracts again; the flag goes before the command.
+The first run extracts the facts into `build/esa_model/` (a few seconds, in parallel). Later runs parse only the
+translation units again that read a changed file or are compiled with other arguments, and reuse the merged
+`facts.json` while nothing changed. A translation unit reads its source and every file of the repository it includes,
+fetched dependencies among them. `esa_model.py --refresh <command>` extracts everything again; the flag goes before the
+command.
 
 Semantic artifacts are named by their namespace below `snake`, e.g. `orbital::round_authority`; a unique last segment such as
 `round_authority` works too. A leading `::` names one directly below `snake`, e.g. `::scoring_policy` for classic snake's
