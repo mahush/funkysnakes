@@ -11,7 +11,7 @@ cmake -S . -B build
 cmake --build build
 
 # With specific compiler
-cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
+cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-16
 cmake --build build
 ```
 
@@ -131,7 +131,7 @@ skills already loaded.
 - **Crow 1.3.5** and **IXWebSocket 13.0.0**: Auto-downloaded via CMake FetchContent with `SNAKE_BUILD_WEBSOCKET` only;
   WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
-- **C++17**: Required (GCC 11+, Clang 14+)
+- **C++17**: Required (tested with GCC 16 and Clang 23)
 - **CMake 3.12+**: Build system
 
 ## CI/CD
