@@ -101,10 +101,10 @@ class WebSocketHostTest : public ::testing::Test {
               GameClock{std::chrono::steady_clock::now()},
               StepId{1}} {}
 
-  // Why Player A's link failed; empty if it did not by the deadline
-  std::optional<std::string> failureOfPlayerA() {
-    comesTrue([this] { return host_.linkLogs().at(PLAYER_A).failure.has_value(); });
-    return host_.linkLogs().at(PLAYER_A).failure;
+  // Why a player's link failed; empty if it did not by the deadline
+  std::optional<std::string> failureOf(const PlayerId& player) {
+    comesTrue([this, &player] { return host_.linkLogs().at(player).failure.has_value(); });
+    return host_.linkLogs().at(player).failure;
   }
 
   RecordingSharedScreen shared_screen_;
@@ -188,7 +188,7 @@ TEST_F(WebSocketHostTest, RefusesSecondConnectionOfPlayer) {
 
 /// @subsection failing links
 ///
-/// Skipping a text would break the Link Delivery Guarantee, so the link fails as a whole.
+/// Skipping a message would break the Link Delivery Guarantee, so the link fails as a whole.
 
 TEST_F(WebSocketHostTest, ClosesLinkThatDeliversNoMessage) {
   // Given: Player A's phone is connected
@@ -198,7 +198,7 @@ TEST_F(WebSocketHostTest, ClosesLinkThatDeliversNoMessage) {
   // When: it sends a text that is no message
   phone.send("hello");
   const std::optional<std::uint16_t> close_code = phone.closeCode();
-  const std::optional<std::string> failure = failureOfPlayerA();
+  const std::optional<std::string> failure = failureOf(PLAYER_A);
 
   // Then: the connection is closed, and the host logged the codec's reason
   EXPECT_EQ(close_code, 1008);
@@ -213,7 +213,7 @@ TEST_F(WebSocketHostTest, ClosesLinkWhoseMessageNamesAnotherPlayer) {
   // When: it sends a start of Player B
   phone.send(encode(Start{PLAYER_B, ROUND}));
   const std::optional<std::uint16_t> close_code = phone.closeCode();
-  const std::optional<std::string> failure = failureOfPlayerA();
+  const std::optional<std::string> failure = failureOf(PLAYER_A);
 
   // Then: the connection is closed, the host logged why, and no game started
   EXPECT_EQ(close_code, 1008);
@@ -228,7 +228,7 @@ TEST_F(WebSocketHostTest, ClosesLinkWhoseTextIsTooLong) {
 
   // When: it sends a text one byte longer than the limit
   phone.send(std::string(MAX_TEXT_BYTES + 1, ' '));
-  const std::optional<std::string> failure = failureOfPlayerA();
+  const std::optional<std::string> failure = failureOf(PLAYER_A);
 
   // Then: the link failed without the text reaching the host
   EXPECT_EQ(failure, "Message length exceeds maximum payload.");
@@ -248,6 +248,37 @@ TEST_F(WebSocketHostTest, HandsOnNothingAfterLinkFailed) {
   // Then: no game has started by the time the connection is closed
   ASSERT_TRUE(close_code.has_value());
   EXPECT_EQ(host_.startedAt(), std::nullopt);
+}
+
+TEST_F(WebSocketHostTest, FailsLinkOfPhoneThatMissesStart) {
+  // Given: only Player A's phone is connected
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone_a] { return phone_a.isOpen(); }));
+
+  // When: it sends a start
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  const std::optional<std::string> failure_b = failureOf(PLAYER_B);
+
+  // Then: Player B's link failed for want of a connection, and Player A's works
+  EXPECT_EQ(failure_b, "a message was sent without a connection");
+  EXPECT_EQ(host_.linkLogs().at(PLAYER_A).failure, std::nullopt);
+}
+
+/// @brief A phone that missed the start must not play on from the messages after it
+TEST_F(WebSocketHostTest, ClosesConnectionThatOpensAfterLinkFailed) {
+  // Given: the game started without Player B's phone, so its link failed
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone_a] { return phone_a.isOpen(); }));
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  ASSERT_TRUE(failureOf(PLAYER_B).has_value());
+
+  // When: Player B's phone connects
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  const std::optional<std::uint16_t> close_code = phone_b.closeCode();
+
+  // Then: the connection is closed, and the reason is still the first one
+  EXPECT_EQ(close_code, 1008);
+  EXPECT_EQ(host_.linkLogs().at(PLAYER_B).failure, "a message was sent without a connection");
 }
 
 }  // namespace websocket
