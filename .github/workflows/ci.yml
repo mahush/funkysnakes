@@ -96,3 +96,23 @@ jobs:
 
     - name: Run Tests
       run: ./build/test_orbital_real_time
+
+  # The phone as WebAssembly for the browser, with the same tests as the native phone and those of its JavaScript
+  # bindings, run in Node
+  webassembly:
+    runs-on: ubuntu-24.04
+    container:
+      image: emscripten/emsdk:7.0.5
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Configure CMake
+      run: emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build
+      run: cmake --build build/wasm --target orbital_phone test_orbital_json_phone
+
+    - name: Run Tests
+      # Only the phone's tests: the dependencies register tests of their own that are not built here
+      run: ctest --test-dir build/wasm -R Orbital --output-on-failure
