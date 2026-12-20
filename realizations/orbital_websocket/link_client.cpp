@@ -40,7 +40,12 @@ class LinkClient::WebSocket {
     socket_.setOnMessageCallback([this, &client](const ix::WebSocketMessagePtr& message) {
       switch (message->type) {
         case ix::WebSocketMessageType::Open:
-          asio::post(client.io_context_, [&client] { client.connected_ = true; });
+          asio::post(client.io_context_, [this, &client] {
+            client.connected_ = true;
+            if (client.log_.failure) {
+              close();
+            }
+          });
           break;
         case ix::WebSocketMessageType::Message:
           // Holds up the library's thread, so later messages keep their place behind this one
@@ -64,7 +69,8 @@ class LinkClient::WebSocket {
     socket_.start();
   }
 
-  void send(const std::string& text) { socket_.sendText(text); }
+  // Returns whether the library took the text; without a connection it does not
+  bool send(const std::string& text) { return socket_.sendText(text).success; }
 
   void close() { socket_.close(POLICY_VIOLATED, "the link failed"); }
 
@@ -94,7 +100,9 @@ bool LinkClient::connected() const { return connected_; }
 void LinkClient::send(const PhoneToHostMessage& message) {
   const std::string text = encode(message);
   log_.sent.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
-  web_socket_->send(text);
+  if (!log_.failure && !web_socket_->send(text)) {
+    fail("the WebSocket library refused a message to send, as it does without a connection");
+  }
 }
 
 void LinkClient::stop() { web_socket_->stop(); }

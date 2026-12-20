@@ -22,8 +22,10 @@ namespace websocket {
  * Platform code without meaning, for tests: the phones of the product are browsers. It connects once and never again,
  * as messages lost with a connection are not sent again.
  *
- * A text that is no message is never skipped, as that would break the Link Delivery Guarantee: the link fails, which is
- * logged with the reason, its connection is closed and nothing that arrives on it afterwards is handed on.
+ * A text that is no message, or a message that cannot be sent, as without a connection, is never skipped, as that would
+ * break the Link Delivery Guarantee: the link fails, which is logged with the first reason. Its connection is closed,
+ * also one that opens only afterwards, and from then on nothing is sent on it and nothing that arrives on it is handed
+ * on.
  *
  * The WebSocket library's thread only hands over what arrived; everything else happens on the one thread that runs the
  * io_context, the calls included unless stated otherwise. The client must not be destroyed while its io_context may
@@ -60,12 +62,14 @@ class LinkClient {
   LinkClient& operator=(LinkClient&&) = delete;
 
   /**
-   * @brief Whether the connection was established, also if it ended since; a message sent before is lost
+   * @brief Whether the connection was established, also if it ended since; a message sent before fails the link
    */
   bool connected() const;
 
   /**
-   * @brief Send a message to the host; without a connection, the message is logged and lost
+   * @brief Send a message to the host; if it cannot be sent, as without a connection, the link fails
+   *
+   * The message is logged as sent in any case, so that the log shows what a failed link lost.
    */
   void send(const PhoneToHostMessage& message);
 
