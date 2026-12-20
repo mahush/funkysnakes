@@ -227,6 +227,10 @@ ctest --test-dir build -j10 --output-on-failure
 cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
 cmake --build build --target test_orbital_real_time
 ./build/test_orbital_real_time
+
+# Build the Orbital Orders phone as a WebAssembly module for the browser (optional, needs Emscripten)
+emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSNAKE_BUILD_TESTS=OFF
+cmake --build build/wasm --target orbital_phone
 ```
 
 What the levels of tests are for and how they build on each other: [tests/README.md](tests/README.md).
@@ -242,6 +246,7 @@ What the levels of tests are for and how they build on each other: [tests/README
 - **Crow 1.3.5** — WebSocket server of the Orbital host (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/CrowCpp/Crow](https://github.com/CrowCpp/Crow)
 - **IXWebSocket 13.0.0** — WebSocket client of the C++ test phone (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/machinezone/IXWebSocket](https://github.com/machinezone/IXWebSocket)
 - **Standalone Asio 1.30.2** (bundled with funkyactors)
+- **Emscripten** (optional, for the WebAssembly phone, tested with 7.0.5; not downloaded)
 - **GoogleTest 1.15.2** (optional, for tests, auto-downloaded)
 
 ## Development

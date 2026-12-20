@@ -17,9 +17,13 @@ namespace websocket {
 
 using game_boundary::FoodView;
 using game_boundary::HandoverProspectView;
+using game_boundary::SelectionView;
 using game_boundary::Start;
 using game_boundary::StartRejected;
 using game_boundary::StartRejectionReason;
+using game_boundary::SubmissionAccepted;
+using game_boundary::SubmissionRejected;
+using game_boundary::SubmissionRejectionReason;
 using placements::placement_link::GameStarted;
 using round_authority::HandoverProspect;
 using round_authority::Result;
@@ -241,6 +245,52 @@ TEST(OrbitalLinkMessageCodec, EncodesRoundConcluded) {
 
   // Then: The text names it and its fields, the missing winner as null
   EXPECT_EQ(text, R"({"type":"roundConcluded","round":1,"result":{"winner":null}})");
+}
+
+/// @section websocket::encode, phone reports
+
+TEST(OrbitalLinkMessageCodec, EncodesSubmissionAccepted) {
+  // When: an accepted submission is encoded
+  const std::string text = encode(PhoneReport{SubmissionAccepted{PLAYER_A, OrderNumber{2}, StepId{7}}});
+
+  // Then: the text names it and its fields
+  EXPECT_EQ(text, R"({"type":"submissionAccepted","player":"Player A","order":2,"submittedAt":7})");
+}
+
+TEST(OrbitalLinkMessageCodec, EncodesSubmissionRejected) {
+  // When: a submission refused after the conclusion is encoded
+  const std::string text = encode(PhoneReport{SubmissionRejected{PLAYER_A, SubmissionRejectionReason::CONCLUDED}});
+
+  // Then: the text names it, its player and its reason
+  EXPECT_EQ(text, R"({"type":"submissionRejected","player":"Player A","reason":"concluded"})");
+}
+
+TEST(OrbitalLinkMessageCodec, EncodesSelectionView) {
+  // When: the view of a selection that replaced order 1 is encoded
+  const std::string text = encode(PhoneReport{
+      SelectionView{PLAYER_A,
+                    order_selection_authority::Selection{
+                        Order{RoundId{1}, OrderNumber{2}, PLAYER_A, Point{12, 8}}, StepId{7}, OrderNumber{1}},
+                    StepId{7},
+                    StepId{21},
+                    milliseconds{200}}});
+
+  // Then: the text names it and its fields, the selection with its order
+  EXPECT_EQ(text,
+            R"({"type":"selectionView","player":"Player A","selection":{"order":{"round":1,"id":2,"player":"Player A",)"
+            R"("target":{"x":12,"y":8}},"submittedAt":7,"replaced":1},"step":7,"opportunityOfSubmission":21,)"
+            R"("stepIntervalMs":200})");
+}
+
+TEST(OrbitalLinkMessageCodec, EncodesSelectionViewWithoutSelection) {
+  // When: the view of a player without a selection is encoded
+  const std::string text =
+      encode(PhoneReport{SelectionView{PLAYER_A, std::nullopt, StepId{1}, StepId{21}, milliseconds{200}}});
+
+  // Then: the selection is null
+  EXPECT_EQ(text,
+            R"({"type":"selectionView","player":"Player A","selection":null,"step":1,"opportunityOfSubmission":21,)"
+            R"("stepIntervalMs":200})");
 }
 
 /// @section websocket::decodeHostToPhone
