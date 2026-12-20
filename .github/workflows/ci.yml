@@ -1,6 +1,10 @@
 name: C++ CI
 
-on: [push, pull_request]
+# A pull request is tested merged with main; main itself is tested after each merge
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 jobs:
   build:
