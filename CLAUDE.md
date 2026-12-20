@@ -52,6 +52,9 @@ GTEST_BRIEF=0 ./build/test_snake
   Application (about 20 s). It is built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which downloads two more libraries. Run it
   when a change touches `realizations/orbital_websocket/` or `realizations/orbital_placements/` and before such a PR,
   with nothing else running: a busy machine makes the games late, which fails the test. It prints how late they were.
+- `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
+  bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
+  `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm -R Orbital`.
 - Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
   If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
 

@@ -279,6 +279,21 @@ if(SNAKE_BUILD_TESTS)
   endif()
 
   enable_testing()
+endif()
+
+if(SNAKE_BUILD_TESTS AND EMSCRIPTEN)
+  # The phone's tests as WebAssembly, run in Node like the browser's phone: the same tests as in test_snake, and the
+  # module's JavaScript bindings
+  add_executable(test_orbital_json_phone tests/test_orbital_json_phone.cpp)
+  target_link_libraries(test_orbital_json_phone PRIVATE orbital_json_phone gtest_main snake_compile_options)
+  # A CommonJS script whatever package.json lies above the build directory
+  set_target_properties(test_orbital_json_phone PROPERTIES SUFFIX .cjs)
+  add_test(NAME OrbitalJsonPhoneWasm COMMAND test_orbital_json_phone)
+  add_test(NAME OrbitalPhoneBindings COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} --test
+    ${PROJECT_SOURCE_DIR}/tests/orbital_phone_bindings.test.mjs)
+  set_tests_properties(OrbitalPhoneBindings PROPERTIES
+    ENVIRONMENT ORBITAL_PHONE_MODULE=$<TARGET_FILE:orbital_phone>)
+elseif(SNAKE_BUILD_TESTS)
   add_executable(test_snake
     tests/test_actors.cpp
     tests/test_classic_arena_authority.cpp
@@ -300,6 +315,7 @@ if(SNAKE_BUILD_TESTS)
     tests/test_orbital_game_domain_application.cpp
     tests/test_orbital_handover_authority.cpp
     tests/test_orbital_host_composition.cpp
+    tests/test_orbital_json_phone.cpp
     tests/test_orbital_link_delivery_guarantee.cpp
     tests/test_orbital_link_message_codec.cpp
     tests/test_orbital_loopback.cpp
@@ -324,7 +340,7 @@ if(SNAKE_BUILD_TESTS)
   )
   target_include_directories(test_snake PRIVATE ${PROJECT_SOURCE_DIR}/tests)
   target_link_libraries(test_snake PRIVATE
-    classic_actors orbital_link_codec orbital_loopback orbital_real_time orbital_terminal
+    classic_actors orbital_json_phone orbital_link_codec orbital_loopback orbital_real_time orbital_terminal
     gtest_main gmock_main
     snake_compile_options
   )
