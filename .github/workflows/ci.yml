@@ -114,5 +114,4 @@ jobs:
       run: cmake --build build/wasm --target orbital_phone test_orbital_json_phone
 
     - name: Run Tests
-      # Only the phone's tests: the dependencies register tests of their own that are not built here
-      run: ctest --test-dir build/wasm -R Orbital --output-on-failure
+      run: ctest --test-dir build/wasm --output-on-failure
