@@ -136,5 +136,6 @@ skills already loaded.
 
 ## CI/CD
 
-Every push and PR builds and tests with each compiler listed in `.github/workflows/ci.yml`, with warnings as errors.
-The real-time test has a job of its own there, with the newest GCC and Clang.
+Every PR and every push to `main` builds and tests with each compiler listed in `.github/workflows/ci.yml`, with
+warnings as errors. A branch without a PR is not tested. The real-time test has a job of its own there, with the newest
+GCC and Clang.
