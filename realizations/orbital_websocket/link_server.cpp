@@ -63,7 +63,12 @@ class LinkServer::WebSockets {
             const std::lock_guard<std::mutex> lock{link.connection_mutex};
             link.connection = &connection;
           }
-          asio::post(server.io_context_, [&link] { link.connected_once = true; });
+          asio::post(server.io_context_, [&link] {
+            link.connected_once = true;
+            if (link.log.failure) {
+              closeFailed(link);
+            }
+          });
         })
         .onmessage([&server](crow::websocket::connection& connection, const std::string& text, bool /* is_binary */) {
           Link& link = linkOf(connection);
@@ -149,10 +154,17 @@ void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message)
   Link& link = *links_.at(player);
   std::string text = encode(message);
   link.log.sent.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
-  const std::lock_guard<std::mutex> lock{link.connection_mutex};
-  if (link.connection != nullptr) {
-    link.connection->send_text(std::move(text));
+  if (link.log.failure) {
+    return;
   }
+  {
+    const std::lock_guard<std::mutex> lock{link.connection_mutex};
+    if (link.connection != nullptr) {
+      link.connection->send_text(std::move(text));
+      return;
+    }
+  }
+  fail(link, "a message was sent without a connection");
 }
 
 void LinkServer::stop() { web_sockets_->stop(); }
@@ -187,6 +199,10 @@ void LinkServer::fail(Link& link, const std::string& reason) {
   if (!link.log.failure) {
     link.log.failure = reason;
   }
+  closeFailed(link);
+}
+
+void LinkServer::closeFailed(Link& link) {
   const std::lock_guard<std::mutex> lock{link.connection_mutex};
   if (link.connection != nullptr) {
     link.connection->close("the link failed", crow::websocket::CloseStatusCode::PolicyViolated);

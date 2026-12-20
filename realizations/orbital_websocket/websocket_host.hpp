@@ -31,8 +31,8 @@ namespace websocket {
  * the phones. The composition, the timer and the link ends share one thread of the host's own, on which the shared
  * screen is called too.
  *
- * Its functions are called from any thread but that one. A phone that is not connected when the game starts misses the
- * start, so a player starts the game only once every phone connected.
+ * Its functions are called from any thread but that one. The link to a phone that is not connected when the game starts
+ * fails, as the phone misses the start, so a player starts the game only once every phone connected.
  */
 class WebSocketHost {
  public:

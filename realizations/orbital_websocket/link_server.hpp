@@ -29,9 +29,10 @@ namespace websocket {
  * order, which keeps the Link Delivery Guarantee as long as the connection lasts. A connection that ends takes the
  * messages still on their way with it, and they are not sent again.
  *
- * A text that is no message, a message that names another player than the connection's, or a text longer than the codec
- * admits is never skipped, as that would break the Link Delivery Guarantee: the link fails, which is logged with the
- * reason, its connection is closed and nothing that arrives on it afterwards is handed on.
+ * A text that is no message, a message that names another player than the connection's, a text longer than the codec
+ * admits, or a message to send while there is no connection is never skipped, as that would break the Link Delivery
+ * Guarantee: the link fails, which is logged with the first reason. Its connection is closed, also one that opens only
+ * afterwards, and from then on nothing is sent on it and nothing that arrives on it is handed on.
  *
  * The WebSocket library's threads only hand over what arrived; everything else happens on the one thread that runs the
  * io_context, the calls included unless stated otherwise. The server must not be destroyed while its io_context may
@@ -74,7 +75,9 @@ class LinkServer {
   bool everyPhoneConnected() const;
 
   /**
-   * @brief Send a message to a player's phone; without a connection to it, the message is logged and lost
+   * @brief Send a message to a player's phone; without a connection to it, the link fails
+   *
+   * The message is logged as sent in any case, so that the log shows what a failed link lost.
    *
    * @param player One of the players given at construction
    */
@@ -101,6 +104,9 @@ class LinkServer {
 
   // The link failed: log why, close its connection
   void fail(Link& link, const std::string& reason);
+
+  // Close the connection of a link that failed, if there is one
+  static void closeFailed(Link& link);
 
   asio::io_context& io_context_;
   const GameClock clock_;
