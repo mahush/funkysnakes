@@ -218,8 +218,9 @@ cmake --build build
 # with the Domain Application; [seed] [on-time|jitter|late|ahead]; overview: realizations/orbital_loopback/README.md
 ./build/orbital_loopback_runner 1 jitter
 
-# Run tests
+# Run tests: the quick ones, or all that are built, whole Orbital Orders games in simulated time included
 ./build/test_snake
+ctest --test-dir build -j10 --output-on-failure
 
 # Play Orbital Orders games over WebSocket in real time, a host and two test phones on this machine, and compare them
 # with the Domain Application (about 20 s; optional, as it downloads two more libraries)
@@ -227,6 +228,8 @@ cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
 cmake --build build --target test_orbital_real_time
 ./build/test_orbital_real_time
 ```
+
+What the levels of tests are for and how they build on each other: [tests/README.md](tests/README.md).
 
 ## Dependencies
 

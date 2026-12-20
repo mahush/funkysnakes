@@ -43,6 +43,7 @@ ctest --test-dir build -j10 --output-on-failure
 GTEST_BRIEF=0 ./build/test_snake
 ```
 
+- `tests/README.md` shows the levels of tests and the question each answers, and says when to update it.
 - `test_snake` holds every test except the conformance runs; run it after each change.
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
   Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
