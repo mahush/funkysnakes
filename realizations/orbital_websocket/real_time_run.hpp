@@ -48,7 +48,7 @@ struct Faults {
  * After the run's last step the links deliver what is still on its way, for up to ten seconds.
  *
  * @throws std::invalid_argument if a tap is of a player outside playersOfRun()
- * @throws std::runtime_error if the phones cannot connect or the game does not start
+ * @throws std::runtime_error if the phones cannot connect, or if the game does not start, with the links that failed
  */
 RealTimeRun playInRealTime(const conformance::Inputs& script, const Faults& faults = {});
 

@@ -96,6 +96,21 @@ std::vector<TapRecord> tapRecordsOf(const Inputs& script,
   return records;
 }
 
+// Which ends of the links failed, and why
+std::vector<std::string> linkFailuresOf(const std::map<PlayerId, LinkEndLog>& host_logs,
+                                        const std::map<PlayerId, LinkEndLog>& phone_logs) {
+  std::vector<std::string> failures;
+  for (const auto& [player, phone_log] : phone_logs) {
+    if (const std::optional<std::string>& failure = host_logs.at(player).failure) {
+      failures.push_back("the host's link to " + player + " failed: " + *failure);
+    }
+    if (phone_log.failure) {
+      failures.push_back(player + "'s link to the host failed: " + *phone_log.failure);
+    }
+  }
+  return failures;
+}
+
 // What the platform did, from what the host and the phones logged
 RunDiagnosis makeRunDiagnosis(const WebSocketHost& host,
                               const PhoneByPlayer& phones,
@@ -108,15 +123,10 @@ RunDiagnosis makeRunDiagnosis(const WebSocketHost& host,
   diagnosis.t0 = t0;
   diagnosis.last_step = pacing_policy::stepAt(script.until);
   diagnosis.links = trafficOf(host_logs, phone_logs);
+  diagnosis.link_failures = linkFailuresOf(host_logs, phone_logs);
   diagnosis.host_timer = TimerRecord{"the host's step timer", host.stepLateness()};
   for (const auto& [player, phone] : phones) {
     diagnosis.phone_timers.push_back(TimerRecord{"the opportunity timer of " + player, phone->opportunityLateness()});
-    if (const std::optional<std::string>& failure = host_logs.at(player).failure) {
-      diagnosis.link_failures.push_back("the host's link to " + player + " failed: " + *failure);
-    }
-    if (const std::optional<std::string>& failure = phone_logs.at(player).failure) {
-      diagnosis.link_failures.push_back(player + "'s link to the host failed: " + *failure);
-    }
   }
   diagnosis.taps = tapRecordsOf(script, recorded, phones, t0);
   return diagnosis;
@@ -154,7 +164,11 @@ RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
 
   phones.at(script.starter)->start(script.round);
   if (!comesTrue([&host] { return host.startedAt().has_value(); })) {
-    throw std::runtime_error{"the game did not start"};
+    std::string reason = "the game did not start";
+    for (const std::string& failure : linkFailuresOf(host.linkLogs(), linkLogsOf(phones))) {
+      reason += "; " + failure;
+    }
+    throw std::runtime_error{reason};
   }
   const milliseconds t0 = *host.startedAt();
   Inputs recorded_inputs = script;
