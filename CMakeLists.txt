@@ -348,6 +348,7 @@ if(SNAKE_BUILD_TESTS)
 
     # Tests of the WebSocket realization run in real time, over sockets of this machine
     add_executable(test_orbital_real_time
+      tests/test_orbital_link_client.cpp
       tests/test_orbital_real_time_runs.cpp
       tests/test_orbital_test_phone.cpp
       tests/test_orbital_websocket_host.cpp
