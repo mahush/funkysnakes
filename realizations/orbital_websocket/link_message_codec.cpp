@@ -131,6 +131,16 @@ const char* nameOf(HandoverProspect prospect) {
   throw std::invalid_argument{"no handover prospect"};
 }
 
+const char* nameOf(game_boundary::SubmissionRejectionReason reason) {
+  switch (reason) {
+    case game_boundary::SubmissionRejectionReason::NOT_STARTED:
+      return "notStarted";
+    case game_boundary::SubmissionRejectionReason::CONCLUDED:
+      return "concluded";
+  }
+  throw std::invalid_argument{"no submission rejection reason"};
+}
+
 // The one of the values that the field names
 template <typename TEnum, std::size_t COUNT>
 TEnum enumAt(const Json& object, const char* name, const std::array<TEnum, COUNT>& values) {
@@ -153,6 +163,19 @@ OrderedJson toJson(const std::optional<TId>& id) {
 }
 
 OrderedJson toJson(const Point& point) { return OrderedJson::object({{"x", point.x}, {"y", point.y}}); }
+
+OrderedJson toJson(const Order& order) {
+  return OrderedJson::object({{"round", order.round.value},
+                              {"id", order.id.value},
+                              {"player", order.player},
+                              {"target", toJson(order.target)}});
+}
+
+OrderedJson toJson(const order_selection_authority::Selection& selection) {
+  return OrderedJson::object({{"order", toJson(selection.order)},
+                              {"submittedAt", selection.submitted_at.value},
+                              {"replaced", toJson(selection.replaced)}});
+}
 
 // ============================================================================
 // The facts: each one's type name, and its fields written and read
@@ -332,6 +355,40 @@ struct Format<RoundConcluded> {
   }
 };
 
+// A phone's reports the link does not carry: written only
+
+template <>
+struct Format<game_boundary::SubmissionAccepted> {
+  static constexpr const char* TYPE = "submissionAccepted";
+
+  static OrderedJson write(const game_boundary::SubmissionAccepted& accepted) {
+    return OrderedJson::object(
+        {{"player", accepted.player}, {"order", accepted.order.value}, {"submittedAt", accepted.submitted_at.value}});
+  }
+};
+
+template <>
+struct Format<game_boundary::SubmissionRejected> {
+  static constexpr const char* TYPE = "submissionRejected";
+
+  static OrderedJson write(const game_boundary::SubmissionRejected& rejected) {
+    return OrderedJson::object({{"player", rejected.player}, {"reason", nameOf(rejected.reason)}});
+  }
+};
+
+template <>
+struct Format<game_boundary::SelectionView> {
+  static constexpr const char* TYPE = "selectionView";
+
+  static OrderedJson write(const game_boundary::SelectionView& view) {
+    return OrderedJson::object({{"player", view.player},
+                                {"selection", view.selection ? toJson(*view.selection) : OrderedJson(nullptr)},
+                                {"step", view.step.value},
+                                {"opportunityOfSubmission", view.opportunity_of_submission.value},
+                                {"stepIntervalMs", view.step_interval.count()}});
+  }
+};
+
 // ============================================================================
 // Messages: one of several facts, told apart by the type name
 // ============================================================================
@@ -396,6 +453,8 @@ std::variant<TMessage, DecodingError> decode(const std::string& text) {
 std::string encode(const PhoneToHostMessage& message) { return encodeMessage(message); }
 
 std::string encode(const HostToPhoneMessage& message) { return encodeMessage(message); }
+
+std::string encode(const PhoneReport& report) { return encodeMessage(report); }
 
 std::variant<PhoneToHostMessage, DecodingError> decodePhoneToHost(const std::string& text) {
   return decode<PhoneToHostMessage>(text);

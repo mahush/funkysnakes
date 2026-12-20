@@ -21,6 +21,12 @@ if(POLICY CMP0135)
 endif()
 set(CMAKE_POLICY_DEFAULT_CMP0135 NEW)
 
+# Emscripten disables C++ exceptions by default; everything linked together has to enable them in the same way
+if(EMSCRIPTEN)
+  add_compile_options(-fwasm-exceptions)
+  add_link_options(-fwasm-exceptions)
+endif()
+
 # Fetch funkyactors via FetchContent
 include(FetchContent)
 message(STATUS "Downloading funkyactors via FetchContent")
@@ -156,6 +162,22 @@ target_link_libraries(orbital_link_codec
   PUBLIC orbital_placements
   PRIVATE nlohmann_json::nlohmann_json snake_compile_options
 )
+
+# Phone composition that speaks JSON text, for phones not written in C++
+add_library(orbital_json_phone STATIC realizations/orbital_websocket/json_phone.cpp)
+target_link_libraries(orbital_json_phone PUBLIC orbital_link_codec PRIVATE snake_compile_options)
+
+# The same phone as a WebAssembly module for the browser, when configured with emcmake
+if(EMSCRIPTEN)
+  add_executable(orbital_phone realizations/orbital_websocket/json_phone_bindings.cpp)
+  target_link_libraries(orbital_phone PRIVATE orbital_json_phone nlohmann_json::nlohmann_json snake_compile_options)
+  target_link_options(orbital_phone PRIVATE
+    -lembind
+    -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=createOrbitalPhone
+    -sENVIRONMENT=web,node
+  )
+  set_target_properties(orbital_phone PROPERTIES SUFFIX .mjs)
+endif()
 
 # Real clock and step timer of the WebSocket realization and the diagnosis of its runs; a library of its own, so that its
 # tests need no WebSocket library

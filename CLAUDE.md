@@ -131,6 +131,7 @@ skills already loaded.
 - **Crow 1.3.5** and **IXWebSocket 13.0.0**: Auto-downloaded via CMake FetchContent with `SNAKE_BUILD_WEBSOCKET` only;
   WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
+- **Emscripten**: Installed separately, builds the Orbital phone as WebAssembly (optional; build command in the README)
 - **C++17**: Required (tested with GCC 16 and Clang 23)
 - **CMake 3.12+**: Build system
 

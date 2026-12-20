@@ -14,7 +14,7 @@ namespace orbital {
 namespace websocket {
 
 /**
- * Link message codec - the messages of a placement link as JSON text
+ * Link message codec - the messages of a placement link, and a phone's reports to its player's side, as JSON text
  *
  * Platform code without meaning. Each message is one JSON object. Its `type` names the C++ type of the fact it carries,
  * and its other fields are that type's, both in camelCase:
@@ -31,6 +31,16 @@ namespace websocket {
  *   {"type":"handoverProspectView","player":"Player A","step":7,"prospect":"chooseNow"}
  *   {"type":"foodView","food":[]}
  *   {"type":"roundConcluded","round":1,"result":{"winner":null}}
+ *
+ * A phone's reports to its player's side are written in the same form: those of a fact the link carries too as its
+ * message, the others as
+ *
+ *   {"type":"submissionAccepted","player":"Player A","order":2,"submittedAt":7}
+ *   {"type":"submissionRejected","player":"Player A","reason":"notStarted"}
+ *   {"type":"selectionView","player":"Player A",
+ *    "selection":{"order":{"round":1,"id":2,"player":"Player A","target":{"x":12,"y":8}},"submittedAt":7,
+ *                 "replaced":null},
+ *    "step":7,"opportunityOfSubmission":21,"stepIntervalMs":200}
  *
  * An identity is its number, a time is in milliseconds, an enum value is its name in camelCase, and the food by id is a
  * list. An empty optional is null, so every field is always present. Which phone a message comes from or goes to is not
@@ -56,6 +66,13 @@ using HostToPhoneMessage = std::variant<placements::placement_link::GameStarted,
                                         round_authority::RoundConcluded>;
 
 /**
+ * @brief A phone's report to its player's side that the link does not carry; encoded only, as the player's side is no
+ *        C++ code
+ */
+using PhoneReport =
+    std::variant<game_boundary::SubmissionAccepted, game_boundary::SubmissionRejected, game_boundary::SelectionView>;
+
+/**
  * @brief The longest text a link carries: every message of a game is far shorter, so a longer text is none
  */
 constexpr std::size_t MAX_TEXT_BYTES{4096};
@@ -75,6 +92,7 @@ struct DecodingError {
  */
 std::string encode(const PhoneToHostMessage& message);
 std::string encode(const HostToPhoneMessage& message);
+std::string encode(const PhoneReport& report);
 
 /**
  * @brief Decode a message a phone sent to the host
