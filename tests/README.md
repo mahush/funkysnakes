@@ -18,7 +18,7 @@ flowchart TB
 |---|---|---|---|
 | Owner: one Authority or Policy | Is this rule right? | none, passed in as values | `test_snake` |
 | Domain Application | Do the rules together make the intended game? | simulated | `test_snake` |
-| Platform: the parts realizations are built from, also wired directly for whole games | Does each part do its job? | simulated; real for timers and sockets | `test_snake`; `test_orbital_real_time` for what needs sockets |
+| Platform: the parts realizations are built from, also wired directly for whole games | Does each part do its job? | simulated; real for timers and sockets | `test_snake`; `test_orbital_real_time` for what needs sockets; `test_orbital_json_phone` for the phone as WebAssembly |
 | Conformance in simulated time | Does a distributed game agree with the reference under any timing it may meet? | simulated | `test_orbital_conformance` |
 | Conformance in real time | Is the realization wired up correctly, with real clocks and sockets? | real | `test_orbital_real_time` |
 
