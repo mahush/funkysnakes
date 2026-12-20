@@ -27,15 +27,32 @@ if(EMSCRIPTEN)
   add_link_options(-fwasm-exceptions)
 endif()
 
-# Fetch funkyactors via FetchContent
 include(FetchContent)
-message(STATUS "Downloading funkyactors via FetchContent")
-FetchContent_Declare(
-  funkyactors
-  GIT_REPOSITORY https://github.com/mahush/funkyactors.git
-  GIT_TAG main
-)
-FetchContent_MakeAvailable(funkyactors)
+
+# What only the native programs need: the actor framework of the classic snake, with standalone Asio, and the
+# terminal UI. A WebAssembly build is for the browser's phone.
+if(NOT EMSCRIPTEN)
+  # Fetch funkyactors via FetchContent
+  message(STATUS "Downloading funkyactors via FetchContent")
+  FetchContent_Declare(
+    funkyactors
+    GIT_REPOSITORY https://github.com/mahush/funkyactors.git
+    GIT_TAG main
+  )
+  FetchContent_MakeAvailable(funkyactors)
+
+  # Fetch FTXUI via FetchContent: terminal UI of the Orbital Orders shell
+  message(STATUS "Downloading FTXUI via FetchContent")
+  set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
+  set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    ftxui
+    GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
+    GIT_TAG v7.0.3
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(ftxui)
+endif()
 
 # Fetch funkypipes via FetchContent
 message(STATUS "Downloading funkypipes via FetchContent")
@@ -45,18 +62,6 @@ FetchContent_Declare(
   GIT_TAG main
 )
 FetchContent_MakeAvailable(funkypipes)
-
-# Fetch FTXUI via FetchContent: terminal UI of the Orbital Orders shell
-message(STATUS "Downloading FTXUI via FetchContent")
-set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
-set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(
-  ftxui
-  GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
-  GIT_TAG v7.0.3
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(ftxui)
 
 # Fetch nlohmann/json via FetchContent: JSON messages of the WebSocket realization
 message(STATUS "Downloading nlohmann/json via FetchContent")
@@ -179,15 +184,17 @@ if(EMSCRIPTEN)
   set_target_properties(orbital_phone PROPERTIES SUFFIX .mjs)
 endif()
 
-# Real clock and step timer of the WebSocket realization and the diagnosis of its runs; a library of its own, so that its
-# tests need no WebSocket library
-add_library(orbital_real_time STATIC
-  realizations/orbital_websocket/game_clock.cpp
-  realizations/orbital_websocket/run_diagnosis.cpp
-  realizations/orbital_websocket/step_timer.cpp
-)
-target_include_directories(orbital_real_time PUBLIC ${PROJECT_SOURCE_DIR}/realizations)
-target_link_libraries(orbital_real_time PUBLIC platform_orbital asio PRIVATE snake_compile_options)
+if(NOT EMSCRIPTEN)
+  # Real clock and step timer of the WebSocket realization and the diagnosis of its runs; a library of its own, so that
+  # its tests need no WebSocket library
+  add_library(orbital_real_time STATIC
+    realizations/orbital_websocket/game_clock.cpp
+    realizations/orbital_websocket/run_diagnosis.cpp
+    realizations/orbital_websocket/step_timer.cpp
+  )
+  target_include_directories(orbital_real_time PUBLIC ${PROJECT_SOURCE_DIR}/realizations)
+  target_link_libraries(orbital_real_time PUBLIC platform_orbital asio PRIVATE snake_compile_options)
+endif()
 
 # Optional: the WebSocket realization, which needs two more libraries, and its test in real time
 option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders and its real-time test" OFF)
@@ -217,48 +224,51 @@ if(SNAKE_BUILD_WEBSOCKET)
   )
 endif()
 
-# Actors of the classic snake
-add_library(classic_actors STATIC
-  src/game_engine_actor.cpp
-  src/game_manager_actor.cpp
-  src/input_actor.cpp
-  src/logger.cpp
-  src/renderer_actor.cpp
-  src/stdin_reader.cpp
-  src/utility.cpp
-)
-target_link_libraries(classic_actors PUBLIC domain_classic funkyactors PRIVATE snake_compile_options)
+# The native programs
+if(NOT EMSCRIPTEN)
+  # Actors of the classic snake
+  add_library(classic_actors STATIC
+    src/game_engine_actor.cpp
+    src/game_manager_actor.cpp
+    src/input_actor.cpp
+    src/logger.cpp
+    src/renderer_actor.cpp
+    src/stdin_reader.cpp
+    src/utility.cpp
+  )
+  target_link_libraries(classic_actors PUBLIC domain_classic funkyactors PRIVATE snake_compile_options)
 
-# Controls and frame of the Orbital Orders terminal game, free of the terminal library
-add_library(orbital_terminal STATIC
-  src/orbital_controls.cpp
-  src/orbital_frame.cpp
-)
-target_link_libraries(orbital_terminal PUBLIC domain_orbital PRIVATE snake_compile_options)
+  # Controls and frame of the Orbital Orders terminal game, free of the terminal library
+  add_library(orbital_terminal STATIC
+    src/orbital_controls.cpp
+    src/orbital_frame.cpp
+  )
+  target_link_libraries(orbital_terminal PUBLIC domain_orbital PRIVATE snake_compile_options)
 
-# Main executable
-add_executable(snake_actors src/main.cpp)
-target_link_libraries(snake_actors PRIVATE classic_actors snake_compile_options)
+  # Main executable
+  add_executable(snake_actors src/main.cpp)
+  target_link_libraries(snake_actors PRIVATE classic_actors snake_compile_options)
 
-# Orbital Orders domain runner: prints traces of the Domain Application, no platform needed
-add_executable(orbital_domain_runner src/orbital_domain_runner.cpp)
-target_link_libraries(orbital_domain_runner PRIVATE domain_orbital snake_compile_options)
+  # Orbital Orders domain runner: prints traces of the Domain Application, no platform needed
+  add_executable(orbital_domain_runner src/orbital_domain_runner.cpp)
+  target_link_libraries(orbital_domain_runner PRIVATE domain_orbital snake_compile_options)
 
-# Orbital Orders loopback runner: one game over the loopback realization in simulated time, compared with the Domain
-# Application
-add_executable(orbital_loopback_runner src/orbital_loopback_runner.cpp)
-target_link_libraries(orbital_loopback_runner PRIVATE orbital_loopback snake_compile_options)
+  # Orbital Orders loopback runner: one game over the loopback realization in simulated time, compared with the Domain
+  # Application
+  add_executable(orbital_loopback_runner src/orbital_loopback_runner.cpp)
+  target_link_libraries(orbital_loopback_runner PRIVATE orbital_loopback snake_compile_options)
 
-# Orbital Orders in the terminal: thin shell around the Orbital Game Domain Application
-add_executable(orbital_snake
-  src/orbital_snake.cpp
-  src/orbital_view.cpp
-)
-target_link_libraries(orbital_snake PRIVATE
-  orbital_terminal
-  ftxui::component ftxui::dom ftxui::screen
-  snake_compile_options
-)
+  # Orbital Orders in the terminal: thin shell around the Orbital Game Domain Application
+  add_executable(orbital_snake
+    src/orbital_snake.cpp
+    src/orbital_view.cpp
+  )
+  target_link_libraries(orbital_snake PRIVATE
+    orbital_terminal
+    ftxui::component ftxui::dom ftxui::screen
+    snake_compile_options
+  )
+endif()
 
 # Optional: Build tests (ON by default for development)
 option(SNAKE_BUILD_TESTS "Build snake unit tests" ON)
