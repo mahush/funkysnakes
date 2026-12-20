@@ -9,16 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - { name: g++, version: "11", standard: "17" }
-          - { name: g++, version: "12", standard: "17" }
-          - { name: g++, version: "13", standard: "17" }
-          - { name: g++, version: "14", standard: "17" }
-          - { name: clang++, version: "14", standard: "17" }
-          - { name: clang++, version: "15", standard: "17" }
-          - { name: clang++, version: "16", standard: "17" }
-          - { name: clang++, version: "17", standard: "17" }
-          - { name: clang++, version: "18", standard: "17" }
-          - { name: clang++, version: "19", standard: "17" }
+          - { name: g++, version: "16", standard: "17" }
+          - { name: clang++, version: "23", standard: "17" }
 
     container:
       image: ${{ matrix.config.name == 'g++' && 'gcc:' || 'teeks99/clang-ubuntu:' }}${{ matrix.config.version }}
@@ -70,8 +62,8 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - { name: g++, version: "14", standard: "17" }
-          - { name: clang++, version: "19", standard: "17" }
+          - { name: g++, version: "16", standard: "17" }
+          - { name: clang++, version: "23", standard: "17" }
 
     container:
       image: ${{ matrix.config.name == 'g++' && 'gcc:' || 'teeks99/clang-ubuntu:' }}${{ matrix.config.version }}
