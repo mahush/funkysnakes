@@ -161,8 +161,12 @@ add_library(orbital_loopback STATIC
 )
 target_link_libraries(orbital_loopback PUBLIC orbital_conformance PRIVATE snake_compile_options)
 
-# JSON codec of the WebSocket realization's links; a library of its own, so that its tests need no WebSocket library
-add_library(orbital_link_codec STATIC realizations/orbital_websocket/link_message_codec.cpp)
+# JSON codecs of the WebSocket realization, of its links and of the host's clock probe; a library of its own, so that
+# their tests need no WebSocket library
+add_library(orbital_link_codec STATIC
+  realizations/orbital_websocket/clock_probe.cpp
+  realizations/orbital_websocket/link_message_codec.cpp
+)
 target_link_libraries(orbital_link_codec
   PUBLIC orbital_placements
   PRIVATE nlohmann_json::nlohmann_json snake_compile_options
@@ -320,6 +324,7 @@ elseif(SNAKE_BUILD_TESTS)
     tests/test_generic_lens.cpp
     tests/test_orbital_admission_policy.cpp
     tests/test_orbital_arena_authority.cpp
+    tests/test_orbital_clock_probe.cpp
     tests/test_orbital_conformance_comparison.cpp
     tests/test_orbital_conformance_observations.cpp
     tests/test_orbital_conformance_uniform_int.cpp
