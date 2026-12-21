@@ -85,6 +85,19 @@ function connect(module: OrbitalPhoneModule, player: string): void {
     foodIdInput.value = "";
   };
 
+  // A browser delays the timers of a hidden page, often to a second or more, so the phone transmits late until it is
+  // shown again; the player sees why their orders come late
+  document.addEventListener("visibilitychange", () => {
+    if (!session.hasGameStarted() || link.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    show(
+      document.hidden
+        ? "The page is hidden: the browser may delay it, so orders may reach the host late"
+        : "The page is shown again",
+    );
+  });
+
   link.onopen = () => {
     show(`Connected to the host as ${player}`);
     startButton.disabled = false;
