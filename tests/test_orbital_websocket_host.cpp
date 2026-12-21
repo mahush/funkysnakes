@@ -440,8 +440,11 @@ class WebSocketHostPageTest : public ::testing::Test {
     writeFile(page_ / "assets" / "page.js", "the script");
     writeFile(page_ / "orbital_phone.mjs", "the module");
     writeFile(page_ / "orbital_phone.wasm", "the WebAssembly");
-    writeFile(files_ / "secret.txt", "the secret");
-    std::filesystem::create_symlink(files_ / "secret.txt", page_ / "link_to_secret.txt");
+    writeFile(page_ / "src" / "page.ts", "the source");
+    writeFile(page_ / "package.json", "the manifest");
+    writeFile(page_ / "node_modules" / "tool" / "index.js", "the tool");
+    writeFile(files_ / "secret.html", "the secret");
+    std::filesystem::create_symlink(files_ / "secret.html", page_ / "link_to_secret.html");
   }
 
   ~WebSocketHostPageTest() override {
@@ -498,9 +501,28 @@ TEST_F(WebSocketHostPageTest, ServesWebAssemblyAsWasm) {
   EXPECT_EQ(response->headers["Content-Type"], "application/wasm");
 }
 
+/// @brief The host serves the page to anyone on the LAN, which needs neither its sources nor its tools
+TEST_F(WebSocketHostPageTest, ServesNoFileOfKindPageDoesNotLoad) {
+  // When: a browser gets the page's TypeScript source and its package manifest
+  const ix::HttpResponsePtr source = httpGet(host_.port(), "/src/page.ts");
+  const ix::HttpResponsePtr manifest = httpGet(host_.port(), "/package.json");
+
+  // Then: neither is found
+  EXPECT_EQ(source->statusCode, 404);
+  EXPECT_EQ(manifest->statusCode, 404);
+}
+
+TEST_F(WebSocketHostPageTest, ServesNoInstalledPackage) {
+  // When: a browser gets a script of a package installed beside the page
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/node_modules/tool/index.js");
+
+  // Then: it is not found
+  EXPECT_EQ(response->statusCode, 404);
+}
+
 TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectory) {
   // When: a browser asks for the file beside the page's directory
-  const ix::HttpResponsePtr response = httpGet(host_.port(), "/../secret.txt");
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/../secret.html");
 
   // Then: it is not found
   EXPECT_EQ(response->statusCode, 404);
@@ -508,7 +530,7 @@ TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectory) {
 
 TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectoryFromSubdirectory) {
   // When: a browser asks for the file beside the page's directory, from a subdirectory of the page
-  const ix::HttpResponsePtr response = httpGet(host_.port(), "/assets/../../secret.txt");
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/assets/../../secret.html");
 
   // Then: it is not found
   EXPECT_EQ(response->statusCode, 404);
@@ -516,7 +538,7 @@ TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectoryFromSubdirectory) 
 
 TEST_F(WebSocketHostPageTest, ServesNoFileThatLinkLeadsToOutsidePageDirectory) {
   // When: a browser asks for a link in the page's directory to the file beside it
-  const ix::HttpResponsePtr response = httpGet(host_.port(), "/link_to_secret.txt");
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/link_to_secret.html");
 
   // Then: it is not found
   EXPECT_EQ(response->statusCode, 404);

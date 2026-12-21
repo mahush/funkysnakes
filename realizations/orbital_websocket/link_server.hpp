@@ -45,6 +45,9 @@ constexpr std::chrono::milliseconds CLOCK_PROBE_INTERVAL{2000};
  *
  * On the same port it serves the files of a page directory over HTTP, so that a page loaded from it connects back to
  * where it came from: http://<host>:<port>/ gives index.html, and every other path the file of that path, or not found.
+ * It serves only the kinds of files a browser loads for a page (HTML, JavaScript, WebAssembly, CSS and images), and
+ * none in node_modules or in a hidden directory, so that sources, tests and installed packages beside the page stay
+ * unseen.
  *
  * Each message is one text of the link message codec. The WebSocket carries the texts of a connection completely and in
  * order, which keeps the Link Delivery Guarantee as long as the connection lasts. A connection that ends takes the
