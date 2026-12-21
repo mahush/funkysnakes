@@ -136,6 +136,7 @@ skills already loaded.
   WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
 - **Emscripten**: Installed separately, builds the Orbital phone as WebAssembly (optional; build command in the README)
+- **TypeScript 7.1.2**: Installed by npm in `web/orbital_phone`, compiles the Orbital phone page (optional; needs Node.js)
 - **C++17**: Required (tested with GCC 16 and Clang 23)
 - **CMake 3.12+**: Build system
 

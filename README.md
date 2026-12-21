@@ -236,8 +236,10 @@ cmake --build build/wasm --target orbital_phone
 # serves the phone page from [--page <directory>] on [--port <port>] (8080), prints the page's address for each player,
 # and logs the phones, the start and the conclusion; a seat whose phone is missing at the start stays idle; Ctrl-C
 # ends it. The page in web/orbital_phone is a placeholder: it loads the phone and connects, and plays nothing yet.
+# Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
+(cd web/orbital_phone && npm ci && npm run build)
 ./build/orbital_host --page web/orbital_phone
 ```
 
@@ -255,6 +257,7 @@ What the levels of tests are for and how they build on each other: [tests/README
 - **IXWebSocket 13.0.0** — WebSocket client of the C++ test phone (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/machinezone/IXWebSocket](https://github.com/machinezone/IXWebSocket)
 - **Standalone Asio 1.30.2** (bundled with funkyactors)
 - **Emscripten** (optional, for the WebAssembly phone, tested with 7.0.5; not downloaded)
+- **TypeScript 7.1.2** (optional, for the phone page, installed by npm in `web/orbital_phone`; needs Node.js, tested with 26)
 - **GoogleTest 1.15.2** (optional, for tests, auto-downloaded)
 
 ## Development
