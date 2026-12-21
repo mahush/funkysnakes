@@ -162,6 +162,32 @@ test("keeps the clock of the first start, as the phone takes only that one", () 
   assert.equal(phone.calls.at(-1), "transmitAtDueOpportunities 5600");
 });
 
+test("reads the page's own clock before the game started", () => {
+  // Given: no start arrived
+  const { session, platform } = makeSession();
+  platform.localTimeMs = 300;
+
+  // When: the clock is read
+  const reading = session.readClock();
+
+  // Then: it is the page's own clock
+  assert.deepEqual(reading, { ms: 300, readsHostClock: false });
+});
+
+test("reads the host game clock as the phone does once the game started", () => {
+  // Given: the start of a game at t0 5000 arrived when the page's clock read 300
+  const { session, platform } = makeSession();
+  platform.localTimeMs = 300;
+  session.receive(GAME_STARTED);
+
+  // When: the clock is read 250.5 ms later on the page's clock
+  platform.localTimeMs = 550.5;
+  const reading = session.readClock();
+
+  // Then: it is the host game clock the phone reads then
+  assert.deepEqual(reading, { ms: 5250.5, readsHostClock: true });
+});
+
 test("shows each report of the phone to the player", () => {
   const { phone, platform } = makeSession();
 

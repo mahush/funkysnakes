@@ -19,3 +19,11 @@ export interface HostClockAnchor {
 export function hostTimeAt(anchor: HostClockAnchor, localTimeMs: number): number {
   return anchor.t0Ms + (localTimeMs - anchor.startArrivedAtMs);
 }
+
+/**
+ * What the page's clock reads at a moment
+ */
+export interface ClockReading {
+  readonly ms: number;               // In milliseconds, with a fraction
+  readonly readsHostClock: boolean;  // Whether it is a reading of the host game clock; otherwise of the page's own clock
+}
