@@ -35,3 +35,23 @@ export function decodeFoodView(text: string): FoodView | undefined {
   const report = JSON.parse(text);
   return report.type === "foodView" && Array.isArray(report.food) ? { food: report.food } : undefined;
 }
+
+/**
+ * A start the host refused, as the phone reports it to the player who started
+ */
+export interface StartRejected {
+  readonly player: string;
+  readonly reason: string;
+}
+
+/**
+ * @brief The refused start a text of the phone reports
+ *
+ * @return Nothing for a text that is no refused start
+ */
+export function decodeStartRejected(text: string): StartRejected | undefined {
+  const report = JSON.parse(text);
+  return report.type === "startRejected" && typeof report.player === "string" && typeof report.reason === "string"
+    ? { player: report.player, reason: report.reason }
+    : undefined;
+}

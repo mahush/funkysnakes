@@ -236,7 +236,7 @@ cmake --build build/wasm --target orbital_phone
 # serves the phone page from [--page <directory>] on [--port <port>] (8080), prints the page's address for each player,
 # and logs the phones, the start and the conclusion; a seat whose phone is missing at the start stays idle; Ctrl-C
 # ends it. On the page in web/orbital_phone the player starts the game and orders food by the id the shared screen
-# shows; it shows what happens on the link as text.
+# shows; it shows what happens on the link as text, and downloads the player's recorded inputs.
 # Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/

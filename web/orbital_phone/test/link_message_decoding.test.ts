@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { decodeFoodView, decodeGameStarted } from "../src/link_message_decoding.ts";
+import { decodeFoodView, decodeGameStarted, decodeStartRejected } from "../src/link_message_decoding.ts";
 
 test("decodes the round and t0 of a start of a game", () => {
   // When: the host's start of round 1 at t0 5200 is decoded, in the codec's form
@@ -37,4 +37,20 @@ test("decodes no food view of a report of another type", () => {
 
   // Then: it gives nothing
   assert.equal(view, undefined);
+});
+
+test("decodes the player and reason of a refused start", () => {
+  // When: the phone's report of Player A's start, refused as the game already started, is decoded
+  const rejected = decodeStartRejected('{"type":"startRejected","player":"Player A","reason":"alreadyStarted"}');
+
+  // Then: it gives the player and the reason
+  assert.deepEqual(rejected, { player: "Player A", reason: "alreadyStarted" });
+});
+
+test("decodes no refused start of a report of another type", () => {
+  // When: a food view is decoded as a refused start
+  const rejected = decodeStartRejected('{"type":"foodView","food":[]}');
+
+  // Then: it gives nothing
+  assert.equal(rejected, undefined);
 });
