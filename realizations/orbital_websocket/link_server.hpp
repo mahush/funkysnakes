@@ -92,6 +92,11 @@ class LinkServer {
   bool everyPhoneConnected() const;
 
   /**
+   * @brief The players whose phone has connected, also if its connection ended since, in player order
+   */
+  std::vector<PlayerId> playersWhosePhoneConnected() const;
+
+  /**
    * @brief Send a message to a player's phone; without a connection to it, the link fails
    *
    * The message is logged as sent in any case, so that the log shows what a failed link lost.

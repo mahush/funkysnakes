@@ -192,6 +192,16 @@ TEST_F(WebSocketHostTest, RefusesSecondConnectionOfPlayer) {
   EXPECT_EQ(status, 400);
 }
 
+TEST_F(WebSocketHostTest, ListsPlayersWhosePhoneConnected) {
+  // When: Player B's phone connects
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([this] { return !host_.playersWhosePhoneConnected().empty(); }));
+  const std::vector<PlayerId> connected = host_.playersWhosePhoneConnected();
+
+  // Then: only Player B is listed
+  EXPECT_EQ(connected, std::vector<PlayerId>{PLAYER_B});
+}
+
 /// @subsection failing links
 ///
 /// Skipping a message would break the Link Delivery Guarantee, so the link fails as a whole.

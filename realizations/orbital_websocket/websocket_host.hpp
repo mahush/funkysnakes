@@ -75,6 +75,11 @@ class WebSocketHost {
   bool everyPhoneConnected() const;
 
   /**
+   * @brief The players whose phone has connected, also if its connection ended since, in player order
+   */
+  std::vector<PlayerId> playersWhosePhoneConnected() const;
+
+  /**
    * @brief Host game clock when the game started; empty before
    */
   std::optional<std::chrono::milliseconds> startedAt() const;
