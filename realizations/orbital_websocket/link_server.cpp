@@ -7,6 +7,7 @@
 #include <future>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -30,6 +31,17 @@ std::string contentTypeOf(const std::string& path) {
   return std::filesystem::path{path}.extension() == ".mjs" ? "text/javascript" : "";
 }
 
+// Whether a file of the page directory is one a browser loads for a page. A page directory may hold the page's sources,
+// tests and installed packages too, which are not served.
+bool isPageFile(const std::filesystem::path& path) {
+  static const std::set<std::string> PAGE_FILE_EXTENSIONS{
+      ".css", ".html", ".ico", ".js", ".mjs", ".png", ".svg", ".wasm"};
+  const bool in_hidden_or_package_directory = std::any_of(path.begin(), path.end(), [](const auto& segment) {
+    return segment == "node_modules" || segment.string().rfind('.', 0) == 0;
+  });
+  return !in_hidden_or_package_directory && PAGE_FILE_EXTENSIONS.count(path.extension().string()) > 0;
+}
+
 // Whether a path lies inside a directory, both without links and dot segments
 bool liesInside(const std::filesystem::path& path, const std::filesystem::path& directory) {
   return std::mismatch(directory.begin(), directory.end(), path.begin(), path.end()).first == directory.end();
@@ -43,7 +55,7 @@ void respondWithPageFile(const std::filesystem::path& page_directory, std::strin
   const std::filesystem::path directory = std::filesystem::weakly_canonical(page_directory, error);
   const std::filesystem::path file =
       error ? std::filesystem::path{} : std::filesystem::weakly_canonical(directory / path, error);
-  if (error || !liesInside(file, directory)) {
+  if (error || !liesInside(file, directory) || !isPageFile(file.lexically_relative(directory))) {
     response.code = 404;
   } else {
     response.set_static_file_info_unsafe(file.string(), contentTypeOf(path));
