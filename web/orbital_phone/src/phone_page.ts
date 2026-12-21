@@ -17,6 +17,7 @@ const startButton = document.getElementById("start") as HTMLButtonElement;
 const orderForm = document.getElementById("order") as HTMLFormElement;
 const foodIdInput = document.getElementById("food-id") as HTMLInputElement;
 const orderButton = document.getElementById("order-button") as HTMLButtonElement;
+const recordedInputsLink = document.getElementById("recorded-inputs") as HTMLAnchorElement;
 
 function show(text: string): void {
   const item = document.createElement("li");
@@ -51,7 +52,7 @@ function connect(module: OrbitalPhoneModule, player: string): void {
   const link = new WebSocket(`ws://${location.host}/link?player=${encodeURIComponent(player)}`);
   const makePhone = (sendToHost: TakeTextFn, reportToPlayer: TakeTextFn) =>
     new module.JsonPhone(player, sendToHost, reportToPlayer);
-  const session = new PhoneSession(makePhone, {
+  const session = new PhoneSession(player, makePhone, {
     sendToHost: (text) => link.send(text),
     showToPlayer: (text) => show(`For the player: ${text}`),
     failLink: (reason) => {
@@ -66,6 +67,15 @@ function connect(module: OrbitalPhoneModule, player: string): void {
   });
 
   startButton.onclick = () => session.start(ROUND);
+  // The recorded inputs are taken when the link is clicked, so they hold every tap up to then
+  recordedInputsLink.onclick = () => {
+    const text = JSON.stringify(session.recordedInputs(), null, 2);
+    if (recordedInputsLink.href.startsWith("blob:")) {
+      URL.revokeObjectURL(recordedInputsLink.href);  // Of the click before
+    }
+    recordedInputsLink.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    recordedInputsLink.download = `orbital-orders-recorded-inputs-${player.replaceAll(" ", "-")}.json`;
+  };
   orderForm.onsubmit = (event: SubmitEvent) => {
     event.preventDefault();
     const foodId = foodIdInput.valueAsNumber;

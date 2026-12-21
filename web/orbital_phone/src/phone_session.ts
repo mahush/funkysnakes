@@ -4,14 +4,16 @@
 // host to the phone and calls the phone to transmit at its due opportunities from the game's start until the link
 // closes, often enough that the phone holds every schedule rule: a call without a due opportunity transmits nothing.
 // The player starts the game and orders by food id, which the session looks up in the last food view the phone
-// reported.
+// reported. The session records the player's start and taps before the phone takes them (recorded_inputs.ts).
 
 import type { FoodView } from "./food_view.ts";
 import { positionOf } from "./food_view.ts";
 import type { HostClockAnchor } from "./host_clock_anchor.ts";
 import { hostTimeAt } from "./host_clock_anchor.ts";
-import { decodeFoodView, decodeGameStarted } from "./link_message_decoding.ts";
+import { decodeFoodView, decodeGameStarted, decodeStartRejected } from "./link_message_decoding.ts";
 import type { JsonPhone, Point, TakeTextFn } from "./orbital_phone_module.ts";
+import type { RecordedInputs } from "./recorded_inputs.ts";
+import { NO_INPUTS, recordRound, recordStart, recordTap } from "./recorded_inputs.ts";
 
 /**
  * How often the session calls the phone to transmit at its due opportunities, in milliseconds; it bounds how late
@@ -53,17 +55,22 @@ export type OrderOutcome =
 export type MakePhoneFn = (sendToHost: TakeTextFn, reportToPlayer: TakeTextFn) => JsonPhone;
 
 export class PhoneSession {
+  readonly #player: string;
   readonly #phone: JsonPhone;
   readonly #platform: SessionPlatform;
   #anchor: HostClockAnchor | undefined;
   #foodView: FoodView = { food: [] };
+  #recordedInputs: RecordedInputs = NO_INPUTS;  // Without the starter, which follows from the starts
+  // Starts of this page that the host did not refuse: each start either starts the game or is refused
+  #startsNotRefused = 0;
   #stopCalls: StopFn | undefined;  // Of the calls to transmit, once the game started
   #closed = false;
 
   /**
    * The phone's callbacks must not throw: an error in one fails the link instead
    */
-  constructor(makePhone: MakePhoneFn, platform: SessionPlatform) {
+  constructor(player: string, makePhone: MakePhoneFn, platform: SessionPlatform) {
+    this.#player = player;
     this.#platform = platform;
     this.#phone = makePhone(
       this.#withLinkFailedOnError(platform.sendToHost),
@@ -88,6 +95,7 @@ export class PhoneSession {
     // The phone takes the first start only, so the clock is anchored once
     if (started !== undefined && this.#anchor === undefined) {
       this.#anchor = { t0Ms: started.t0Ms, startArrivedAtMs: arrivedAtMs };
+      this.#recordedInputs = recordRound(this.#recordedInputs, started.round);
       this.#stopCalls = this.#platform.repeatEvery(DUE_OPPORTUNITIES_CALL_INTERVAL_MS, () =>
         this.#transmitAtDueOpportunities(),
       );
@@ -103,6 +111,7 @@ export class PhoneSession {
     if (this.#closed) {
       return;
     }
+    this.#startsNotRefused += 1;
     this.#phone.start(round);
   }
 
@@ -125,6 +134,13 @@ export class PhoneSession {
       return { notSubmitted: "foodIdNotInView" };
     }
     const hostTimeMs = hostTimeAt(this.#anchor, this.#platform.readLocalClockMs());
+    this.#recordedInputs = recordTap(this.#recordedInputs, {
+      player: this.#player,
+      foodId,
+      target,
+      // In whole milliseconds, as the phone takes the time: a fraction is cut off (json_phone_bindings.cpp)
+      atMs: Math.floor(hostTimeMs) - this.#anchor.t0Ms,
+    });
     this.#phone.transmitAtDueOpportunities(hostTimeMs);
     this.#phone.submit(target.x, target.y, hostTimeMs);
     return { submitted: target };
@@ -135,6 +151,13 @@ export class PhoneSession {
    */
   hasGameStarted(): boolean {
     return this.#anchor !== undefined;
+  }
+
+  /**
+   * @brief What the player did so far, as recorded before the phone took it
+   */
+  recordedInputs(): RecordedInputs {
+    return this.#startsNotRefused > 0 ? recordStart(this.#recordedInputs, this.#player) : this.#recordedInputs;
   }
 
   /**
@@ -158,6 +181,9 @@ export class PhoneSession {
 
   #report(text: string): void {
     this.#foodView = decodeFoodView(text) ?? this.#foodView;
+    if (decodeStartRejected(text) !== undefined) {
+      this.#startsNotRefused -= 1;
+    }
     this.#platform.showToPlayer(text);
   }
 

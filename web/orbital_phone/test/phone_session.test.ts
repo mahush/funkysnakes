@@ -14,6 +14,7 @@ const GAME_STARTED = JSON.stringify({
   foodView: { food: [] },
 });
 const FOOD_VIEW = JSON.stringify({ type: "foodView", food: [{ id: 3, position: { x: 12, y: 8 } }] });
+const START_REJECTED = JSON.stringify({ type: "startRejected", player: "Player A", reason: "alreadyStarted" });
 const ROUND_CONCLUDED = JSON.stringify({ type: "roundConcluded", round: 1, result: { winner: null } });
 
 // A phone that records its calls and gives the texts it is told to; it refuses texts that are not JSON
@@ -57,6 +58,7 @@ function makeSession(overrides: { sendToHost?: TakeTextFn; showToPlayer?: TakeTe
     stopped: false,
   };
   const session = new PhoneSession(
+    "Player A",
     (sendToHost, reportToPlayer) => {
       phone.sendToHost = sendToHost;
       phone.reportToPlayer = reportToPlayer;
@@ -248,6 +250,97 @@ test("tells that the game started once the host's start arrived", () => {
 
   // Then: the game started
   assert.equal(session.hasGameStarted(), true);
+});
+
+test("records the start, the round and each tap ordered, with its time since the start of the game", () => {
+  // Given: Player A started the game of round 1 at t0 5000, which arrived when the page's clock read 300
+  const { session, phone, platform } = makeSession();
+  session.start(1);
+  platform.localTimeMs = 300;
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+
+  // When: the player orders food 3 at 1000 on the page's clock
+  platform.localTimeMs = 1000;
+  session.order(3);
+
+  // Then: the recorded inputs hold what a replay needs
+  assert.deepEqual(session.recordedInputs(), {
+    round: 1,
+    starter: "Player A",
+    taps: [{ player: "Player A", foodId: 3, target: { x: 12, y: 8 }, atMs: 700 }],
+  });
+});
+
+test("records no starter when the host refused the page's start", () => {
+  // Given: Player A pressed start
+  const { session, phone } = makeSession();
+  session.start(1);
+
+  // When: the phone reports that the host refused it, as the game already started
+  phone.reportToPlayer(START_REJECTED);
+
+  // Then: the recorded inputs name no starter
+  assert.equal(session.recordedInputs().starter, null);
+});
+
+test("records the starter when only a later start of the page was refused", () => {
+  // Given: Player A pressed start twice
+  const { session, phone } = makeSession();
+  session.start(1);
+  session.start(1);
+
+  // When: the phone reports that the host refused one of them
+  phone.reportToPlayer(START_REJECTED);
+
+  // Then: Player A is the starter
+  assert.equal(session.recordedInputs().starter, "Player A");
+});
+
+test("records no tap for an id not in the food view", () => {
+  // Given: a game whose food view holds food 3 only
+  const { session, phone } = makeSession();
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+
+  // When: the player orders food 4
+  session.order(4);
+
+  // Then: no tap is recorded
+  assert.deepEqual(session.recordedInputs().taps, []);
+});
+
+test("records a tap in the whole milliseconds the phone takes", () => {
+  // Given: a game started when the page's clock read 0, with food 3 in the view
+  const { session, phone, platform } = makeSession();
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+
+  // When: the player orders food 3 at 700.9 on the page's clock
+  platform.localTimeMs = 700.9;
+  session.order(3);
+
+  // Then: the tap is recorded at 700
+  assert.equal(session.recordedInputs().taps[0]?.atMs, 700);
+});
+
+test("records a tap at the time read before the phone took it", () => {
+  // Given: a running game whose phone takes 40 ms on the page's clock for each call
+  const { session, phone, platform } = makeSession();
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+  const transmit = phone.transmitAtDueOpportunities.bind(phone);
+  phone.transmitAtDueOpportunities = (hostTimeMs) => {
+    platform.localTimeMs += 40;
+    transmit(hostTimeMs);
+  };
+
+  // When: the player orders at 500 on the page's clock
+  platform.localTimeMs = 500;
+  session.order(3);
+
+  // Then: the tap is recorded at 500, not after the phone's work
+  assert.equal(session.recordedInputs().taps[0]?.atMs, 500);
 });
 
 test("fails the link when a send to the host throws, instead of throwing into the phone", () => {
