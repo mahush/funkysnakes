@@ -8,7 +8,7 @@
 
 import type { FoodView } from "./food_view.ts";
 import { positionOf } from "./food_view.ts";
-import type { HostClockAnchor } from "./host_clock_anchor.ts";
+import type { ClockReading, HostClockAnchor } from "./host_clock_anchor.ts";
 import { hostTimeAt } from "./host_clock_anchor.ts";
 import { decodeFoodView, decodeGameStarted, decodeStartRejected } from "./link_message_decoding.ts";
 import type { JsonPhone, Point, TakeTextFn } from "./orbital_phone_module.ts";
@@ -144,6 +144,17 @@ export class PhoneSession {
     this.#phone.transmitAtDueOpportunities(hostTimeMs);
     this.#phone.submit(target.x, target.y, hostTimeMs);
     return { submitted: target };
+  }
+
+  /**
+   * @brief What the page's clock reads now: the host game clock as the phone reads it from the game's start on, before
+   *        that the page's own clock
+   */
+  readClock(): ClockReading {
+    const localTimeMs = this.#platform.readLocalClockMs();
+    return this.#anchor === undefined
+      ? { ms: localTimeMs, readsHostClock: false }
+      : { ms: hostTimeAt(this.#anchor, localTimeMs), readsHostClock: true };
   }
 
   /**

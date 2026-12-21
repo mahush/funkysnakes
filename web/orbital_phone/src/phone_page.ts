@@ -2,8 +2,10 @@
 // named in its address (?player=Player%20A). The player starts the game and orders food by the id the shared screen
 // shows; the page shows what happens on the link and what the phone reports, as text.
 //
-// The page holds no rule of the game: whatever the host sends goes to the phone composition.
+// The page holds no rule of the game: whatever the host sends goes to the phone composition. Beside the link, it answers
+// the host's probes of its clock on a connection of their own, which shows nothing to the player.
 
+import { answerClockProbe } from "./clock_probe_answer.ts";
 import { loadOrbitalPhone } from "./orbital_phone_module.ts";
 import type { OrbitalPhoneModule, TakeTextFn } from "./orbital_phone_module.ts";
 import type { OrderOutcome } from "./phone_session.ts";
@@ -94,7 +96,19 @@ function connect(module: OrbitalPhoneModule, player: string): void {
     session.receive(message.data);
     startButton.disabled = session.hasGameStarted();
   };
+  // Closed on a text that is no probe, and by the host on one that is no answer; neither touches the link
+  const clockConnection = new WebSocket(`ws://${location.host}/clock?player=${encodeURIComponent(player)}`);
+  clockConnection.onmessage = (message: MessageEvent<string>) => {
+    const answer = answerClockProbe(message.data, () => session.readClock());
+    if (answer === undefined) {
+      clockConnection.close();
+      return;
+    }
+    clockConnection.send(answer);
+  };
+
   link.onclose = (event: CloseEvent) => {
+    clockConnection.close();
     show(`The link closed with code ${event.code}${event.reason ? `: ${event.reason}` : ""}`);
     startButton.disabled = true;
     foodIdInput.disabled = true;
