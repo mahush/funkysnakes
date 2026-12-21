@@ -115,3 +115,33 @@ jobs:
 
     - name: Run Tests
       run: ctest --test-dir build/wasm --output-on-failure
+
+  # The phone page around the WebAssembly phone: its TypeScript checked, its tests run in Node, and compiled as the host
+  # serves it
+  phone-page:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web/orbital_phone
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "26"
+        cache: npm
+        cache-dependency-path: web/orbital_phone/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Check
+      run: npm run check
+
+    - name: Run Tests
+      run: npm test
+
+    - name: Build
+      run: npm run build
