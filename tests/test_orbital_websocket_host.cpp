@@ -99,6 +99,7 @@ class WebSocketHostTest : public ::testing::Test {
               {PLAYER_A, PLAYER_B},
               [](int /* min */, int max) { return max; },
               GameClock{std::chrono::steady_clock::now()},
+              ListenEndpoint{},
               StepId{1}} {}
 
   // Why a player's link failed; empty if it did not by the deadline

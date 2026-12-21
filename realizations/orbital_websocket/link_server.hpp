@@ -19,6 +19,14 @@ namespace orbital {
 namespace websocket {
 
 /**
+ * @brief Where a server accepts connections
+ */
+struct ListenEndpoint {
+  std::string address{"127.0.0.1"};  // IPv4 address of this machine to accept on; "0.0.0.0" accepts on every one
+  std::uint16_t port{0};             // Zero takes a free port
+};
+
+/**
  * Link server - the host's ends of the placement links, one per player, over WebSocket
  *
  * Platform code without meaning. A phone connects to ws://<host>:<port>/link?player=<player>, so the connection tells
@@ -44,16 +52,18 @@ class LinkServer {
   using ReceiveFn = std::function<void(const PhoneToHostMessage&)>;
 
   /**
-   * @brief Accept connections from this machine from now on, on a free port
+   * @brief Accept connections at the endpoint from now on
    *
    * @param io_context Runs whatever follows from a phone's connection or message; must outlive the server
    * @param clock Host game clock, for the logs
+   * @param endpoint Where phones connect
    * @param players The players whose phones may connect
    * @param receive_fn Called with each message, per phone in the order it sent them
    * @throws std::runtime_error if the server cannot accept connections
    */
   LinkServer(asio::io_context& io_context,
              const GameClock& clock,
+             const ListenEndpoint& endpoint,
              const std::vector<PlayerId>& players,
              ReceiveFn receive_fn);
   ~LinkServer();

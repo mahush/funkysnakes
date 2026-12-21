@@ -146,6 +146,7 @@ RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
                      playersOfRun(),
                      conformance::makeSeededRandom(script.random_seed),
                      clock,
+                     ListenEndpoint{},
                      last_step,
                      faults.step_clock_ahead};
   PhoneByPlayer phones;
