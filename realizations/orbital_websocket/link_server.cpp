@@ -69,6 +69,17 @@ struct LinkServer::Link {
   LinkEndLog log;
 };
 
+struct LinkServer::ClockConnection {
+  bool taken{false};  // Whether a phone claimed the clock connection; used by the WebSocket library's thread only
+
+  // The phone's connection while there is one; set by the WebSocket library's thread, which destroys the connection
+  // only after it cleared it here
+  std::mutex connection_mutex;
+  crow::websocket::connection* connection{nullptr};
+
+  ClockProbeLog log;  // Used by the thread that runs the io_context only
+};
+
 // The WebSocket library: accepts the phones' connections and posts what happens on them to the io_context
 class LinkServer::WebSockets {
  public:
@@ -124,6 +135,49 @@ class LinkServer::WebSockets {
           }
         });
 
+    CROW_WEBSOCKET_ROUTE(app_, "/clock")
+        .max_payload(MAX_TEXT_BYTES)
+        .onaccept([&server](const crow::request& request, void** userdata) {
+          const char* player = request.url_params.get("player");
+          auto clock_connection =
+              player != nullptr ? server.clock_connections_.find(player) : server.clock_connections_.end();
+          if (clock_connection == server.clock_connections_.end() || clock_connection->second->taken) {
+            return false;
+          }
+          clock_connection->second->taken = true;
+          *userdata = clock_connection->second.get();
+          return true;
+        })
+        .onopen([&server](crow::websocket::connection& connection) {
+          ClockConnection& clock_connection = clockConnectionOf(connection);
+          {
+            const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+            clock_connection.connection = &connection;
+          }
+          asio::post(server.io_context_, [&server, &clock_connection] { server.probe(clock_connection); });
+        })
+        .onmessage([&server](crow::websocket::connection& connection, const std::string& text, bool /* is_binary */) {
+          // Read here, as the time the answer waits for the io_context's thread is no part of its way
+          const std::chrono::milliseconds arrived_at = server.clock_.at(std::chrono::steady_clock::now());
+          ClockConnection& clock_connection = clockConnectionOf(connection);
+          asio::post(server.io_context_, [&server, &clock_connection, text, arrived_at] {
+            server.receiveAnswer(clock_connection, text, arrived_at);
+          });
+        })
+        .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
+          ClockConnection& clock_connection = clockConnectionOf(connection);
+          {
+            const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+            clock_connection.connection = nullptr;
+          }
+          asio::post(server.io_context_, [&clock_connection, reason, code] {
+            if (!clock_connection.log.failure) {
+              clock_connection.log.failure =
+                  "the clock connection was closed with code " + std::to_string(code) + ": " + reason;
+            }
+          });
+        });
+
     if (page_directory) {
       auto respond_with_index_fn = [directory = *page_directory](const crow::request& /* request */,
                                                                  crow::response& response) {
@@ -173,6 +227,10 @@ class LinkServer::WebSockets {
 
   static Link& linkOf(crow::websocket::connection& connection) { return *static_cast<Link*>(connection.userdata()); }
 
+  static ClockConnection& clockConnectionOf(crow::websocket::connection& connection) {
+    return *static_cast<ClockConnection*>(connection.userdata());
+  }
+
   crow::SimpleApp app_;
   std::future<void> running_;
   std::uint16_t port_{0};
@@ -184,11 +242,13 @@ LinkServer::LinkServer(asio::io_context& io_context,
                        const std::optional<std::filesystem::path>& page_directory,
                        const std::vector<PlayerId>& players,
                        ReceiveFn receive_fn)
-    : io_context_{io_context}, clock_{clock}, receive_fn_{std::move(receive_fn)} {
+    : io_context_{io_context}, clock_{clock}, receive_fn_{std::move(receive_fn)}, clock_probe_timer_{io_context} {
   for (const PlayerId& player : players) {
     links_.emplace(player, std::make_unique<Link>(player));
+    clock_connections_.emplace(player, std::make_unique<ClockConnection>());
   }
   web_sockets_ = std::make_unique<WebSockets>(*this, endpoint, page_directory);
+  waitToProbeClocks();
 }
 
 LinkServer::~LinkServer() = default;
@@ -226,12 +286,23 @@ void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message)
   fail(link, "a message was sent without a connection");
 }
 
-void LinkServer::stop() { web_sockets_->stop(); }
+void LinkServer::stop() {
+  stopped_ = true;
+  web_sockets_->stop();
+}
 
 std::map<PlayerId, LinkEndLog> LinkServer::logs() const {
   std::map<PlayerId, LinkEndLog> logs;
   for (const auto& [player, link] : links_) {
     logs.emplace(player, link->log);
+  }
+  return logs;
+}
+
+std::map<PlayerId, ClockProbeLog> LinkServer::clockProbeLogs() const {
+  std::map<PlayerId, ClockProbeLog> logs;
+  for (const auto& [player, clock_connection] : clock_connections_) {
+    logs.emplace(player, clock_connection->log);
   }
   return logs;
 }
@@ -266,6 +337,51 @@ void LinkServer::closeFailed(Link& link) {
   if (link.connection != nullptr) {
     link.connection->close("the link failed", crow::websocket::CloseStatusCode::PolicyViolated);
   }
+}
+
+void LinkServer::waitToProbeClocks() {
+  if (stopped_) {
+    return;
+  }
+  clock_probe_timer_.expires_after(CLOCK_PROBE_INTERVAL);
+  clock_probe_timer_.async_wait([this](const asio::error_code& error) {
+    if (error) {
+      return;
+    }
+    for (auto& [player, clock_connection] : clock_connections_) {
+      probe(*clock_connection);
+    }
+    waitToProbeClocks();
+  });
+}
+
+void LinkServer::probe(ClockConnection& clock_connection) {
+  if (clock_connection.log.failure) {
+    return;
+  }
+  const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+  if (clock_connection.connection != nullptr) {
+    // Read last, so that the probe tells the time it left as closely as it can
+    clock_connection.connection->send_text(encodeClockProbe(clock_.at(std::chrono::steady_clock::now())));
+  }
+}
+
+void LinkServer::receiveAnswer(ClockConnection& clock_connection,
+                               const std::string& text,
+                               std::chrono::milliseconds arrived_at) {
+  if (clock_connection.log.failure) {
+    return;
+  }
+  const std::variant<ClockProbeAnswer, DecodingError> decoded = decodeClockProbeAnswer(text);
+  if (const auto* error = std::get_if<DecodingError>(&decoded)) {
+    clock_connection.log.failure = "received no answer to a probe: " + error->reason;
+    const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+    if (clock_connection.connection != nullptr) {
+      clock_connection.connection->close("no answer to a probe", crow::websocket::CloseStatusCode::PolicyViolated);
+    }
+    return;
+  }
+  clock_connection.log.measured_offsets.push_back(measuredOffsetOf(std::get<ClockProbeAnswer>(decoded), arrived_at));
 }
 
 }  // namespace websocket

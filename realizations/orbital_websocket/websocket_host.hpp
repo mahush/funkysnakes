@@ -90,6 +90,11 @@ class WebSocketHost {
   std::map<PlayerId, LinkEndLog> linkLogs() const;
 
   /**
+   * @brief What the host measured so far from the answers of each player's phone to its clock probes (LinkServer)
+   */
+  std::map<PlayerId, ClockProbeLog> clockProbeLogs() const;
+
+  /**
    * @brief How late each firing of the step timer was so far, oldest first
    */
   std::vector<FiringLateness> stepLateness() const;

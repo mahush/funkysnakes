@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -34,9 +35,9 @@ constexpr RoundId ROUND{1};
 // A WebSocket client that keeps what it is told
 class BareClient {
  public:
-  // query: what follows /link in the address
-  BareClient(std::uint16_t port, const std::string& query) {
-    socket_.setUrl("ws://127.0.0.1:" + std::to_string(port) + "/link" + query);
+  // query: what follows the path in the address
+  BareClient(std::uint16_t port, const std::string& query, const std::string& path = "/link") {
+    socket_.setUrl("ws://127.0.0.1:" + std::to_string(port) + path + query);
     socket_.disableAutomaticReconnection();
     socket_.setOnMessageCallback([this](const ix::WebSocketMessagePtr& message) {
       const std::lock_guard<std::mutex> lock{mutex_};
@@ -61,9 +62,15 @@ class BareClient {
 
   void send(const std::string& text) { socket_.sendText(text); }
 
+  void close() { socket_.close(); }
+
   // The first text the host sent; empty if none came by the deadline
-  std::optional<std::string> firstText() {
-    return waitFor([this] { return texts_.empty() ? std::nullopt : std::optional<std::string>{texts_.front()}; });
+  std::optional<std::string> firstText() { return textAt(0); }
+
+  // The text the host sent after as many others as the index tells; empty if it did not come by the deadline
+  std::optional<std::string> textAt(std::size_t index) {
+    return waitFor(
+        [this, index] { return index < texts_.size() ? std::optional<std::string>{texts_[index]} : std::nullopt; });
   }
 
   // The code the host closed the connection with; empty if it did not by the deadline
@@ -295,6 +302,108 @@ TEST_F(WebSocketHostTest, ClosesConnectionThatOpensAfterLinkFailed) {
   // Then: the connection is closed, and the reason is still the first one
   EXPECT_EQ(close_code, 1008);
   EXPECT_EQ(host_.linkLogs().at(PLAYER_B).failure, "a message was sent without a connection");
+}
+
+/// @subsection clock probes
+
+namespace {
+
+// The host game clock a probe tells
+std::string probedAtOf(const std::string& probe) {
+  const std::string field = R"("probedAtMs":)";
+  const std::size_t start = probe.find(field) + field.size();
+  return probe.substr(start, probe.find('}', start) - start);
+}
+
+}  // namespace
+
+TEST_F(WebSocketHostTest, ProbesPhoneClockWhenClockConnectionOpens) {
+  // When: Player A's phone connects to have its clock probed
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  const std::string probe = clock_a.firstText().value_or("");
+
+  // Then: it is probed
+  EXPECT_EQ(probe.find(R"({"type":"clockProbe","probedAtMs":)"), 0U);
+}
+
+TEST_F(WebSocketHostTest, ProbesPhoneClockAgainAfterInterval) {
+  // Given: Player A's phone was probed when it connected
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  ASSERT_TRUE(clock_a.firstText().has_value());
+
+  // When: the interval passes
+  const std::optional<std::string> second_probe = clock_a.textAt(1);
+
+  // Then: it is probed again
+  EXPECT_TRUE(second_probe.has_value());
+}
+
+/// @brief A phone that answers at the time of the probe plus 50 s reads ahead by 50 s less half the round trip
+TEST_F(WebSocketHostTest, MeasuresOffsetFromAnswer) {
+  // Given: Player A's phone was probed
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  const std::string probed_at = probedAtOf(clock_a.firstText().value_or(""));
+  ASSERT_FALSE(probed_at.empty());
+
+  // When: it answers with readings 50 s ahead of the probe's time
+  const std::string reading = std::to_string(std::stoll(probed_at) + 50000);
+  clock_a.send(R"({"type":"clockProbeAnswer","probedAtMs":)" + probed_at + R"(,"receivedAtMs":)" + reading +
+               R"(,"answeredAtMs":)" + reading + R"(,"readsHostClock":true})");
+  ASSERT_TRUE(comesTrue([this] { return !host_.clockProbeLogs().at(PLAYER_A).measured_offsets.empty(); }));
+  const MeasuredOffset measured = host_.clockProbeLogs().at(PLAYER_A).measured_offsets.front();
+
+  // Then: the host measured the offset from that answer
+  EXPECT_EQ(measured.probed_at, std::chrono::milliseconds{std::stoll(probed_at)});
+  EXPECT_DOUBLE_EQ(measured.offset.count() + measured.round_trip.count() / 2, 50000.0);
+  EXPECT_TRUE(measured.reads_host_clock);
+}
+
+/// @brief The probe is a diagnosis: a broken one must not end the game for the phone
+TEST_F(WebSocketHostTest, ClosesClockConnectionWhoseTextIsNoAnswerButNotLink) {
+  // Given: Player A's phone is connected and was probed
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  ASSERT_TRUE(clock_a.firstText().has_value());
+
+  // When: it sends a text that is no answer
+  clock_a.send("no answer");
+  const std::optional<std::uint16_t> close_code = clock_a.closeCode();
+  const ClockProbeLog clock_log = host_.clockProbeLogs().at(PLAYER_A);
+  const LinkEndLog link_log = host_.linkLogs().at(PLAYER_A);
+
+  // Then: the clock connection is closed with the reason in the log, and the link works on
+  EXPECT_EQ(close_code, 1008);
+  EXPECT_EQ(clock_log.failure, "received no answer to a probe: the text is no JSON object");
+  EXPECT_TRUE(phone_a.isOpen());
+  EXPECT_EQ(link_log.failure, std::nullopt);
+}
+
+/// @brief Otherwise the log could not tell a phone that no longer answers from one that answers
+TEST_F(WebSocketHostTest, EndsProbingWhenPhoneClosesClockConnection) {
+  // Given: Player A's phone was probed
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  ASSERT_TRUE(clock_a.firstText().has_value());
+
+  // When: it closes its clock connection
+  clock_a.close();
+  ASSERT_TRUE(comesTrue([this] { return host_.clockProbeLogs().at(PLAYER_A).failure.has_value(); }));
+  const ClockProbeLog clock_log = host_.clockProbeLogs().at(PLAYER_A);
+
+  // Then: the log tells why the probing ended
+  EXPECT_EQ(clock_log.failure->find("the clock connection was closed with code 1000"), 0U);
+}
+
+TEST_F(WebSocketHostTest, RefusesSecondClockConnectionOfPlayer) {
+  // Given: Player A's phone has a clock connection
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  ASSERT_TRUE(clock_a.firstText().has_value());
+
+  // When: a second one connects as Player A
+  BareClient second{host_.port(), AS_PLAYER_A, "/clock"};
+  const std::optional<int> status = second.refusalStatus();
+
+  // Then: it is refused
+  EXPECT_EQ(status, 400);
 }
 
 namespace {

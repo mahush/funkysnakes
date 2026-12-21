@@ -1,6 +1,7 @@
 #pragma once
 
 #include <asio.hpp>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "domain/common/players.hpp"
+#include "orbital_websocket/clock_probe.hpp"
 #include "orbital_websocket/game_clock.hpp"
 #include "orbital_websocket/link_end_log.hpp"
 #include "orbital_websocket/link_message_codec.hpp"
@@ -27,6 +29,12 @@ struct ListenEndpoint {
   std::string address{"127.0.0.1"};  // IPv4 address of this machine to accept on; "0.0.0.0" accepts on every one
   std::uint16_t port{0};             // Zero takes a free port
 };
+
+/**
+ * @brief How often the link server probes the clocks of all phones; a phone is probed when its clock connection opens,
+ *        too
+ */
+constexpr std::chrono::milliseconds CLOCK_PROBE_INTERVAL{2000};
 
 /**
  * Link server - the host's ends of the placement links, one per player, over WebSocket
@@ -47,8 +55,16 @@ struct ListenEndpoint {
  * Guarantee: the link fails, which is logged with the first reason. Its connection is closed, also one that opens only
  * afterwards, and from then on nothing is sent on it and nothing that arrives on it is handed on.
  *
- * The WebSocket library's threads only hand over what arrived; everything else happens on the one thread that runs the
- * io_context, the calls included unless stated otherwise. The server must not be destroyed while its io_context may
+ * On the same port again, a phone connects to ws://<host>:<port>/clock?player=<player> to have its clock probed
+ * (clock_probe.hpp): when the connection opens, and while it lasts at every tick of one timer for all phones, every
+ * CLOCK_PROBE_INTERVAL; the second probe thus comes up to one interval after the first. Each player's
+ * phone connects there once too. The clock connection is apart from the link: the probes are not link messages, and
+ * what happens on it does not touch the link. A text that is no answer to a probe closes it and ends the probing, as
+ * does a close by the phone; the clock connection is not opened again, so the phone is probed no more.
+ *
+ * The WebSocket library's threads only hand over what arrived, an answer to a probe with the host game clock at its
+ * arrival; everything else happens on the one thread that runs the io_context, the calls included unless stated
+ * otherwise. The server must not be destroyed while its io_context may
  * still run handlers.
  */
 class LinkServer {
@@ -60,7 +76,7 @@ class LinkServer {
    * @brief Accept connections at the endpoint from now on
    *
    * @param io_context Runs whatever follows from a phone's connection or message; must outlive the server
-   * @param clock Host game clock, for the logs
+   * @param clock Host game clock, for the logs and the clock probes
    * @param endpoint Where phones connect
    * @param page_directory Directory of the page files to serve; empty serves none
    * @param players The players whose phones may connect
@@ -117,8 +133,14 @@ class LinkServer {
    */
   std::map<PlayerId, LinkEndLog> logs() const;
 
+  /**
+   * @brief What the host measured so far from the answers of each player's phone to its clock probes
+   */
+  std::map<PlayerId, ClockProbeLog> clockProbeLogs() const;
+
  private:
   struct Link;
+  struct ClockConnection;
   class WebSockets;
 
   // A text arrived on a link
@@ -130,10 +152,22 @@ class LinkServer {
   // Close the connection of a link that failed, if there is one
   static void closeFailed(Link& link);
 
+  // Probe the clocks of the phones at every interval, until stopped
+  void waitToProbeClocks();
+
+  // Send a probe on a clock connection, if it is open and has not failed
+  void probe(ClockConnection& clock_connection);
+
+  // An answer to a probe arrived on a clock connection when the host game clock read arrived_at
+  void receiveAnswer(ClockConnection& clock_connection, const std::string& text, std::chrono::milliseconds arrived_at);
+
   asio::io_context& io_context_;
   const GameClock clock_;
   const ReceiveFn receive_fn_;
   std::map<PlayerId, std::unique_ptr<Link>> links_;
+  std::map<PlayerId, std::unique_ptr<ClockConnection>> clock_connections_;
+  asio::steady_timer clock_probe_timer_;
+  std::atomic<bool> stopped_{false};         // Keeps the probe timer from waiting again once stopped
   std::unique_ptr<WebSockets> web_sockets_;  // Hides the WebSocket library; its callbacks refer to the links
 };
 
