@@ -3,7 +3,8 @@
 // Platform code without meaning. It runs the WebSocket host for Player A and Player B, serves the phone page from a
 // directory on the same port, and logs what happens: the addresses to open the page at, the phones that connect, the
 // links that fail, the start and the conclusion. It logs, too, how far each phone's reading of the host game clock is
-// off, as its clock probes show; nothing the game does depends on it. It ends after the conclusion, or on Ctrl-C.
+// off, as its clock probes show, and each step the host ran late; nothing the game does depends on these. It ends after
+// the conclusion, or on Ctrl-C.
 //
 // A start before every phone connected leaves a seat idle: its link fails when the game starts, as its phone misses
 // the start, and its snake moves on without orders. Nothing refuses such a start yet.
@@ -42,7 +43,9 @@
 #include "domain/orbital/game_boundary.hpp"
 #include "orbital_websocket/game_clock.hpp"
 #include "orbital_websocket/link_server.hpp"
+#include "orbital_websocket/step_timer.hpp"
 #include "orbital_websocket/websocket_host.hpp"
+#include "platform/orbital/timing_assumption.hpp"
 
 namespace {
 
@@ -53,6 +56,7 @@ using snake::RandomIntGeneratorFn;
 using snake::orbital::ArenaEvents;
 using snake::orbital::OrderSubmitted;
 using snake::orbital::OrderTransmitted;
+using snake::orbital::websocket::FiringLateness;
 using snake::orbital::websocket::GameClock;
 using snake::orbital::websocket::ListenEndpoint;
 using snake::orbital::websocket::MeasuredOffset;
@@ -61,6 +65,8 @@ namespace game_boundary = snake::orbital::game_boundary;
 namespace round_authority = snake::orbital::round_authority;
 
 constexpr std::uint16_t DEFAULT_PORT = 8080;
+// How late a step must run to be logged; later than the steps run on an idle machine, well within a step interval
+constexpr std::chrono::milliseconds LOGGED_STEP_LATENESS{10};
 // How often the log looks for what changed
 constexpr std::chrono::milliseconds LOG_INTERVAL{100};
 // Time the last messages get to reach the phones before the host closes the connections
@@ -220,6 +226,16 @@ std::string describe(const PlayerId& player, const MeasuredOffset& measured) {
 }
 
 /**
+ * @brief How late the host ran a step, and whether that keeps the Timing Assumption
+ */
+std::string describe(const FiringLateness& lateness) {
+  namespace timing_assumption = snake::orbital::platform::timing_assumption;
+  const bool keeps_timing_assumption = timing_assumption::holds(timing_assumption::Bounds{{}, {}, lateness.late_by});
+  return "The host ran step " + std::to_string(lateness.step.value) + " " + std::to_string(lateness.late_by.count()) +
+         " ms late" + (keeps_timing_assumption ? "" : ", beyond the Timing Assumption");
+}
+
+/**
  * @brief Logs what changed at the host since it looked last
  */
 class HostLogger {
@@ -241,6 +257,12 @@ class HostLogger {
         std::cout << "The link to " << player << "'s phone failed: " << *log.failure << std::endl;
       }
     }
+    const std::vector<FiringLateness> step_lateness = host_.stepLateness();
+    for (; firings_looked_at_ < step_lateness.size(); ++firings_looked_at_) {
+      if (step_lateness[firings_looked_at_].late_by >= LOGGED_STEP_LATENESS) {
+        std::cout << describe(step_lateness[firings_looked_at_]) << std::endl;
+      }
+    }
     for (const auto& [player, log] : host_.clockProbeLogs()) {
       std::size_t& logged = offsets_logged_[player];
       for (; logged < log.measured_offsets.size(); ++logged) {
@@ -257,6 +279,7 @@ class HostLogger {
   std::set<PlayerId> connected_;
   bool started_{false};
   std::set<PlayerId> failed_;
+  std::size_t firings_looked_at_{0};
   std::map<PlayerId, std::size_t> offsets_logged_;
   std::set<PlayerId> probes_ended_;
 };
