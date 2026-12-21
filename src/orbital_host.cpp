@@ -316,7 +316,11 @@ int main(int argc, char** argv) {
     std::cerr << "The host cannot accept connections on port " << options->port << ": " << error.what() << std::endl;
     return 1;
   }
-  std::signal(SIGINT, [](int /* signal */) { interrupted = 1; });
+  // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs
+  std::signal(SIGINT, [](int /* signal */) {
+    interrupted = 1;
+    std::signal(SIGINT, SIG_DFL);
+  });
 
   printAddresses(players, host->port(), options->page_directory.has_value());
 
