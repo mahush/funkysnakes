@@ -41,6 +41,7 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
                              RandomIntGeneratorFn random_int_fn,
                              const GameClock& clock,
                              const ListenEndpoint& endpoint,
+                             const std::optional<std::filesystem::path>& page_directory,
                              StepId last_step,
                              milliseconds step_clock_ahead)
     : clock_{clock}, last_step_{last_step} {
@@ -55,7 +56,9 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
     composition_->runDueSteps(now + step_clock_ahead);
   });
   link_server_ = std::make_unique<LinkServer>(
-      thread_.ioContext(), clock_, endpoint, players, [this](const PhoneToHostMessage& message) { receive(message); });
+      thread_.ioContext(), clock_, endpoint, page_directory, players, [this](const PhoneToHostMessage& message) {
+        receive(message);
+      });
   thread_.start();
 }
 

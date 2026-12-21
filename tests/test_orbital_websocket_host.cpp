@@ -2,13 +2,17 @@
 // what is to arrive, up to a deadline no working host comes near, and check nothing that depends on how fast it was.
 
 #include <gtest/gtest.h>
+#include <ixwebsocket/IXHttpClient.h>
 #include <ixwebsocket/IXWebSocket.h>
 
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -100,6 +104,7 @@ class WebSocketHostTest : public ::testing::Test {
               [](int /* min */, int max) { return max; },
               GameClock{std::chrono::steady_clock::now()},
               ListenEndpoint{},
+              std::nullopt,
               StepId{1}} {}
 
   // Why a player's link failed; empty if it did not by the deadline
@@ -280,6 +285,138 @@ TEST_F(WebSocketHostTest, ClosesConnectionThatOpensAfterLinkFailed) {
   // Then: the connection is closed, and the reason is still the first one
   EXPECT_EQ(close_code, 1008);
   EXPECT_EQ(host_.linkLogs().at(PLAYER_B).failure, "a message was sent without a connection");
+}
+
+namespace {
+
+// Write a file with the text, and the directories it is in
+void writeFile(const std::filesystem::path& path, const std::string& text) {
+  std::filesystem::create_directories(path.parent_path());
+  std::ofstream{path} << text;
+}
+
+// The host's answer to an HTTP GET of the path
+ix::HttpResponsePtr httpGet(std::uint16_t port, const std::string& path) {
+  ix::HttpClient client;
+  return client.get("http://127.0.0.1:" + std::to_string(port) + path, client.createRequest());
+}
+
+/**
+ * @brief A host for both players that serves a page, with a file beside the page's directory
+ */
+class WebSocketHostPageTest : public ::testing::Test {
+ protected:
+  WebSocketHostPageTest()
+      : files_{std::filesystem::temp_directory_path() /
+               ("orbital_websocket_host_page_test_" + std::to_string(std::random_device{}()))},
+        page_{files_ / "page"},
+        host_{shared_screen_,
+              {PLAYER_A, PLAYER_B},
+              [](int /* min */, int max) { return max; },
+              GameClock{std::chrono::steady_clock::now()},
+              ListenEndpoint{},
+              page_,
+              StepId{1}} {
+    writeFile(page_ / "index.html", "the index");
+    writeFile(page_ / "assets" / "page.js", "the script");
+    writeFile(page_ / "orbital_phone.mjs", "the module");
+    writeFile(page_ / "orbital_phone.wasm", "the WebAssembly");
+    writeFile(files_ / "secret.txt", "the secret");
+    std::filesystem::create_symlink(files_ / "secret.txt", page_ / "link_to_secret.txt");
+  }
+
+  ~WebSocketHostPageTest() override {
+    host_.stop();
+    std::filesystem::remove_all(files_);
+  }
+
+  WebSocketHostPageTest(const WebSocketHostPageTest&) = delete;
+  WebSocketHostPageTest& operator=(const WebSocketHostPageTest&) = delete;
+
+  const std::filesystem::path files_;
+  const std::filesystem::path page_;
+  RecordingSharedScreen shared_screen_;
+  WebSocketHost host_;
+};
+
+}  // namespace
+
+/// @subsection the page
+
+TEST_F(WebSocketHostPageTest, ServesIndexAtRoot) {
+  // When: a browser gets the root
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/");
+
+  // Then: it gets the page's index
+  EXPECT_EQ(response->statusCode, 200);
+  EXPECT_EQ(response->body, "the index");
+}
+
+TEST_F(WebSocketHostPageTest, ServesFileOfPath) {
+  // When: a browser gets a file of the page in a subdirectory
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/assets/page.js");
+
+  // Then: it gets that file
+  EXPECT_EQ(response->statusCode, 200);
+  EXPECT_EQ(response->body, "the script");
+}
+
+/// @brief A browser runs a module only if it comes as JavaScript
+TEST_F(WebSocketHostPageTest, ServesModuleAsJavaScript) {
+  // When: a browser gets the WebAssembly phone's module
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/orbital_phone.mjs");
+
+  // Then: it comes as JavaScript
+  EXPECT_EQ(response->headers["Content-Type"], "text/javascript");
+}
+
+/// @brief A browser compiles WebAssembly while it loads only if it comes as WebAssembly
+TEST_F(WebSocketHostPageTest, ServesWebAssemblyAsWasm) {
+  // When: a browser gets the WebAssembly phone
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/orbital_phone.wasm");
+
+  // Then: it comes as WebAssembly
+  EXPECT_EQ(response->headers["Content-Type"], "application/wasm");
+}
+
+TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectory) {
+  // When: a browser asks for the file beside the page's directory
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/../secret.txt");
+
+  // Then: it is not found
+  EXPECT_EQ(response->statusCode, 404);
+}
+
+TEST_F(WebSocketHostPageTest, ServesNoFileOutsidePageDirectoryFromSubdirectory) {
+  // When: a browser asks for the file beside the page's directory, from a subdirectory of the page
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/assets/../../secret.txt");
+
+  // Then: it is not found
+  EXPECT_EQ(response->statusCode, 404);
+}
+
+TEST_F(WebSocketHostPageTest, ServesNoFileThatLinkLeadsToOutsidePageDirectory) {
+  // When: a browser asks for a link in the page's directory to the file beside it
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/link_to_secret.txt");
+
+  // Then: it is not found
+  EXPECT_EQ(response->statusCode, 404);
+}
+
+TEST_F(WebSocketHostPageTest, AcceptsPhonesBesidePage) {
+  // When: a phone connects to the host that serves the page
+  BareClient phone{host_.port(), AS_PLAYER_A};
+
+  // Then: its link opens
+  EXPECT_TRUE(comesTrue([&phone] { return phone.isOpen(); }));
+}
+
+TEST_F(WebSocketHostTest, ServesNoPageWithoutPageDirectory) {
+  // When: a browser gets the root of a host that serves no page
+  const ix::HttpResponsePtr response = httpGet(host_.port(), "/");
+
+  // Then: it is not found
+  EXPECT_EQ(response->statusCode, 404);
 }
 
 }  // namespace websocket

@@ -3,9 +3,11 @@
 #include <asio.hpp>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,6 +35,9 @@ struct ListenEndpoint {
  * whose phone is at the other end. Each player's phone connects once: a second connection for a player, and one for
  * anyone else, is refused.
  *
+ * On the same port it serves the files of a page directory over HTTP, so that a page loaded from it connects back to
+ * where it came from: http://<host>:<port>/ gives index.html, and every other path the file of that path, or not found.
+ *
  * Each message is one text of the link message codec. The WebSocket carries the texts of a connection completely and in
  * order, which keeps the Link Delivery Guarantee as long as the connection lasts. A connection that ends takes the
  * messages still on their way with it, and they are not sent again.
@@ -57,6 +62,7 @@ class LinkServer {
    * @param io_context Runs whatever follows from a phone's connection or message; must outlive the server
    * @param clock Host game clock, for the logs
    * @param endpoint Where phones connect
+   * @param page_directory Directory of the page files to serve; empty serves none
    * @param players The players whose phones may connect
    * @param receive_fn Called with each message, per phone in the order it sent them
    * @throws std::runtime_error if the server cannot accept connections
@@ -64,6 +70,7 @@ class LinkServer {
   LinkServer(asio::io_context& io_context,
              const GameClock& clock,
              const ListenEndpoint& endpoint,
+             const std::optional<std::filesystem::path>& page_directory,
              const std::vector<PlayerId>& players,
              ReceiveFn receive_fn);
   ~LinkServer();
