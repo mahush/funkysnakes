@@ -92,7 +92,7 @@ jobs:
           -DSNAKE_BUILD_WEBSOCKET=ON
 
     - name: Build
-      run: cmake --build build --target test_orbital_real_time
+      run: cmake --build build --target test_orbital_real_time orbital_host
 
     - name: Run Tests
       run: ./build/test_orbital_real_time

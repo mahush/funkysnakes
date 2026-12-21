@@ -268,6 +268,12 @@ if(NOT EMSCRIPTEN)
     ftxui::component ftxui::dom ftxui::screen
     snake_compile_options
   )
+
+  # Orbital Orders host for phones over the LAN
+  if(SNAKE_BUILD_WEBSOCKET)
+    add_executable(orbital_host src/orbital_host.cpp)
+    target_link_libraries(orbital_host PRIVATE orbital_websocket_host snake_compile_options)
+  endif()
 endif()
 
 # Optional: Build tests (ON by default for development)

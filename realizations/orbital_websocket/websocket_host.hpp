@@ -33,7 +33,7 @@ namespace websocket {
  * screen is called too.
  *
  * Its functions are called from any thread but that one. The link to a phone that is not connected when the game starts
- * fails, as the phone misses the start, so a player starts the game only once every phone connected.
+ * fails, as the phone misses the start; the game goes on, and that player's snake moves without orders.
  */
 class WebSocketHost {
  public:

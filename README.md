@@ -228,6 +228,12 @@ cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
 cmake --build build --target test_orbital_real_time
 ./build/test_orbital_real_time
 
+# Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON): serves the phone page from
+# [--page <directory>] on [--port <port>] (8080), prints the page's address for each player, and logs the phones, the
+# start and the conclusion; a seat whose phone is missing at the start stays idle; Ctrl-C ends it
+cmake --build build --target orbital_host
+./build/orbital_host --page <directory>
+
 # Build the Orbital Orders phone as a WebAssembly module for the browser (optional, needs Emscripten)
 emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSNAKE_BUILD_TESTS=OFF
 cmake --build build/wasm --target orbital_phone
