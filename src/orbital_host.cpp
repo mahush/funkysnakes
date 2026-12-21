@@ -96,7 +96,8 @@ std::optional<Options> parseOptions(int argc, char** argv) {
   return options;
 }
 
-// The IPv4 addresses of this machine that other devices may reach it at
+// The IPv4 addresses of this machine that other devices may reach it at: of interfaces that are up and running (with a
+// link), not loopback
 std::vector<std::string> lanAddresses() {
   std::vector<std::string> addresses;
   ifaddrs* interfaces = nullptr;
@@ -105,7 +106,8 @@ std::vector<std::string> lanAddresses() {
   }
   for (const ifaddrs* interface = interfaces; interface != nullptr; interface = interface->ifa_next) {
     const bool reachable = interface->ifa_addr != nullptr && interface->ifa_addr->sa_family == AF_INET &&
-                           (interface->ifa_flags & IFF_UP) != 0 && (interface->ifa_flags & IFF_LOOPBACK) == 0;
+                           (interface->ifa_flags & IFF_UP) != 0 && (interface->ifa_flags & IFF_RUNNING) != 0 &&
+                           (interface->ifa_flags & IFF_LOOPBACK) == 0;
     if (reachable) {
       std::array<char, INET_ADDRSTRLEN> text{};
       const auto* address = reinterpret_cast<const sockaddr_in*>(interface->ifa_addr);
