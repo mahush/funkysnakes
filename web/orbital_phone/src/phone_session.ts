@@ -1,0 +1,114 @@
+// Phone session: the WebAssembly phone of one player during one game, driven as the page's platform needs it
+//
+// Platform code without meaning, free of the DOM and the WebSocket, which the page passes in. It hands each text of the
+// host to the phone and calls the phone to transmit at its due opportunities from the game's start until the link
+// closes, often enough that the phone holds every schedule rule: a call without a due opportunity transmits nothing.
+
+import type { HostClockAnchor } from "./host_clock_anchor.ts";
+import { hostTimeAt } from "./host_clock_anchor.ts";
+import { decodeGameStarted } from "./link_message_decoding.ts";
+import type { JsonPhone, TakeTextFn } from "./orbital_phone_module.ts";
+
+/**
+ * How often the session calls the phone to transmit at its due opportunities, in milliseconds; it bounds how late
+ * a transmission leaves after its opportunity, well within a step interval (pacing_policy::STEP_INTERVAL)
+ */
+export const DUE_OPPORTUNITIES_CALL_INTERVAL_MS = 10;
+
+/**
+ * Stops what was started repeating
+ */
+export type StopFn = () => void;
+
+/**
+ * What the session runs on; the page passes in the browser's
+ */
+export interface SessionPlatform {
+  /** Takes each text to the host; may throw */
+  sendToHost: TakeTextFn;
+  /** Shows each report to the player; may throw */
+  showToPlayer: TakeTextFn;
+  /** Fails the link to the host, which closes it */
+  failLink: (reason: string) => void;
+  /** The page's own clock, in milliseconds */
+  readLocalClockMs: () => number;
+  /** Calls a function every given number of milliseconds, until stopped */
+  repeatEvery: (intervalMs: number, fn: () => void) => StopFn;
+}
+
+/**
+ * Makes the phone of a player, which gives its texts to the given callables
+ */
+export type MakePhoneFn = (sendToHost: TakeTextFn, reportToPlayer: TakeTextFn) => JsonPhone;
+
+export class PhoneSession {
+  readonly #phone: JsonPhone;
+  readonly #platform: SessionPlatform;
+  #anchor: HostClockAnchor | undefined;
+  #stopCalls: StopFn | undefined;  // Of the calls to transmit, once the game started
+  #closed = false;
+
+  /**
+   * The phone's callbacks must not throw: an error in one fails the link instead
+   */
+  constructor(makePhone: MakePhoneFn, platform: SessionPlatform) {
+    this.#platform = platform;
+    this.#phone = makePhone(
+      this.#withLinkFailedOnError(platform.sendToHost),
+      this.#withLinkFailedOnError(platform.showToPlayer),
+    );
+  }
+
+  /**
+   * @brief Take a text of the host; one that is no message of the host fails the link
+   */
+  receive(text: string): void {
+    if (this.#closed) {
+      return;
+    }
+    const arrivedAtMs = this.#platform.readLocalClockMs();  // Before the phone's work on it
+    const error = this.#phone.receive(text);
+    if (error !== undefined) {
+      this.#platform.failLink(`the host sent no message: ${error}`);
+      return;
+    }
+    const started = decodeGameStarted(text);
+    // The phone takes the first start only, so the clock is anchored once
+    if (started !== undefined && this.#anchor === undefined) {
+      this.#anchor = { t0Ms: started.t0Ms, startArrivedAtMs: arrivedAtMs };
+      this.#stopCalls = this.#platform.repeatEvery(DUE_OPPORTUNITIES_CALL_INTERVAL_MS, () =>
+        this.#transmitAtDueOpportunities(),
+      );
+    }
+  }
+
+  /**
+   * @brief The link closed: stop and free the phone; nothing takes effect afterwards
+   */
+  close(): void {
+    if (this.#closed) {
+      return;
+    }
+    this.#closed = true;
+    this.#stopCalls?.();
+    this.#phone.delete();
+  }
+
+  #transmitAtDueOpportunities(): void {
+    if (this.#closed || this.#anchor === undefined) {
+      return;
+    }
+    this.#phone.transmitAtDueOpportunities(hostTimeAt(this.#anchor, this.#platform.readLocalClockMs()));
+  }
+
+  // The function, failing the link instead of throwing
+  #withLinkFailedOnError(fn: TakeTextFn): TakeTextFn {
+    return (text) => {
+      try {
+        fn(text);
+      } catch (error) {
+        this.#platform.failLink(String(error));
+      }
+    };
+  }
+}

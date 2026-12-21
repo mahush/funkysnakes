@@ -56,6 +56,8 @@ GTEST_BRIEF=0 ./build/test_snake
 - `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
   bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
   `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm`.
+- The phone page's tests run in Node, on its TypeScript as it is: `npm test` in `web/orbital_phone` (after `npm ci`),
+  with `npm run check` for the types. Run them when a change touches `web/orbital_phone/`.
 - Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
   If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
 

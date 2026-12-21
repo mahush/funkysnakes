@@ -239,7 +239,7 @@ cmake --build build/wasm --target orbital_phone
 # Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
-(cd web/orbital_phone && npm ci && npm run build)
+(cd web/orbital_phone && npm ci && npm run build)  # its tests: npm run check && npm test
 ./build/orbital_host --page web/orbital_phone
 ```
 

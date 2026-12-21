@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "typescript": "7.1.2"
   }
 }
