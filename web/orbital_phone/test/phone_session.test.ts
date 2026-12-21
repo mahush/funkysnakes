@@ -13,6 +13,7 @@ const GAME_STARTED = JSON.stringify({
   prospect: null,
   foodView: { food: [] },
 });
+const FOOD_VIEW = JSON.stringify({ type: "foodView", food: [{ id: 3, position: { x: 12, y: 8 } }] });
 const ROUND_CONCLUDED = JSON.stringify({ type: "roundConcluded", round: 1, result: { winner: null } });
 
 // A phone that records its calls and gives the texts it is told to; it refuses texts that are not JSON
@@ -167,6 +168,86 @@ test("shows each report of the phone to the player", () => {
 
   // Then: the player is shown it
   assert.deepEqual(platform.shown, [ROUND_CONCLUDED]);
+});
+
+test("starts the game of the given round", () => {
+  const { session, phone } = makeSession();
+
+  // When: the player starts round 1
+  session.start(1);
+
+  // Then: the phone starts it
+  assert.deepEqual(phone.calls, ["start 1"]);
+});
+
+test("submits the ordered food's position after transmitting at the due opportunities, at one host time", () => {
+  // Given: a game started at t0 5000 when the page's clock read 300, and food 3 at (12, 8) in the reported view
+  const { session, phone, platform } = makeSession();
+  platform.localTimeMs = 300;
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+  phone.calls = [];
+
+  // When: the player orders food 3 at 1000 on the page's clock
+  platform.localTimeMs = 1000;
+  const target = session.order(3);
+
+  // Then: the phone transmits at host time 5700 and then submits (12, 8) at it
+  assert.deepEqual(target, { submitted: { x: 12, y: 8 } });
+  assert.deepEqual(phone.calls, ["transmitAtDueOpportunities 5700", "submit 12 8 5700"]);
+});
+
+test("submits nothing for an id not in the last reported food view", () => {
+  // Given: a game whose food 3 the phone reported, and then a food view without it
+  const { session, phone } = makeSession();
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+  phone.reportToPlayer(JSON.stringify({ type: "foodView", food: [] }));
+  phone.calls = [];
+
+  // When: the player orders food 3
+  const target = session.order(3);
+
+  // Then: nothing is submitted, as the id is not in the view
+  assert.deepEqual(target, { notSubmitted: "foodIdNotInView" });
+  assert.deepEqual(phone.calls, []);
+});
+
+test("submits nothing before the game started", () => {
+  const { session, phone } = makeSession();
+
+  // When: the player orders food 3 before any start
+  const target = session.order(3);
+
+  // Then: nothing is submitted, as the game has not started
+  assert.deepEqual(target, { notSubmitted: "gameNotStarted" });
+  assert.deepEqual(phone.calls, []);
+});
+
+test("submits nothing once the link closed", () => {
+  // Given: a game with food 3 in the reported view, whose link closed
+  const { session, phone } = makeSession();
+  session.receive(GAME_STARTED);
+  phone.reportToPlayer(FOOD_VIEW);
+  session.close();
+  phone.calls = [];
+
+  // When: the player orders food 3
+  const target = session.order(3);
+
+  // Then: nothing is submitted, as the link is closed
+  assert.deepEqual(target, { notSubmitted: "linkClosed" });
+  assert.deepEqual(phone.calls, []);
+});
+
+test("tells that the game started once the host's start arrived", () => {
+  const { session } = makeSession();
+
+  // When: the host's start of the game arrives
+  session.receive(GAME_STARTED);
+
+  // Then: the game started
+  assert.equal(session.hasGameStarted(), true);
 });
 
 test("fails the link when a send to the host throws, instead of throwing into the phone", () => {

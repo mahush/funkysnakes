@@ -4,6 +4,8 @@
 // Platform code without meaning. The phone decodes every text in full; the page reads only the few fields it needs, of
 // texts the phone already took or gave.
 
+import type { FoodView } from "./food_view.ts";
+
 /**
  * The start of a game, as the host tells a phone
  */
@@ -22,4 +24,14 @@ export function decodeGameStarted(text: string): GameStarted | undefined {
   return message.type === "gameStarted" && Number.isInteger(message.round) && Number.isInteger(message.t0Ms)
     ? { round: message.round, t0Ms: message.t0Ms }
     : undefined;
+}
+
+/**
+ * @brief The food view a text of the phone reports
+ *
+ * @return Nothing for a text that is no food view
+ */
+export function decodeFoodView(text: string): FoodView | undefined {
+  const report = JSON.parse(text);
+  return report.type === "foodView" && Array.isArray(report.food) ? { food: report.food } : undefined;
 }

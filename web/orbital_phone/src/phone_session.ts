@@ -3,11 +3,15 @@
 // Platform code without meaning, free of the DOM and the WebSocket, which the page passes in. It hands each text of the
 // host to the phone and calls the phone to transmit at its due opportunities from the game's start until the link
 // closes, often enough that the phone holds every schedule rule: a call without a due opportunity transmits nothing.
+// The player starts the game and orders by food id, which the session looks up in the last food view the phone
+// reported.
 
+import type { FoodView } from "./food_view.ts";
+import { positionOf } from "./food_view.ts";
 import type { HostClockAnchor } from "./host_clock_anchor.ts";
 import { hostTimeAt } from "./host_clock_anchor.ts";
-import { decodeGameStarted } from "./link_message_decoding.ts";
-import type { JsonPhone, TakeTextFn } from "./orbital_phone_module.ts";
+import { decodeFoodView, decodeGameStarted } from "./link_message_decoding.ts";
+import type { JsonPhone, Point, TakeTextFn } from "./orbital_phone_module.ts";
 
 /**
  * How often the session calls the phone to transmit at its due opportunities, in milliseconds; it bounds how late
@@ -37,6 +41,13 @@ export interface SessionPlatform {
 }
 
 /**
+ * What became of an order: the position submitted, or why nothing was
+ */
+export type OrderOutcome =
+  | { readonly submitted: Point }
+  | { readonly notSubmitted: "linkClosed" | "gameNotStarted" | "foodIdNotInView" };
+
+/**
  * Makes the phone of a player, which gives its texts to the given callables
  */
 export type MakePhoneFn = (sendToHost: TakeTextFn, reportToPlayer: TakeTextFn) => JsonPhone;
@@ -45,6 +56,7 @@ export class PhoneSession {
   readonly #phone: JsonPhone;
   readonly #platform: SessionPlatform;
   #anchor: HostClockAnchor | undefined;
+  #foodView: FoodView = { food: [] };
   #stopCalls: StopFn | undefined;  // Of the calls to transmit, once the game started
   #closed = false;
 
@@ -55,7 +67,7 @@ export class PhoneSession {
     this.#platform = platform;
     this.#phone = makePhone(
       this.#withLinkFailedOnError(platform.sendToHost),
-      this.#withLinkFailedOnError(platform.showToPlayer),
+      this.#withLinkFailedOnError((text) => this.#report(text)),
     );
   }
 
@@ -83,6 +95,49 @@ export class PhoneSession {
   }
 
   /**
+   * @brief The player starts the game
+   *
+   * @param round Identity of the round to start
+   */
+  start(round: number): void {
+    if (this.#closed) {
+      return;
+    }
+    this.#phone.start(round);
+  }
+
+  /**
+   * @brief The player orders the food of an id; the phone submits its position at the host time read now, after
+   *        transmitting at the opportunities due by then (T3)
+   *
+   * @return The position submitted, or why nothing was: the link closed, the game did not start yet, or the id is not
+   *         in the last food view
+   */
+  order(foodId: number): OrderOutcome {
+    if (this.#closed) {
+      return { notSubmitted: "linkClosed" };
+    }
+    if (this.#anchor === undefined) {
+      return { notSubmitted: "gameNotStarted" };
+    }
+    const target = positionOf(this.#foodView, foodId);
+    if (target === undefined) {
+      return { notSubmitted: "foodIdNotInView" };
+    }
+    const hostTimeMs = hostTimeAt(this.#anchor, this.#platform.readLocalClockMs());
+    this.#phone.transmitAtDueOpportunities(hostTimeMs);
+    this.#phone.submit(target.x, target.y, hostTimeMs);
+    return { submitted: target };
+  }
+
+  /**
+   * @brief Whether the host told that the game started
+   */
+  hasGameStarted(): boolean {
+    return this.#anchor !== undefined;
+  }
+
+  /**
    * @brief The link closed: stop and free the phone; nothing takes effect afterwards
    */
   close(): void {
@@ -99,6 +154,11 @@ export class PhoneSession {
       return;
     }
     this.#phone.transmitAtDueOpportunities(hostTimeAt(this.#anchor, this.#platform.readLocalClockMs()));
+  }
+
+  #report(text: string): void {
+    this.#foodView = decodeFoodView(text) ?? this.#foodView;
+    this.#platform.showToPlayer(text);
   }
 
   // The function, failing the link instead of throwing
