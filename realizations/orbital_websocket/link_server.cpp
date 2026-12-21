@@ -41,7 +41,7 @@ struct LinkServer::Link {
 // The WebSocket library: accepts the phones' connections and posts what happens on them to the io_context
 class LinkServer::WebSockets {
  public:
-  explicit WebSockets(LinkServer& server) {
+  WebSockets(LinkServer& server, const ListenEndpoint& endpoint) {
     app_.loglevel(crow::LogLevel::Warning);
     app_.signal_clear();  // Signals are the executable's, not the library's
 
@@ -93,7 +93,8 @@ class LinkServer::WebSockets {
 
     // Two threads are the library's fewest: one accepts, one serves every connection. With several serving, the library
     // races with itself when phones connect at the same time.
-    running_ = app_.bindaddr("127.0.0.1").port(0).concurrency(2).websocket_tcp_nodelay(true).run_async();
+    running_ =
+        app_.bindaddr(endpoint.address).port(endpoint.port).concurrency(2).websocket_tcp_nodelay(true).run_async();
     waitUntilRunningOrEnded();
     if (!app_.is_bound()) {
       throw std::runtime_error{"the link server cannot accept connections"};
@@ -133,13 +134,14 @@ class LinkServer::WebSockets {
 
 LinkServer::LinkServer(asio::io_context& io_context,
                        const GameClock& clock,
+                       const ListenEndpoint& endpoint,
                        const std::vector<PlayerId>& players,
                        ReceiveFn receive_fn)
     : io_context_{io_context}, clock_{clock}, receive_fn_{std::move(receive_fn)} {
   for (const PlayerId& player : players) {
     links_.emplace(player, std::make_unique<Link>(player));
   }
-  web_sockets_ = std::make_unique<WebSockets>(*this);
+  web_sockets_ = std::make_unique<WebSockets>(*this, endpoint);
 }
 
 LinkServer::~LinkServer() = default;

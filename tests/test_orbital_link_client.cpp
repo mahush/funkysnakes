@@ -29,7 +29,12 @@ class LinkClientTest : public ::testing::Test {
  protected:
   LinkClientTest()
       : clock_{std::chrono::steady_clock::now()},
-        host_{shared_screen_, {PLAYER_A}, [](int /* min */, int max) { return max; }, clock_, StepId{1}},
+        host_{shared_screen_,
+              {PLAYER_A},
+              [](int /* min */, int max) { return max; },
+              clock_,
+              ListenEndpoint{},
+              StepId{1}},
         work_{asio::make_work_guard(io_context_)},
         client_{io_context_, clock_, host_.port(), PLAYER_A, [](const HostToPhoneMessage& /* message */) {}} {
     EXPECT_TRUE(comesTrue([this] {
