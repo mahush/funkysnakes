@@ -1,9 +1,8 @@
-// Host clock anchor: how the page reads the host's game clock, a stopgap until the Host Clock Authority and its Offset
-// Estimation Policy (slice 3, phone page 4/4)
+// Host clock anchor: how the page reads the host's game clock
 //
 // Platform code. It takes the host's game clock to read t0 when the game's start arrives at the page, so the page reads
-// the host's time behind by the one-way delay of that message, a few milliseconds on a LAN. The offset is neither
-// measured nor logged.
+// the host's time behind by the one-way delay of that message, a few milliseconds on a LAN. The page does not align its
+// reading; the host measures how far it is off with its clock probes and logs it (clock_probe_answer.ts).
 
 /**
  * Where the page's own clock meets the host's game clock
