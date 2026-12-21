@@ -34,6 +34,7 @@ class TestPhoneTest : public ::testing::Test {
               [](int /* min */, int max) { return max; },
               clock_,
               ListenEndpoint{},
+              std::nullopt,
               SECOND_OPPORTUNITY},
         phone_a_{PLAYER_A, player_a_, host_.port(), clock_, SECOND_OPPORTUNITY},
         phone_b_{PLAYER_B, player_b_, host_.port(), clock_, SECOND_OPPORTUNITY} {

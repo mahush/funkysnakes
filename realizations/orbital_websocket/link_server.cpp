@@ -3,9 +3,13 @@
 #include <crow.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <system_error>
 #include <utility>
 #include <variant>
 
@@ -18,6 +22,33 @@ namespace {
 // The player a phone's message names
 PlayerId playerOf(const PhoneToHostMessage& message) {
   return std::visit([](const auto& fact) { return fact.player; }, message);
+}
+
+// Content type of a page file; empty leaves it to the WebSocket library, which knows every other type of a page
+std::string contentTypeOf(const std::string& path) {
+  // Browsers run a module only if it comes as JavaScript, and the library does not know its extension
+  return std::filesystem::path{path}.extension() == ".mjs" ? "text/javascript" : "";
+}
+
+// Whether a path lies inside a directory, both without links and dot segments
+bool liesInside(const std::filesystem::path& path, const std::filesystem::path& directory) {
+  return std::mismatch(directory.begin(), directory.end(), path.begin(), path.end()).first == directory.end();
+}
+
+// Respond with the file of a path inside the page directory, or not found. A path that leads outside the directory is
+// turned into one that stays inside, and a file that a link inside leads to outside it is not found.
+void respondWithPageFile(const std::filesystem::path& page_directory, std::string path, crow::response& response) {
+  crow::utility::sanitize_filename(path);
+  std::error_code error;
+  const std::filesystem::path directory = std::filesystem::weakly_canonical(page_directory, error);
+  const std::filesystem::path file =
+      error ? std::filesystem::path{} : std::filesystem::weakly_canonical(directory / path, error);
+  if (error || !liesInside(file, directory)) {
+    response.code = 404;
+  } else {
+    response.set_static_file_info_unsafe(file.string(), contentTypeOf(path));
+  }
+  response.end();
 }
 
 }  // namespace
@@ -41,7 +72,9 @@ struct LinkServer::Link {
 // The WebSocket library: accepts the phones' connections and posts what happens on them to the io_context
 class LinkServer::WebSockets {
  public:
-  WebSockets(LinkServer& server, const ListenEndpoint& endpoint) {
+  WebSockets(LinkServer& server,
+             const ListenEndpoint& endpoint,
+             const std::optional<std::filesystem::path>& page_directory) {
     app_.loglevel(crow::LogLevel::Warning);
     app_.signal_clear();  // Signals are the executable's, not the library's
 
@@ -91,6 +124,19 @@ class LinkServer::WebSockets {
           }
         });
 
+    if (page_directory) {
+      auto respond_with_index_fn = [directory = *page_directory](const crow::request& /* request */,
+                                                                 crow::response& response) {
+        respondWithPageFile(directory, "index.html", response);
+      };
+      auto respond_with_file_fn = [directory = *page_directory](
+                                      const crow::request& /* request */, crow::response& response, std::string path) {
+        respondWithPageFile(directory, std::move(path), response);
+      };
+      CROW_ROUTE(app_, "/")(respond_with_index_fn);
+      CROW_ROUTE(app_, "/<path>")(respond_with_file_fn);
+    }
+
     // Two threads are the library's fewest: one accepts, one serves every connection. With several serving, the library
     // races with itself when phones connect at the same time.
     running_ =
@@ -135,13 +181,14 @@ class LinkServer::WebSockets {
 LinkServer::LinkServer(asio::io_context& io_context,
                        const GameClock& clock,
                        const ListenEndpoint& endpoint,
+                       const std::optional<std::filesystem::path>& page_directory,
                        const std::vector<PlayerId>& players,
                        ReceiveFn receive_fn)
     : io_context_{io_context}, clock_{clock}, receive_fn_{std::move(receive_fn)} {
   for (const PlayerId& player : players) {
     links_.emplace(player, std::make_unique<Link>(player));
   }
-  web_sockets_ = std::make_unique<WebSockets>(*this, endpoint);
+  web_sockets_ = std::make_unique<WebSockets>(*this, endpoint, page_directory);
 }
 
 LinkServer::~LinkServer() = default;

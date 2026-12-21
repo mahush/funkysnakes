@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -44,6 +45,7 @@ class WebSocketHost {
    * @param random_int_fn Random number source the owners draw from
    * @param clock Host game clock, the one the phones read
    * @param endpoint Where phones connect
+   * @param page_directory Directory of the page files to serve on the phones' port (LinkServer); empty serves none
    * @param last_step The last step the timer fires for; the round's last one plays the whole game
    * @param step_clock_ahead An integration fault, for showing that a comparison reveals one: the steps read the host
    *                         game clock this much ahead of the clock the game started with; zero in a correct host
@@ -54,6 +56,7 @@ class WebSocketHost {
                 RandomIntGeneratorFn random_int_fn,
                 const GameClock& clock,
                 const ListenEndpoint& endpoint,
+                const std::optional<std::filesystem::path>& page_directory,
                 StepId last_step = pacing_policy::LAST_STEP,
                 std::chrono::milliseconds step_clock_ahead = std::chrono::milliseconds{0});
   ~WebSocketHost();
