@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { decodeGameStarted } from "../src/link_message_decoding.ts";
+import { decodeFoodView, decodeGameStarted } from "../src/link_message_decoding.ts";
 
 test("decodes the round and t0 of a start of a game", () => {
   // When: the host's start of round 1 at t0 5200 is decoded, in the codec's form
@@ -21,4 +21,20 @@ test("decodes nothing of a text of another type", () => {
 
   // Then: it gives nothing
   assert.equal(started, undefined);
+});
+
+test("decodes the food of a food view", () => {
+  // When: the phone's report of food 3 at (12, 8) is decoded, in the codec's form
+  const view = decodeFoodView('{"type":"foodView","food":[{"id":3,"position":{"x":12,"y":8}}]}');
+
+  // Then: it gives the food by id
+  assert.deepEqual(view, { food: [{ id: 3, position: { x: 12, y: 8 } }] });
+});
+
+test("decodes no food view of a report of another type", () => {
+  // When: a conclusion is decoded as a food view
+  const view = decodeFoodView('{"type":"roundConcluded","round":1,"result":{"winner":null}}');
+
+  // Then: it gives nothing
+  assert.equal(view, undefined);
 });

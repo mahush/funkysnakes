@@ -1,14 +1,22 @@
 // Orbital Orders phone page: loads the WebAssembly phone and connects it to the host the page came from, as the player
-// named in its address (?player=Player%20A). It shows what happens on the link; once the game started, the phone
-// transmits at its opportunities.
+// named in its address (?player=Player%20A). The player starts the game and orders food by the id the shared screen
+// shows; the page shows what happens on the link and what the phone reports, as text.
 //
 // The page holds no rule of the game: whatever the host sends goes to the phone composition.
 
 import { loadOrbitalPhone } from "./orbital_phone_module.ts";
 import type { OrbitalPhoneModule, TakeTextFn } from "./orbital_phone_module.ts";
+import type { OrderOutcome } from "./phone_session.ts";
 import { PhoneSession } from "./phone_session.ts";
 
+// The host plays one game, of round 1, as the runners do
+const ROUND = 1;
+
 const events = document.getElementById("events")!;
+const startButton = document.getElementById("start") as HTMLButtonElement;
+const orderForm = document.getElementById("order") as HTMLFormElement;
+const foodIdInput = document.getElementById("food-id") as HTMLInputElement;
+const orderButton = document.getElementById("order-button") as HTMLButtonElement;
 
 function show(text: string): void {
   const item = document.createElement("li");
@@ -22,6 +30,20 @@ async function loadPhoneOrShowWhy(): Promise<OrbitalPhoneModule | undefined> {
   } catch (error) {
     show(`The WebAssembly phone cannot be loaded (are orbital_phone.mjs and .wasm beside the page?): ${error}`);
     return undefined;
+  }
+}
+
+function describe(foodId: number, outcome: OrderOutcome): string {
+  if ("submitted" in outcome) {
+    return `Ordered food ${foodId} at (${outcome.submitted.x}, ${outcome.submitted.y})`;
+  }
+  switch (outcome.notSubmitted) {
+    case "linkClosed":
+      return "Not ordered: the link to the host is closed";
+    case "gameNotStarted":
+      return "Not ordered: the game has not started";
+    case "foodIdNotInView":
+      return `Not ordered: no food has the id ${foodId}`;
   }
 }
 
@@ -43,13 +65,30 @@ function connect(module: OrbitalPhoneModule, player: string): void {
     },
   });
 
-  link.onopen = () => show(`Connected to the host as ${player}`);
+  startButton.onclick = () => session.start(ROUND);
+  orderForm.onsubmit = (event: SubmitEvent) => {
+    event.preventDefault();
+    const foodId = foodIdInput.valueAsNumber;
+    show(describe(foodId, session.order(foodId)));
+    foodIdInput.value = "";
+  };
+
+  link.onopen = () => {
+    show(`Connected to the host as ${player}`);
+    startButton.disabled = false;
+    foodIdInput.disabled = false;
+    orderButton.disabled = false;
+  };
   link.onmessage = (message: MessageEvent<string>) => {
     show(`From the host: ${message.data}`);
     session.receive(message.data);
+    startButton.disabled = session.hasGameStarted();
   };
   link.onclose = (event: CloseEvent) => {
     show(`The link closed with code ${event.code}${event.reason ? `: ${event.reason}` : ""}`);
+    startButton.disabled = true;
+    foodIdInput.disabled = true;
+    orderButton.disabled = true;
     session.close();
   };
 }

@@ -7,6 +7,14 @@
 export type TakeTextFn = (text: string) => void;
 
 /**
+ * A board position
+ */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
  * The JSON phone: the phone composition behind JSON text (realizations/orbital_websocket/json_phone.hpp)
  */
 export interface JsonPhone {
