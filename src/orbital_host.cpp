@@ -2,7 +2,8 @@
 //
 // Platform code without meaning. It runs the WebSocket host for Player A and Player B, serves the phone page from a
 // directory on the same port, and logs what happens: the addresses to open the page at, the phones that connect, the
-// links that fail, the start and the conclusion. It ends after the conclusion, or on Ctrl-C.
+// links that fail, the start and the conclusion. It logs, too, how far each phone's reading of the host game clock is
+// off, as its clock probes show; nothing the game does depends on it. It ends after the conclusion, or on Ctrl-C.
 //
 // A start before every phone connected leaves a seat idle: its link fails when the game starts, as its phone misses
 // the start, and its snake moves on without orders. Nothing refuses such a start yet.
@@ -19,15 +20,19 @@
 #include <cctype>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <csignal>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <optional>
 #include <random>
 #include <set>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -50,6 +55,7 @@ using snake::orbital::OrderSubmitted;
 using snake::orbital::OrderTransmitted;
 using snake::orbital::websocket::GameClock;
 using snake::orbital::websocket::ListenEndpoint;
+using snake::orbital::websocket::MeasuredOffset;
 using snake::orbital::websocket::WebSocketHost;
 namespace game_boundary = snake::orbital::game_boundary;
 namespace round_authority = snake::orbital::round_authority;
@@ -194,6 +200,26 @@ class LoggingSharedScreen : public game_boundary::SharedScreenEndOutbound {
 };
 
 /**
+ * @brief How far a phone's reading is off, as one answer to a probe shows it
+ */
+std::string describe(const PlayerId& player, const MeasuredOffset& measured) {
+  const double offset = measured.offset.count();
+  // Half the round trip, and a millisecond for the host's whole milliseconds
+  const double uncertainty = measured.round_trip.count() / 2 + 1;
+  const char* direction = offset < 0 ? "behind" : "ahead";
+  std::ostringstream text;
+  text << std::fixed << std::setprecision(1);
+  if (measured.reads_host_clock) {
+    text << "The phone of " << player << " reads the host game clock " << std::abs(offset) << " ms " << direction;
+  } else {
+    text << "The clock of " << player << "'s phone, before it reads the host game clock, is " << std::abs(offset)
+         << " ms " << direction << " of it";
+  }
+  text << ", within " << uncertainty << " ms (round trip " << measured.round_trip.count() << " ms)";
+  return text.str();
+}
+
+/**
  * @brief Logs what changed at the host since it looked last
  */
 class HostLogger {
@@ -215,6 +241,15 @@ class HostLogger {
         std::cout << "The link to " << player << "'s phone failed: " << *log.failure << std::endl;
       }
     }
+    for (const auto& [player, log] : host_.clockProbeLogs()) {
+      std::size_t& logged = offsets_logged_[player];
+      for (; logged < log.measured_offsets.size(); ++logged) {
+        std::cout << describe(player, log.measured_offsets[logged]) << std::endl;
+      }
+      if (log.failure && probes_ended_.insert(player).second) {
+        std::cout << "The clock probes of " << player << "'s phone ended: " << *log.failure << std::endl;
+      }
+    }
   }
 
  private:
@@ -222,6 +257,8 @@ class HostLogger {
   std::set<PlayerId> connected_;
   bool started_{false};
   std::set<PlayerId> failed_;
+  std::map<PlayerId, std::size_t> offsets_logged_;
+  std::set<PlayerId> probes_ended_;
 };
 
 }  // namespace
