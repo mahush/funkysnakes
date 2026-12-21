@@ -70,6 +70,10 @@ bool WebSocketHost::everyPhoneConnected() const {
   return thread_.call([this] { return link_server_->everyPhoneConnected(); });
 }
 
+std::vector<PlayerId> WebSocketHost::playersWhosePhoneConnected() const {
+  return thread_.call([this] { return link_server_->playersWhosePhoneConnected(); });
+}
+
 std::optional<milliseconds> WebSocketHost::startedAt() const {
   return thread_.call([this] { return t0_; });
 }

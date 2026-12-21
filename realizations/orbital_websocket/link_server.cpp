@@ -199,6 +199,16 @@ bool LinkServer::everyPhoneConnected() const {
   return std::all_of(links_.begin(), links_.end(), [](const auto& link) { return link.second->connected_once; });
 }
 
+std::vector<PlayerId> LinkServer::playersWhosePhoneConnected() const {
+  std::vector<PlayerId> players;
+  for (const auto& [player, link] : links_) {
+    if (link->connected_once) {
+      players.push_back(player);
+    }
+  }
+  return players;
+}
+
 void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message) {
   Link& link = *links_.at(player);
   std::string text = encode(message);
