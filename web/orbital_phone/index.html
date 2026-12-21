@@ -1,76 +1,16 @@
 <!doctype html>
 <!--
-  Orbital Orders phone page, a placeholder: loads the WebAssembly phone and connects it to the host the page came from,
-  as the player named in its address (?player=Player%20A). It shows what happens on the link and plays nothing yet.
-  The page holds no rule of the game: whatever the host sends goes to the phone composition.
+  Orbital Orders phone page; its script is compiled from src/ into js/ (README: "npm run build" in this directory).
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Orbital Orders phone</title>
+    <script type="module" src="js/phone_page.js"></script>
   </head>
   <body>
     <h1>Orbital Orders phone</h1>
     <ul id="events"></ul>
-    <script type="module">
-      const events = document.getElementById("events");
-      function show(text) {
-        const item = document.createElement("li");
-        item.textContent = text;
-        events.append(item);
-      }
-
-      const player = new URLSearchParams(location.search).get("player");
-      if (player === null) {
-        show("No player in the address: open the page with ?player=Player%20A");
-      } else {
-        let module;
-        try {
-          const { default: createOrbitalPhone } = await import("./orbital_phone.mjs");
-          module = await createOrbitalPhone();
-        } catch (error) {
-          show(`The WebAssembly phone cannot be loaded (are orbital_phone.mjs and .wasm beside the page?): ${error}`);
-          throw error;
-        }
-        show("The WebAssembly phone is loaded");
-
-        const link = new WebSocket(`ws://${location.host}/link?player=${encodeURIComponent(player)}`);
-        // The phone's callbacks must not throw: an error in one fails the link instead
-        const failLink = (error) => {
-          show(`The link failed: ${error}`);
-          link.close();
-        };
-        const sendToHost = (text) => {
-          try {
-            link.send(text);
-          } catch (error) {
-            failLink(error);
-          }
-        };
-        const reportToPlayer = (text) => {
-          try {
-            show(`For the player: ${text}`);
-          } catch (error) {
-            failLink(error);
-          }
-        };
-        const phone = new module.JsonPhone(player, sendToHost, reportToPlayer);
-
-        link.onopen = () => show(`Connected to the host as ${player}`);
-        link.onmessage = (message) => {
-          const error = phone.receive(message.data);
-          if (error !== undefined) {
-            failLink(`the host sent no message: ${error}`);
-          } else {
-            show(`From the host: ${JSON.parse(message.data).type}`);
-          }
-        };
-        link.onclose = (event) => {
-          show(`The link closed with code ${event.code}${event.reason ? `: ${event.reason}` : ""}`);
-          phone.delete();
-        };
-      }
-    </script>
   </body>
 </html>

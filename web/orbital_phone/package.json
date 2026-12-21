@@ -1,0 +1,13 @@
+{
+  "name": "orbital-phone-page",
+  "private": true,
+  "description": "Orbital Orders phone page around the WebAssembly phone",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
