@@ -219,7 +219,7 @@ std::string describe(const PlayerId& player, const MeasuredOffset& measured) {
     text << "The phone of " << player << " reads the host game clock " << std::abs(offset) << " ms " << direction;
   } else {
     text << "The clock of " << player << "'s phone, before it reads the host game clock, is " << std::abs(offset)
-         << " ms " << direction << " of it";
+         << " ms " << (offset < 0 ? "behind it" : "ahead of it");
   }
   text << ", within " << uncertainty << " ms (round trip " << measured.round_trip.count() << " ms)";
   return text.str();
