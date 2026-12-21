@@ -82,6 +82,10 @@ std::map<PlayerId, LinkEndLog> WebSocketHost::linkLogs() const {
   return thread_.call([this] { return link_server_->logs(); });
 }
 
+std::map<PlayerId, ClockProbeLog> WebSocketHost::clockProbeLogs() const {
+  return thread_.call([this] { return link_server_->clockProbeLogs(); });
+}
+
 std::vector<FiringLateness> WebSocketHost::stepLateness() const {
   return thread_.call([this] { return step_timer_->latenessLog(); });
 }
