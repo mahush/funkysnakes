@@ -168,6 +168,24 @@ std::optional<TKey> keyOf(const std::map<TKey, TValue>& map, const TValue& value
 }
 
 /**
+ * @brief The keys whose values satisfy a predicate, in key order
+ *
+ * @param map Map to select from
+ * @param keep_fn Predicate on a value; its key is kept if it returns true
+ * @return Copies of the keys kept, in key order
+ */
+template <typename TKey, typename TValue, typename TKeepFn>
+std::vector<TKey> keysWhere(const std::map<TKey, TValue>& map, TKeepFn keep_fn) {
+  std::vector<TKey> keys;
+  for (const auto& [key, value] : map) {
+    if (keep_fn(value)) {
+      keys.push_back(key);
+    }
+  }
+  return keys;
+}
+
+/**
  * @brief Key pairs of a map of maps, in key order
  *
  * @param map Map of maps
