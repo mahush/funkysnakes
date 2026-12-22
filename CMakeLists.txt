@@ -280,7 +280,7 @@ if(NOT EMSCRIPTEN)
   # Orbital Orders host for phones over the LAN
   if(SNAKE_BUILD_WEBSOCKET)
     add_executable(orbital_host src/orbital_host.cpp)
-    target_link_libraries(orbital_host PRIVATE orbital_websocket_host snake_compile_options)
+    target_link_libraries(orbital_host PRIVATE orbital_websocket_host orbital_terminal_view snake_compile_options)
   endif()
 endif()
 

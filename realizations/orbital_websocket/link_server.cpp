@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -63,7 +65,28 @@ void respondWithPageFile(const std::filesystem::path& page_directory, std::strin
   response.end();
 }
 
+// Passes each line the WebSocket library logs to a function
+class FunctionLogHandler : public crow::ILogHandler {
+ public:
+  explicit FunctionLogHandler(std::function<void(const std::string&)> log_line_fn)
+      : log_line_fn_{std::move(log_line_fn)} {}
+
+  void log(const std::string& message, crow::LogLevel level) override {
+    log_line_fn_(std::string{"The WebSocket library "} +
+                 (level <= crow::LogLevel::Warning ? "warns" : "reports an error") + ": " + message);
+  }
+
+ private:
+  std::function<void(const std::string&)> log_line_fn_;
+};
+
 }  // namespace
+
+void routeLibraryLog(std::function<void(const std::string&)> log_line_fn) {
+  static std::unique_ptr<FunctionLogHandler> handler;
+  handler = std::make_unique<FunctionLogHandler>(std::move(log_line_fn));
+  crow::logger::setHandler(handler.get());
+}
 
 struct LinkServer::Link {
   explicit Link(PlayerId player_of_phone) : player{std::move(player_of_phone)} {}

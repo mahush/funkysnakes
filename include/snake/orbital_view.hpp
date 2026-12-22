@@ -40,6 +40,15 @@ struct KeyHelpEntry {
 using KeyHelp = std::vector<KeyHelpEntry>;
 
 /**
+ * @brief Draw the screen before a game, while there is no frame to draw
+ *
+ * @param lines Lines of text, one below the other
+ * @param key_help Key help below the lines, as a frame shows it
+ * @return The lines with the key help
+ */
+ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHelp& key_help);
+
+/**
  * @brief Draw one frame
  *
  * @param frame Frame to draw
