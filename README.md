@@ -233,12 +233,16 @@ emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSNAKE_BUILD_TESTS=
 cmake --build build/wasm --target orbital_phone
 
 # Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the WebAssembly phone):
-# serves the phone page from [--page <directory>] on [--port <port>] (8080), prints the page's address for each player,
-# and logs the phones, the start and the conclusion, every step it ran 10 ms late or more, and every 2 s how far each
-# phone's reading of the host game clock is off, as the page's answers to its clock probes show; a seat whose phone is
-# missing at the start stays idle; Ctrl-C ends it. On the page in web/orbital_phone the player starts the game and
-# orders food by the id the shared screen shows; it shows what happens on the link as text, and downloads the player's
-# recorded inputs.
+# serves the phone page from [--page <directory>] on [--port <port>] (8080) and shows the game in the terminal: before
+# it the page's address for each player, then the board, the uplink and the players' panels as orbital_snake draws
+# them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
+# (orbital_host.log), whose path it shows, the phones, the start and the conclusion, every step it ran 10 ms late or
+# more, and every 2 s how far each phone's reading of the host game clock is off, as the page's answers to its clock
+# probes show, and the WebSocket library's warnings; a seat whose phone is missing at the start stays idle; Esc or
+# Ctrl-C ends it, a second Ctrl-C at once.
+# Follow the log with tail -f orbital_host.log in another terminal. On the page in web/orbital_phone the player starts
+# the game and orders food by the id the shared screen shows; it shows what happens on the link as text, and downloads
+# the player's recorded inputs.
 # Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
@@ -254,7 +258,7 @@ What the levels of tests are for and how they build on each other: [tests/README
 - **C++17 compiler** (tested with GCC 16 and Clang 23)
 - **funkyactors** — actor framework, auto-downloaded via FetchContent from [github.com/mahush/funkyactors](https://github.com/mahush/funkyactors)
 - **funkypipes** — function-pipeline library, auto-downloaded via FetchContent from [github.com/mahush/funkypipes](https://github.com/mahush/funkypipes)
-- **FTXUI 7.0.3** — terminal UI of `orbital_snake`, auto-downloaded via FetchContent from [github.com/ArthurSonzogni/FTXUI](https://github.com/ArthurSonzogni/FTXUI)
+- **FTXUI 7.0.3** — terminal UI of `orbital_snake` and `orbital_host`, auto-downloaded via FetchContent from [github.com/ArthurSonzogni/FTXUI](https://github.com/ArthurSonzogni/FTXUI)
 - **nlohmann/json 3.12.0** — JSON messages of the Orbital WebSocket realization, auto-downloaded via FetchContent from [github.com/nlohmann/json](https://github.com/nlohmann/json)
 - **Crow 1.3.5** — WebSocket server of the Orbital host (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/CrowCpp/Crow](https://github.com/CrowCpp/Crow)
 - **IXWebSocket 13.0.0** — WebSocket client of the C++ test phone (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/machinezone/IXWebSocket](https://github.com/machinezone/IXWebSocket)

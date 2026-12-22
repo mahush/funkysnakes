@@ -26,7 +26,7 @@ ctest --test-dir build -j10 --output-on-failure  # Run all tests, conformance ru
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
-./build/orbital_host [--port <port>] [--page <directory>]  # Host a game for phones on the LAN (SNAKE_BUILD_WEBSOCKET)
+./build/orbital_host [--port <port>] [--page <directory>] [--log <file>]  # Host a game for phones on the LAN (SNAKE_BUILD_WEBSOCKET)
 ```
 
 ### Testing
@@ -132,7 +132,7 @@ skills already loaded.
 ## Dependencies
 
 - **Standalone Asio 1.30.2**: Auto-downloaded via CMake FetchContent
-- **FTXUI 7.0.3**: Auto-downloaded via CMake FetchContent, terminal UI of `orbital_snake`
+- **FTXUI 7.0.3**: Auto-downloaded via CMake FetchContent, terminal UI of `orbital_snake` and `orbital_host`
 - **nlohmann/json 3.12.0**: Auto-downloaded via CMake FetchContent, JSON messages of the Orbital WebSocket realization
 - **Crow 1.3.5** and **IXWebSocket 13.0.0**: Auto-downloaded via CMake FetchContent with `SNAKE_BUILD_WEBSOCKET` only;
   WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
