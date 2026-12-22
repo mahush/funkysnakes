@@ -20,6 +20,7 @@ using snake::containers::filtered;
 using snake::containers::foldLeft;
 using snake::containers::indexedBy;
 using snake::containers::keyOf;
+using snake::containers::keysWhere;
 using snake::containers::nestedKeysOf;
 using snake::containers::sumOfValues;
 using snake::containers::takeEntry;
@@ -220,6 +221,26 @@ TEST(ContainerUtils, LooksUpFirstKeyOfValueHeldTwice) {
 
   // Then: the first key in key order results
   EXPECT_EQ(key, std::string{"a"});
+}
+
+/// @section keysWhere
+
+TEST(ContainerUtils, KeepsKeysOfValuesSatisfyingPredicateInKeyOrder) {
+  // When: the keys of the even values are kept
+  const std::vector<std::string> keys =
+      keysWhere(std::map<std::string, int>{{"c", 4}, {"a", 2}, {"b", 7}}, [](int n) { return n % 2 == 0; });
+
+  // Then: their keys remain in key order
+  EXPECT_EQ(keys, (std::vector<std::string>{"a", "c"}));
+}
+
+TEST(ContainerUtils, KeepsNoKeyWhenNoValueSatisfiesPredicate) {
+  // When: no value satisfies the predicate
+  const std::vector<std::string> keys =
+      keysWhere(std::map<std::string, int>{{"a", 1}, {"b", 3}}, [](int n) { return n % 2 == 0; });
+
+  // Then: no key is kept
+  EXPECT_TRUE(keys.empty());
 }
 
 /// @section nestedKeysOf
