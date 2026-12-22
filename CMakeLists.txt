@@ -246,6 +246,7 @@ if(NOT EMSCRIPTEN)
   add_library(orbital_terminal STATIC
     src/orbital_controls.cpp
     src/orbital_frame.cpp
+    src/orbital_handover_flashes.cpp
   )
   target_link_libraries(orbital_terminal PUBLIC domain_orbital PRIVATE snake_compile_options)
 
@@ -335,6 +336,7 @@ elseif(SNAKE_BUILD_TESTS)
     tests/test_orbital_delivery_order.cpp
     tests/test_orbital_food_identity_authority.cpp
     tests/test_orbital_frame.cpp
+    tests/test_orbital_handover_flashes.cpp
     tests/test_orbital_game_clock.cpp
     tests/test_orbital_game_domain_application.cpp
     tests/test_orbital_handover_authority.cpp

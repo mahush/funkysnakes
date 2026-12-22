@@ -166,7 +166,7 @@ UplinkTimeline buildUplink(const Views& views) {
 
 }  // namespace
 
-Frame build(const Views& views, const std::map<PlayerId, int>& handover_flashes) {
+Frame build(const Views& views, const std::map<PlayerId, int>& flashing_bonuses) {
   Frame frame;
   frame.cells = buildCells(views);
   frame.uplink = buildUplink(views);
@@ -179,7 +179,7 @@ Frame build(const Views& views, const std::map<PlayerId, int>& handover_flashes)
     if (auto prospect = views.handover_prospects.find(player); prospect != views.handover_prospects.end()) {
       frame.players[player].handover_hint = prospect->second;
     }
-    if (auto flash = handover_flashes.find(player); flash != handover_flashes.end()) {
+    if (auto flash = flashing_bonuses.find(player); flash != flashing_bonuses.end()) {
       frame.players[player].handover_flash = flash->second;
     }
   }

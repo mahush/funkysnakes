@@ -141,10 +141,10 @@ struct Frame {
  * @brief Build one frame
  *
  * @param views Views of the Domain Application after the latest interaction
- * @param handover_flashes Bonus per player whose recently granted handover is to be highlighted
+ * @param flashing_bonuses Bonus per player whose recently granted handover is to be highlighted
  * @return Board cells and panel values
  */
-Frame build(const orbital::game_boundary::Views& views, const std::map<PlayerId, int>& handover_flashes = {});
+Frame build(const orbital::game_boundary::Views& views, const std::map<PlayerId, int>& flashing_bonuses = {});
 
 }  // namespace orbital_frame
 }  // namespace snake
