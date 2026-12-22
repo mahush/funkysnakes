@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iomanip>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -305,20 +306,24 @@ ftxui::Element playerPanel(const PlayerId& player, const PlayerPanel& panel, int
   return box(std::move(title), ftxui::vbox(std::move(lines))) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, width);
 }
 
-ftxui::Element keyHelp() {
-  return ftxui::hbox({
-             ftxui::text(" "),
-             ftxui::text("●") | ftxui::color(playerColor(PLAYER_A)),
-             ftxui::text(" 1 to 0     "),
-             ftxui::text("●") | ftxui::color(playerColor(PLAYER_B)),
-             ftxui::text(" q to p     n new   Esc quit"),
-         }) |
-         ftxui::color(labelColor());
+ftxui::Element keyHelpLine(const KeyHelp& key_help) {
+  std::vector<ftxui::Element> parts{ftxui::text(" ")};
+  for (auto entry = key_help.begin(); entry != key_help.end(); ++entry) {
+    if (entry->player) {
+      parts.push_back(ftxui::text("●") | ftxui::color(playerColor(*entry->player)));
+      parts.push_back(ftxui::text(" "));
+    }
+    parts.push_back(ftxui::text(entry->text));
+    if (std::next(entry) != key_help.end()) {
+      parts.push_back(ftxui::text(entry->player ? "     " : "   "));
+    }
+  }
+  return ftxui::hbox(std::move(parts)) | ftxui::color(labelColor());
 }
 
 }  // namespace
 
-ftxui::Element draw(const Frame& frame) {
+ftxui::Element draw(const Frame& frame, const KeyHelp& key_help) {
   std::vector<PlayerId> players;
   for (const auto& [player, panel] : frame.players) {
     players.push_back(player);
@@ -340,7 +345,7 @@ ftxui::Element draw(const Frame& frame) {
   return ftxui::vbox({
       std::move(top),
       ftxui::hbox(std::move(panels)),
-      keyHelp(),
+      keyHelpLine(key_help),
   });
 }
 

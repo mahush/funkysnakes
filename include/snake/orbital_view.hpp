@@ -1,5 +1,10 @@
 #pragma once
 
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "domain/common/players.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "snake/orbital_frame.hpp"
 
@@ -14,20 +19,34 @@ namespace orbital_view {
  * from bottom to top: the whole game, each row shaded by the share of its steps that are opportunities
  * ('░▒▓█', elapsed rows dimmed, '▶' at now), and beside it the coming steps, a step per half row,
  * with '▀▄█' for opportunities and, in the players' colours, a bar '┃' for the remaining execution of
- * their orders up to the expected arrival; below them a panel per player and the key help. Each board cell is two
- * columns wide, so that a square board looks square. Colours come from the Gruvbox dark palette: blue borders, a grey
- * uplink, purple and yellow snakes. Cell symbols, in the colour of their player: '●' snake, '⬤' head, '✖' head of a
- * dead snake, '·' selected route (faded), '·' sent route, '•' active route, '◎' target; '◆' food in green,
- * followed by its id if it has one, e.g. '◆3'.
+ * their orders up to the expected arrival; below them a panel per player and the key help the caller supplies. Each
+ * board cell is two columns wide, so that a square board looks square. Colours come from the Gruvbox dark palette: blue
+ * borders, a grey uplink, purple and yellow snakes. Cell symbols, in the colour of their player: '●' snake, '⬤' head,
+ * '✖' head of a dead snake, '·' selected route (faded), '·' sent route, '•' active route, '◎' target; '◆' food in
+ * green, followed by its id if it has one, e.g. '◆3'.
  */
+
+/**
+ * @brief Keys and what they do, marked in the colour of the player they belong to, if any
+ */
+struct KeyHelpEntry {
+  std::optional<PlayerId> player;
+  std::string text;  // e.g. "1 to 0" or "Esc quit"
+};
+
+/**
+ * @brief The key help, in the order it is shown; a player's entry stands further apart from the next
+ */
+using KeyHelp = std::vector<KeyHelpEntry>;
 
 /**
  * @brief Draw one frame
  *
  * @param frame Frame to draw
+ * @param key_help Key help below the player panels
  * @return The whole screen: board with uplink, player panels and key help
  */
-ftxui::Element draw(const orbital_frame::Frame& frame);
+ftxui::Element draw(const orbital_frame::Frame& frame, const KeyHelp& key_help);
 
 }  // namespace orbital_view
 }  // namespace snake

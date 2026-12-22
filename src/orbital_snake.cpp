@@ -45,6 +45,14 @@ using orbital::game_boundary::Views;
 constexpr std::chrono::milliseconds FRAME_INTERVAL{50};
 constexpr std::chrono::milliseconds HANDOVER_FLASH_DURATION{800};  // How long a granted handover lights up
 
+// The keys of both players on the shared keyboard, and those of the game
+const orbital_view::KeyHelp KEY_HELP{
+    {snake::PLAYER_A, "1 to 0"},
+    {snake::PLAYER_B, "q to p"},
+    {std::nullopt, "n new"},
+    {std::nullopt, "Esc quit"},
+};
+
 // One player's side in the terminal: the player watches the shared screen, which shows every outcome in its views, so
 // only the food they can name by id is kept
 class TerminalPlayer : public orbital::game_boundary::PlayersEndOutbound {
@@ -148,20 +156,21 @@ int main() {
       screen.Exit();
     }
   };
-  auto component = ftxui::CatchEvent(ftxui::Renderer([&] {
-                                       std::map<snake::PlayerId, int> flashing;
-                                       for (const auto& [player, flash] : flashes) {
-                                         flashing[player] = flash.bonus;
-                                       }
-                                       return orbital_view::draw(orbital_frame::build(shared_screen.views(), flashing));
-                                     }),
-                                     [&](const ftxui::Event& event) {
-                                       if (auto key = tryKey(event)) {
-                                         on_key(*key);
-                                         return true;
-                                       }
-                                       return false;
-                                     });
+  auto component =
+      ftxui::CatchEvent(ftxui::Renderer([&] {
+                          std::map<snake::PlayerId, int> flashing;
+                          for (const auto& [player, flash] : flashes) {
+                            flashing[player] = flash.bonus;
+                          }
+                          return orbital_view::draw(orbital_frame::build(shared_screen.views(), flashing), KEY_HELP);
+                        }),
+                        [&](const ftxui::Event& event) {
+                          if (auto key = tryKey(event)) {
+                            on_key(*key);
+                            return true;
+                          }
+                          return false;
+                        });
 
   ftxui::Loop loop{&screen, component};
   auto last = std::chrono::steady_clock::now();
