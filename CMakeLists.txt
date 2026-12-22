@@ -129,6 +129,7 @@ target_link_libraries(domain_orbital PUBLIC domain_common PRIVATE snake_compile_
 add_library(platform_orbital STATIC
   semantic_artifacts/src/platform/orbital/link_delivery_guarantee.cpp
   semantic_artifacts/src/platform/orbital/phone_fact_reception_authority.cpp
+  semantic_artifacts/src/platform/orbital/seat_authority.cpp
   semantic_artifacts/src/platform/orbital/timing_assumption.cpp
   semantic_artifacts/src/platform/orbital/transmission_participation_policy.cpp
 )
@@ -355,6 +356,7 @@ elseif(SNAKE_BUILD_TESTS)
     tests/test_orbital_routing_policy.cpp
     tests/test_orbital_run_diagnosis.cpp
     tests/test_orbital_scoring_policy.cpp
+    tests/test_orbital_seat_authority.cpp
     tests/test_orbital_step_timer.cpp
     tests/test_orbital_step_timer_placements.cpp
     tests/test_orbital_timing_assumption.cpp
