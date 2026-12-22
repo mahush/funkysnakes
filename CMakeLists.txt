@@ -249,6 +249,16 @@ if(NOT EMSCRIPTEN)
   )
   target_link_libraries(orbital_terminal PUBLIC domain_orbital PRIVATE snake_compile_options)
 
+  # View of the Orbital Orders terminal game, drawn with the terminal library; shared by every program that shows a game
+  add_library(orbital_terminal_view STATIC
+    src/nul_dropping_cout.cpp
+    src/orbital_view.cpp
+  )
+  target_link_libraries(orbital_terminal_view
+    PUBLIC orbital_terminal ftxui::component ftxui::dom ftxui::screen
+    PRIVATE snake_compile_options
+  )
+
   # Main executable
   add_executable(snake_actors src/main.cpp)
   target_link_libraries(snake_actors PRIVATE classic_actors snake_compile_options)
@@ -263,15 +273,8 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(orbital_loopback_runner PRIVATE orbital_loopback snake_compile_options)
 
   # Orbital Orders in the terminal: thin shell around the Orbital Game Domain Application
-  add_executable(orbital_snake
-    src/orbital_snake.cpp
-    src/orbital_view.cpp
-  )
-  target_link_libraries(orbital_snake PRIVATE
-    orbital_terminal
-    ftxui::component ftxui::dom ftxui::screen
-    snake_compile_options
-  )
+  add_executable(orbital_snake src/orbital_snake.cpp)
+  target_link_libraries(orbital_snake PRIVATE orbital_terminal_view snake_compile_options)
 
   # Orbital Orders host for phones over the LAN
   if(SNAKE_BUILD_WEBSOCKET)
