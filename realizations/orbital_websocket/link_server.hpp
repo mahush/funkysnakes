@@ -174,6 +174,16 @@ class LinkServer {
   std::unique_ptr<WebSockets> web_sockets_;  // Hides the WebSocket library; its callbacks refer to the links
 };
 
+/**
+ * @brief Pass every line the WebSocket library logs, its warnings and errors, to a function instead of the terminal
+ *
+ * Process-wide: call it before any link server is constructed, and keep the function callable while one exists. The
+ * function is called on the library's threads.
+ *
+ * @param log_line_fn Takes one line, which says how severe it is
+ */
+void routeLibraryLog(std::function<void(const std::string&)> log_line_fn);
+
 }  // namespace websocket
 }  // namespace orbital
 }  // namespace snake

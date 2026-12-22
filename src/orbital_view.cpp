@@ -323,6 +323,16 @@ ftxui::Element keyHelpLine(const KeyHelp& key_help) {
 
 }  // namespace
 
+ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHelp& key_help) {
+  std::vector<ftxui::Element> elements;
+  for (const std::string& line : lines) {
+    elements.push_back(ftxui::text(line));
+  }
+  elements.push_back(ftxui::text(""));
+  elements.push_back(keyHelpLine(key_help));
+  return ftxui::vbox(std::move(elements));
+}
+
 ftxui::Element draw(const Frame& frame, const KeyHelp& key_help) {
   std::vector<PlayerId> players;
   for (const auto& [player, panel] : frame.players) {

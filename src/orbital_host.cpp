@@ -1,15 +1,22 @@
 // Orbital Orders host: plays one game with the players' phones over the LAN.
 //
-// Platform code without meaning. It runs the WebSocket host for Player A and Player B, serves the phone page from a
-// directory on the same port, and logs what happens: the addresses to open the page at, the phones that connect, the
-// links that fail, the start and the conclusion. It logs, too, how far each phone's reading of the host game clock is
-// off, as its clock probes show, and each step the host ran late; nothing the game does depends on these. It ends after
-// the conclusion, or on Ctrl-C.
+// Platform code without meaning. It runs the WebSocket host for Player A and Player B and serves the phone page from a
+// directory on the same port. As the shared screen it draws the game in the terminal from the views it receives, as
+// orbital_snake does: before the game the addresses to open the page at, then the board, the uplink and the players'
+// panels, and after the conclusion the final board until Esc. No key controls the game.
+//
+// It logs what happens to a file, whose path it shows: the phones that connect, the links that fail, the start and the
+// conclusion. It logs, too, how far each phone's reading of the host game clock is off, as its clock probes show, and
+// each step the host ran late; nothing the game does depends on these. The WebSocket library's warnings and errors go
+// there too, so that nothing writes into the drawn screen. It ends on Esc or Ctrl-C, at once on a second Ctrl-C.
+//
+// The views arrive on the host's own thread and are drawn on the main thread: the host hands them over and goes on, so
+// drawing never delays a step.
 //
 // A start before every phone connected leaves a seat idle: its link fails when the game starts, as its phone misses
 // the start, and its snake moves on without orders. Nothing refuses such a start yet.
 //
-// Usage: orbital_host [--port <port>] [--page <directory>]
+// Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -17,7 +24,6 @@
 #include <netinet/in.h>
 
 #include <array>
-#include <atomic>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -27,9 +33,12 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <random>
 #include <set>
@@ -37,15 +46,25 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "domain/common/players.hpp"
 #include "domain/orbital/game_boundary.hpp"
+#include "ftxui/component/component.hpp"
+#include "ftxui/component/event.hpp"
+#include "ftxui/component/loop.hpp"
+#include "ftxui/component/screen_interactive.hpp"
+#include "ftxui/dom/elements.hpp"
 #include "orbital_websocket/game_clock.hpp"
 #include "orbital_websocket/link_server.hpp"
 #include "orbital_websocket/step_timer.hpp"
 #include "orbital_websocket/websocket_host.hpp"
 #include "platform/orbital/timing_assumption.hpp"
+#include "snake/nul_dropping_cout.hpp"
+#include "snake/orbital_frame.hpp"
+#include "snake/orbital_handover_flashes.hpp"
+#include "snake/orbital_view.hpp"
 
 namespace {
 
@@ -63,16 +82,25 @@ using snake::orbital::websocket::MeasuredOffset;
 using snake::orbital::websocket::WebSocketHost;
 namespace game_boundary = snake::orbital::game_boundary;
 namespace round_authority = snake::orbital::round_authority;
+namespace orbital_frame = snake::orbital_frame;
+namespace orbital_handover_flashes = snake::orbital_handover_flashes;
+namespace orbital_view = snake::orbital_view;
 
 constexpr std::uint16_t DEFAULT_PORT = 8080;
+constexpr const char* DEFAULT_LOG_PATH = "orbital_host.log";
 // How late a step must run to be logged; later than the steps run on an idle machine, well within a step interval
 constexpr std::chrono::milliseconds LOGGED_STEP_LATENESS{10};
-// How often the log looks for what changed
+// How often the screen is drawn
+constexpr std::chrono::milliseconds FRAME_INTERVAL{50};
+// How often the log looks for what changed; each look reads on the host's thread
 constexpr std::chrono::milliseconds LOG_INTERVAL{100};
 // Time the last messages get to reach the phones before the host closes the connections
 constexpr std::chrono::seconds LAST_MESSAGES_TIME{1};
 
 volatile std::sig_atomic_t interrupted = 0;
+
+// Only the host's own keys: none controls the game
+const orbital_view::KeyHelp KEY_HELP{{std::nullopt, "Esc quit"}};
 
 /**
  * @brief What the command line asks for
@@ -80,6 +108,7 @@ volatile std::sig_atomic_t interrupted = 0;
 struct Options {
   std::uint16_t port{DEFAULT_PORT};
   std::optional<std::filesystem::path> page_directory;
+  std::filesystem::path log_path{DEFAULT_LOG_PATH};
 };
 
 // The options of the command line; empty if it is not understood
@@ -101,6 +130,8 @@ std::optional<Options> parseOptions(int argc, char** argv) {
       options.port = static_cast<std::uint16_t>(port);
     } else if (name == "--page") {
       options.page_directory = value;
+    } else if (name == "--log") {
+      options.log_path = value;
     } else {
       return std::nullopt;
     }
@@ -149,61 +180,84 @@ std::string queryValueOf(const PlayerId& player) {
   return value;
 }
 
-// Print where the players open the page, or where their phones connect if no page is served
-void printAddresses(const std::vector<PlayerId>& players, std::uint16_t port, bool page_served) {
+// Where the players open the page, or where their phones connect if no page is served, line by line
+std::vector<std::string> addressLines(const std::vector<PlayerId>& players, std::uint16_t port, bool page_served) {
   const std::vector<std::string> addresses = lanAddresses();
   if (addresses.empty()) {
-    std::cout << "This machine has no IPv4 address on a network, so no other device reaches it" << std::endl;
-    return;
+    return {"This machine has no IPv4 address on a network, so no other device reaches it"};
   }
+  std::vector<std::string> lines;
   if (!page_served) {
-    std::cout << "No page is served (--page); phones connect at ws://<address>:" << port
-              << "/link?player=<player>, at:" << std::endl;
+    lines.push_back("No page is served (--page); phones connect at ws://<address>:" + std::to_string(port) +
+                    "/link?player=<player>, at:");
     for (const std::string& address : addresses) {
-      std::cout << "  " << address << std::endl;
+      lines.push_back("  " + address);
     }
-    return;
+    return lines;
   }
-  std::cout << "Open the page for a player at:" << std::endl;
+  lines.emplace_back("Open the page for a player at:");
   for (const std::string& address : addresses) {
     for (const PlayerId& player : players) {
-      std::cout << "  " << player << ": http://" << address << ":" << port << "/?player=" << queryValueOf(player)
-                << std::endl;
+      lines.push_back("  " + player + ": http://" + address + ":" + std::to_string(port) +
+                      "/?player=" + queryValueOf(player));
     }
   }
+  return lines;
 }
 
 /**
- * @brief The shared screen of a host that has none to show: logs the conclusion and the banked points
+ * @brief The shared screen of the host: hands the views and the granted handovers over to the thread that draws them
  *
- * Called on the host's thread; whether the game concluded is read from any.
+ * Called on the host's thread, taken from on any other. The host's thread copies each update of the views, before it
+ * takes the lock, and goes on; that copy is the cost the hand-over adds to a step. Both sides hold the lock only to
+ * move a pointer to the views and the few granted bonuses, so drawing never delays a step for longer than that.
  */
-class LoggingSharedScreen : public game_boundary::SharedScreenEndOutbound {
+class HandingOverSharedScreen : public game_boundary::SharedScreenEndOutbound {
  public:
+  /**
+   * @brief What arrived since the last take
+   */
+  struct Arrived {
+    std::shared_ptr<const game_boundary::Views> views;  // The latest views, if any arrived
+    orbital_handover_flashes::GrantedBonuses granted;
+  };
+
   void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
-  void stepReported(const game_boundary::StepReport& /* step */) override {}
+  void stepReported(const game_boundary::StepReport& step) override {
+    const std::lock_guard<std::mutex> lock{mutex_};
+    arrived_.granted = orbital_handover_flashes::collectGranted(std::move(arrived_.granted), step);
+  }
   void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
   void ordersEndedWithRound(const ArenaEvents& /* events */) override {}
   void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
-
   void viewsUpdated(const game_boundary::Views& views) override {
-    if (!views.game.result || concluded_) {
-      return;
-    }
-    std::cout << "The game concluded: "
-              << (views.game.result->winner ? *views.game.result->winner + " won" : std::string{"a draw"});
-    for (const auto& [player, score] : views.game.players) {
-      std::cout << ", " << player << " banked " << score.banked;
-    }
-    std::cout << std::endl;
-    concluded_ = true;
+    auto latest = std::make_shared<const game_boundary::Views>(views);
+    const std::lock_guard<std::mutex> lock{mutex_};
+    arrived_.views = std::move(latest);
   }
 
-  bool gameConcluded() const { return concluded_; }
+  // What arrived since the last call
+  Arrived takeArrived() {
+    const std::lock_guard<std::mutex> lock{mutex_};
+    return std::exchange(arrived_, {});
+  }
 
  private:
-  std::atomic<bool> concluded_{false};
+  std::mutex mutex_;
+  Arrived arrived_;
 };
+
+/**
+ * @brief How a concluded game ended: the winner and the banked points
+ */
+std::string describeConclusion(const game_boundary::Views& views) {
+  std::string text = "The game concluded: " +
+                     (views.game.result->winner ? *views.game.result->winner + " won" : std::string{"a draw"});
+  for (const auto& [player, score] : views.game.players) {
+    text += ", " + player + " banked " + std::to_string(score.banked);
+  }
+  return text;
+}
 
 /**
  * @brief How far a phone's reading is off, as one answer to a probe shows it
@@ -236,46 +290,68 @@ std::string describe(const FiringLateness& lateness) {
 }
 
 /**
+ * @brief The host's log file: takes whole lines from any thread
+ */
+class LogFile {
+ public:
+  explicit LogFile(const std::filesystem::path& path) : file_{path} {}
+
+  bool isOpen() const { return file_.is_open(); }
+
+  void writeLine(const std::string& line) {
+    const std::lock_guard<std::mutex> lock{mutex_};
+    file_ << line << std::endl;
+  }
+
+ private:
+  std::mutex mutex_;
+  std::ofstream file_;
+};
+
+/**
  * @brief Logs what changed at the host since it looked last
  */
 class HostLogger {
  public:
-  explicit HostLogger(const WebSocketHost& host) : host_{host} {}
+  HostLogger(const WebSocketHost& host, LogFile& log) : host_{host}, log_{log} {}
 
   void logChanges() {
     for (const PlayerId& player : host_.playersWhosePhoneConnected()) {
       if (connected_.insert(player).second) {
-        std::cout << "The phone of " << player << " connected" << std::endl;
+        log_.writeLine("The phone of " + player + " connected");
       }
     }
     if (!started_ && host_.startedAt()) {
       started_ = true;
-      std::cout << "The game started" << std::endl;
+      log_.writeLine("The game started");
     }
     for (const auto& [player, log] : host_.linkLogs()) {
       if (log.failure && failed_.insert(player).second) {
-        std::cout << "The link to " << player << "'s phone failed: " << *log.failure << std::endl;
+        log_.writeLine("The link to " + player + "'s phone failed: " + *log.failure);
       }
     }
     const std::vector<FiringLateness> step_lateness = host_.stepLateness();
     for (; firings_looked_at_ < step_lateness.size(); ++firings_looked_at_) {
       if (step_lateness[firings_looked_at_].late_by >= LOGGED_STEP_LATENESS) {
-        std::cout << describe(step_lateness[firings_looked_at_]) << std::endl;
+        log_.writeLine(describe(step_lateness[firings_looked_at_]));
       }
     }
     for (const auto& [player, log] : host_.clockProbeLogs()) {
       std::size_t& logged = offsets_logged_[player];
       for (; logged < log.measured_offsets.size(); ++logged) {
-        std::cout << describe(player, log.measured_offsets[logged]) << std::endl;
+        log_.writeLine(describe(player, log.measured_offsets[logged]));
       }
       if (log.failure && probes_ended_.insert(player).second) {
-        std::cout << "The clock probes of " << player << "'s phone ended: " << *log.failure << std::endl;
+        log_.writeLine("The clock probes of " + player + "'s phone ended: " + *log.failure);
       }
     }
   }
 
+  void logConclusion(const game_boundary::Views& views) { log_.writeLine(describeConclusion(views)); }
+
  private:
   const WebSocketHost& host_;
+  LogFile& log_;
   std::set<PlayerId> connected_;
   bool started_{false};
   std::set<PlayerId> failed_;
@@ -289,13 +365,21 @@ class HostLogger {
 int main(int argc, char** argv) {
   const std::optional<Options> options = parseOptions(argc, argv);
   if (!options) {
-    std::cerr << "Usage: orbital_host [--port <port>] [--page <directory>]" << std::endl;
+    std::cerr << "Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]" << std::endl;
     return 2;
   }
   if (options->page_directory && !std::filesystem::is_regular_file(*options->page_directory / "index.html")) {
     std::cerr << "The page directory " << *options->page_directory << " holds no index.html" << std::endl;
     return 2;
   }
+  LogFile log{options->log_path};
+  if (!log.isOpen()) {
+    std::cerr << "The log file " << options->log_path << " cannot be written" << std::endl;
+    return 2;
+  }
+  const std::string log_path = std::filesystem::absolute(options->log_path).string();
+
+  snake::orbital::websocket::routeLibraryLog([&log](const std::string& line) { log.writeLine(line); });
 
   std::mt19937 engine{std::random_device{}()};
   RandomIntGeneratorFn random_int_fn = [&engine](int min, int max) {
@@ -303,7 +387,7 @@ int main(int argc, char** argv) {
   };
   const std::vector<PlayerId> players{PLAYER_A, PLAYER_B};
 
-  LoggingSharedScreen shared_screen;
+  HandingOverSharedScreen shared_screen;
   std::optional<WebSocketHost> host;
   try {
     host.emplace(shared_screen,
@@ -316,23 +400,70 @@ int main(int argc, char** argv) {
     std::cerr << "The host cannot accept connections on port " << options->port << ": " << error.what() << std::endl;
     return 1;
   }
-  // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs
+  // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs. The screen takes the first one
+  // while it runs and raises it again here once it closed.
   std::signal(SIGINT, [](int /* signal */) {
     interrupted = 1;
     std::signal(SIGINT, SIG_DFL);
   });
 
-  printAddresses(players, host->port(), options->page_directory.has_value());
+  std::vector<std::string> lines_before_game = addressLines(players, host->port(), options->page_directory.has_value());
+  lines_before_game.emplace_back("");
+  lines_before_game.push_back("The host logs to " + log_path);
 
-  HostLogger logger{*host};
-  while (interrupted == 0 && !shared_screen.gameConcluded()) {
-    logger.logChanges();
-    std::this_thread::sleep_for(LOG_INTERVAL);
+  HostLogger logger{*host, log};
+  std::shared_ptr<const game_boundary::Views> views;
+  orbital_handover_flashes::HandoverFlashes flashes;
+  std::optional<std::chrono::steady_clock::time_point> concluded_at;
+  std::chrono::steady_clock::time_point next_log_at = std::chrono::steady_clock::now();
+  {
+    const snake::NulDroppingCout nul_dropping_cout;  // Outlives the screen, which writes on teardown too
+    auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
+    auto component =
+        ftxui::CatchEvent(ftxui::Renderer([&] {
+                            if (!views) {
+                              return orbital_view::drawBeforeGame(lines_before_game, KEY_HELP);
+                            }
+                            return orbital_view::draw(
+                                orbital_frame::build(*views, orbital_handover_flashes::bonusesOf(flashes)), KEY_HELP);
+                          }),
+                          [&](const ftxui::Event& event) {
+                            if (event == ftxui::Event::Escape) {
+                              screen.Exit();
+                              return true;
+                            }
+                            return false;
+                          });
+
+    ftxui::Loop loop{&screen, component};
+    while (interrupted == 0 && !loop.HasQuitted()) {
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= next_log_at) {
+        logger.logChanges();
+        next_log_at = now + LOG_INTERVAL;
+      }
+      HandingOverSharedScreen::Arrived arrived = shared_screen.takeArrived();
+      if (arrived.views) {
+        views = std::move(arrived.views);
+      }
+      flashes = orbital_handover_flashes::dropGoneOut(
+          orbital_handover_flashes::lightUp(std::move(flashes), arrived.granted, now), now);
+      if (views && views->game.result && !concluded_at) {
+        concluded_at = now;
+        logger.logConclusion(*views);
+      }
+
+      screen.PostEvent(ftxui::Event::Custom);  // Redraw even without keys
+      loop.RunOnce();                          // Handles the pending keys, then draws
+      std::this_thread::sleep_for(FRAME_INTERVAL);
+    }
   }
-  if (shared_screen.gameConcluded()) {
-    std::this_thread::sleep_for(LAST_MESSAGES_TIME);
+
+  if (concluded_at) {
+    std::this_thread::sleep_until(*concluded_at + LAST_MESSAGES_TIME);
   }
   logger.logChanges();
   host->stop();
+  std::cout << "The host logged to " << log_path << std::endl;
   return 0;
 }
