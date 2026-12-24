@@ -97,6 +97,34 @@ tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          #
 - Details and limits: `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
+## Exploration spans
+
+Trace code exploration as spans in your visible text. One span covers one question you search or read code to answer,
+including follow-up searches and subagents you delegate it to. Understanding code before you change it is exploration;
+reopening lines you already understand to edit them is not. In a review, the changed code needs no span, but reading
+around it does.
+
+- **Begin** in the message that makes the first search or read:
+  `SPAN begin e1 | goal: <the question the code must answer> | for: <the decision or change that depends on it>`
+- **End**, answered or not, when you move on: at the latest before your next edit or the end of your turn:
+  `SPAN end e1 | outcome: satisfied / partial / unsatisfied | open: <parts of the goal still open, or none> | friction: <what was hard to find or took extra searches, or none>`
+
+IDs count up within the session. `satisfied` means that code you read answers the whole goal.
+
+## Session log
+
+Log these moments in your visible text as they happen, before your next action. Write `unknown` where you would
+have to guess.
+
+- **Decision**, for every choice a later reader of the code or plan would ask "why?" about:
+  `LOG decision | chose: … | rejected: <option: why>; … | because: … | revisit if: …`
+- **Correction**, for every user message that corrects your work or an assumption:
+  `LOG correction | wrong: … | root cause: missing rule / broken rule / missed context / misread request / wrong reasoning / changed requirement | prevented by: <rule, file or check>`
+- **Dead end**, for every approach you abandon after editing or running code for it:
+  `LOG dead end | tried: … | evidence: <error, test or measurement> | retry if: …`
+
+Before your final message, check that every correction and dead end in this turn has its line.
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
