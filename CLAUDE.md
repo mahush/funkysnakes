@@ -97,6 +97,20 @@ tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          #
 - Details and limits: `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
+## Exploration spans
+
+Trace code exploration as spans in your visible text. One span covers one question you search or read code to answer,
+including follow-up searches and subagents you delegate it to. Understanding code before you change it is exploration;
+reopening lines you already understand to edit them is not. In a review, the changed code needs no span, but reading
+around it does.
+
+- **Begin** in the message that makes the first search or read:
+  `SPAN begin e1 | goal: <the question the code must answer> | for: <the decision or change that depends on it>`
+- **End**, answered or not, when you move on: at the latest before your next edit or the end of your turn:
+  `SPAN end e1 | outcome: satisfied / partial / unsatisfied | open: <parts of the goal still open, or none> | friction: <what was hard to find or took extra searches, or none>`
+
+IDs count up within the session. `satisfied` means that code you read answers the whole goal.
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
