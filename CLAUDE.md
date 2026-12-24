@@ -111,6 +111,20 @@ around it does.
 
 IDs count up within the session. `satisfied` means that code you read answers the whole goal.
 
+## Session log
+
+Log these moments in your visible text as they happen, before your next action. Write `unknown` where you would
+have to guess.
+
+- **Decision**, for every choice a later reader of the code or plan would ask "why?" about:
+  `LOG decision | chose: … | rejected: <option: why>; … | because: … | revisit if: …`
+- **Correction**, for every user message that corrects your work or an assumption:
+  `LOG correction | wrong: … | root cause: missing rule / broken rule / missed context / misread request / wrong reasoning / changed requirement | prevented by: <rule, file or check>`
+- **Dead end**, for every approach you abandon after editing or running code for it:
+  `LOG dead end | tried: … | evidence: <error, test or measurement> | retry if: …`
+
+Before your final message, check that every correction and dead end in this turn has its line.
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
