@@ -15,10 +15,10 @@ Builds on ideas from:
 Record the **ubiquitous language** a codebase already speaks, at the domain and the technical level. Run unattended:
 record what the code shows, and turn every decision that is the developer's into an open question with a recommendation.
 
-The output is `GLOSSARY.md` at the repository root and one line pointing to it in the agent instructions (`CLAUDE.md` or
-`AGENTS.md`); code and comments stay as they are. Cover the whole codebase unless the caller names an area. If a
-`GLOSSARY.md` exists, add the terms it lacks, keep its entries and layout as they are, and record where the code
-contradicts one as an open question.
+The output is `GLOSSARY.md` at the repository root and one line in the agent instructions (`CLAUDE.md` or `AGENTS.md`)
+pointing to it and to this folder's `glossary.py`, which looks up and adds terms; code and comments stay as they are.
+Cover the whole codebase unless the caller names an area. If a `GLOSSARY.md` exists, add the terms it lacks, keep its
+entries and layout as they are, and record where the code contradicts one as an open question.
 
 ## Steps
 
