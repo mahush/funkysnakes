@@ -1,5 +1,14 @@
 # funkysnakes navigation
 
+## Glossary
+
+`GLOSSARY.md` says what the words mean, not who decides. Query it from the repository root:
+
+```bash
+python3 .claude/skills/glossary-bootstrap/glossary.py names Domain        # the domain terms, by topic
+python3 .claude/skills/glossary-bootstrap/glossary.py lookup <term> ...   # also ESA terms, identifiers and words to avoid
+```
+
 ## Owner statements and structure
 
 The ESA model answers from the code (setup once: `tools/esa_model/README.md`). Run from the repository root:

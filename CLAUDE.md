@@ -97,6 +97,20 @@ tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          #
 - Details and limits: `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
+## Vocabulary
+
+Use the project's terms as `GLOSSARY.md` defines them, in code, comments, commits and answers; a term with an `_Open_`
+line is not settled yet. **Domain** terms say what the games mean, **technical** terms how the project realizes them;
+name a rule of the game in domain terms only. The file is long, so query it with
+`python3 .claude/skills/glossary-bootstrap/glossary.py`:
+
+- **A word or identifier you meet:** `lookup <term> ...`
+- **Before naming something new:** `names Domain` or `names Technical` lists the terms of a level. If none
+  clearly fits, ask the `terminologist` agent and look up the term it answers with. Spawn it once per session, under that
+  name, and send it later questions with `SendMessage`, also after it has finished; tell it which terms were added since.
+- **An owner** (an Authority or a Policy): not in the glossary; `esa-explore` finds it and what it decides.
+- **A concept without a term:** propose an entry to the developer and, once approved, `add` it (see `add --help`).
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
