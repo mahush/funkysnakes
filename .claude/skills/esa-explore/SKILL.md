@@ -12,19 +12,19 @@ contract names. Use both after reading the owner statements, not instead of them
 
 ## Terms
 
-The ESA terms used here (owner, Domain Authority and Policy, public contract, semantic artifact, establishing a fact)
-are defined in the Basic Memory note **FunkyPosts Blog Glossary** (project `mattimemory2026/personal`,
-`Coding/funkyposts/Blog/FunkyPosts Blog Glossary.md`). Read it with `bm_read` before step 1 unless it is already in
-context.
+The repository's glossary, if the navigation names one, defines the ESA terms used here (owner, Domain Authority and
+Policy, public contract, semantic artifact, fact): look up those you need. Without one, read the Basic Memory note
+**FunkyPosts Blog Glossary** (project `mattimemory2026/personal`,
+`Coding/funkyposts/Blog/FunkyPosts Blog Glossary.md`) with `bm_read` before step 1.
 
 ## Procedure
 
 1. **Navigation.** Read the repository's navigation: [navigation.md](navigation.md) for funkysnakes; in another
    repository, the ESA section of its CLAUDE.md or README. It names the statement listing and, where the repository
    has them, the structural queries this procedure uses.
-2. **Concern and scope.** Restate the question in domain terms and name the scope it belongs to. Decide domain or
-   platform: would the question still make sense with the whole product in one process? If not, it is a platform
-   question.
+2. **Concern and scope.** Restate the question in the domain terms of the repository's glossary, if the navigation
+   names one, and name the scope it belongs to. Decide domain or platform: would the question still make sense with the
+   whole product in one process? If not, it is a platform question.
 3. **Candidates.** Run the statement listing. Pick the candidate owners from these statements, not from grep hits for
    the question's words. A name in the question that matches no owner may be stale or colloquial: map it to the owners
    whose statements cover the concern, and say so. For a name that looks like an owner's, `git log --oneline -S
@@ -79,6 +79,7 @@ Quote the owners' rule statements briefly where they settle a point.
 - **No owner fits:** the question may lie outside the modeled scopes, such as presentation only. Say so, then search,
   and label the result as outside the owners.
 - **Two owners state the same rule:** report both locations; do not pick one.
+- **Glossary and owner disagree:** report both. A definition says what a word means; the rule is the owner's.
 - **Comment and code disagree:** report both; what runs is the code with its tests. Do not decide which is intended.
 - **No structural queries:** the repository has none, or their setup is missing. Use the statement listing and the
   headers' "out of scope" statements, and say that the relations were not derived from the code.
