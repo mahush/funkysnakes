@@ -155,6 +155,7 @@ work, none.
 | `glossary` | understanding a project term or concept, naming a new one, or changing `GLOSSARY.md` |
 | `esa-explore` | answering how, when or why the game behaves as it does, or where a behavior is decided, before any broad search |
 | `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
+| `esa-comments` | writing, changing or reviewing code in `semantic_artifacts/` or `realizations/` |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
 | `stratified-design` (user level) | deciding where behavior belongs, what to extract or what an interface hides, in any code including `tools/`, and reviewing that structure |
 
