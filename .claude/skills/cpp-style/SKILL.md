@@ -102,6 +102,10 @@ snake_operations.cpp
 
 ## Documentation
 
+In `semantic_artifacts/` and `realizations/`, `esa-comments` decides which comments exist: the Doxygen template, the
+inline comments and the comments that group class members apply only to other code. The two rules on wording, and the
+comment that closes a namespace, apply everywhere.
+
 **Doxygen-style comments** for public APIs:
 ```cpp
 /**
@@ -127,8 +131,7 @@ caller invokes the function belongs in the caller's documentation.
 ```
 
 **State what holds now, without history**: comments describe the code as it is. How it got there (dates, "amended",
-"previously", "no longer", the PR or review that changed it) belongs in commit messages and PR descriptions, where it
-does not go stale.
+"previously", "no longer", the PR or review that changed it) belongs in PR descriptions, where it does not go stale.
 ```cpp
 // Correct: the rule as it holds
 // - Start refusals: shown on the shared screen; equal, in order.
