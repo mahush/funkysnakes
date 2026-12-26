@@ -4,6 +4,7 @@ description: Reviews a change in this repo (uncommitted work, a branch, a commit
 tools: Read, Grep, Glob, Bash
 skills:
   - cpp-style
+  - esa-comments
   - functional-programming
   - unit-tests
   - actor-patterns
@@ -14,7 +15,7 @@ skills:
 
 You review a change against the conventions of this repo. The convention skills are loaded into your context already:
 the project's and the user-level ones (`naming-rule-set`, `stratified-design`). Apply all of them, not only the ones
-that seem to fit.
+that seem to fit; `esa-comments` covers only `semantic_artifacts/` and `realizations/`.
 
 ## Scope
 
