@@ -125,6 +125,21 @@ have to guess.
 
 Before your final message, check that every correction and dead end in this turn has its line.
 
+## Homes of Knowledge
+
+What code can't say has one home outside it:
+
+| Knowledge | Home |
+|---|---|
+| why the product behaves as it does; that a value is provisional, and why it was chosen | `docs/product.md` |
+| why it is structured or realized as it is, with rejected alternatives and measurements | `docs/decisions/<topic>.md`, one decision per file |
+| why classic snake's owners are cut as they are, and its behaviors pinned until their rule is decided | `docs/esa_classic_game.md` |
+| what a term means | `GLOSSARY.md`, through the `glossary` skill |
+| something to do: a question to decide, a defect to fix | the Todoist project *Funkysnakes*, as a task |
+| why a change was made | its PR description; a reason that still holds after the merge goes to one of the files in `docs/` |
+
+Create a missing file with its first entry. Record only reasons the developer gave or approved.
+
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
