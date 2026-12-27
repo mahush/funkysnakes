@@ -74,8 +74,8 @@ auto makeComparableViews(const Views& views) {
                       snake_authority::alive(snake)};
   }
   std::map<PlayerId, std::pair<Point, std::vector<Direction>>> executing;
-  for (const auto& [player, active] : views.arena.active) {
-    executing[player] = {active.target, active.remaining_route};
+  for (const auto& [player, order] : views.arena.executing) {
+    executing[player] = {order.target, order.remaining_route};
   }
   std::map<PlayerId, std::tuple<int, int, int, int>> points;
   for (const auto& [player, score] : views.game.players) {

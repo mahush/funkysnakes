@@ -46,7 +46,7 @@ namespace arena_authority {
 /**
  * @brief The order a snake currently executes
  */
-struct ActiveOrder {
+struct ExecutingOrder {
   OrderNumber id;
   Point target;
   std::vector<Direction> remaining_route;  // Moves still to take, one per step
@@ -78,10 +78,10 @@ class State {
   Board board_;
   PerPlayerSnakes snakes_;
   FoodPositions food_;
-  food_identity_authority::State food_ids_;  // Which food is known by which id
-  std::map<PlayerId, ActiveOrder> active_;   // Executing order per snake
-  StepId step_{0};                           // Last completed step
-  bool ended_{false};                        // Execution of the round has ended
+  food_identity_authority::State food_ids_;       // Which food is known by which id
+  std::map<PlayerId, ExecutingOrder> executing_;  // Per snake
+  StepId step_{0};                                // Last completed step
+  bool ended_{false};                             // Execution of the round has ended
 
   // Construction
   friend State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup);
@@ -250,7 +250,7 @@ struct View {
   Board board;
   PerPlayerSnakes snakes;
   Foods food;  // In placement order
-  std::map<PlayerId, ActiveOrder> active;
+  std::map<PlayerId, ExecutingOrder> executing;
   StepId step;
   bool ended;
 };

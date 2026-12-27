@@ -113,10 +113,10 @@ state = over_snakes_scores_and_pending_directions(
 returns the successor, together with any outputs it produced; read-only complex inputs stay `const&`.
 ```cpp
 // Correct: the mutation is visible in the result
-std::tuple<ActiveOrders, PerPlayerDirection> takeNextMoves(ActiveOrders active);
+std::tuple<ExecutingOrders, PerPlayerDirection> takeNextMoves(ExecutingOrders executing);
 
 // Incorrect: hidden mutation through the parameter
-PerPlayerDirection takeNextMoves(ActiveOrders& active);  // ❌
+PerPlayerDirection takeNextMoves(ExecutingOrders& executing);  // ❌
 ```
 Mutating a function-owned local value and loop references inside a function are fine. Actor shells, which persist
 state by design, are not covered by this rule.

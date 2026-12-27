@@ -52,8 +52,8 @@ auto viewedOutcome(const Views& views) {
     heads[player] = snake_authority::head(snake);
   }
   std::map<PlayerId, Point> targets;
-  for (const auto& [player, active] : views.arena.active) {
-    targets[player] = active.target;
+  for (const auto& [player, order] : views.arena.executing) {
+    targets[player] = order.target;
   }
   std::map<PlayerId, std::pair<int, int>> points;
   for (const auto& [player, score] : views.game.players) {
@@ -272,8 +272,8 @@ class OrbitalGameDomainApplication : public ::testing::Test {
    * @brief The order the player's snake executes, as the Arena view shows it
    */
   std::optional<OrderNumber> executingOrderOf(const PlayerId& player) const {
-    if (auto active = arena().active.find(player); active != arena().active.end()) {
-      return active->second.id;
+    if (auto executing = arena().executing.find(player); executing != arena().executing.end()) {
+      return executing->second.id;
     }
     return std::nullopt;
   }
@@ -802,7 +802,7 @@ TEST_F(OrbitalGameDomainApplication, EndsExecutingAndCancelsWaitingOrdersAtConcl
   EXPECT_EQ(endingOf(PLAYER_A, f), EndReason::ROUND_ENDED);
   EXPECT_FALSE(selectedOrderOf(PLAYER_A).has_value());
   EXPECT_FALSE(isTransmitted(PLAYER_A, g));
-  EXPECT_TRUE(arena().active.empty());
+  EXPECT_TRUE(arena().executing.empty());
 }
 
 TEST_F(OrbitalGameDomainApplication, RejectsSubmissionBeforeStart) {
