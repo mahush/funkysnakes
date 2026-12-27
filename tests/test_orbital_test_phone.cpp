@@ -72,17 +72,17 @@ TEST_F(TestPhoneTest, LearnsOfStartAnotherPhoneMade) {
   EXPECT_EQ(player_b_.food_views.size(), 1U);
 }
 
-TEST_F(TestPhoneTest, TellsPlayerOfRefusedStart) {
+TEST_F(TestPhoneTest, TellsPlayerOfRejectedStart) {
   // Given: Player A started the game
   phone_a_.start(ROUND);
   ASSERT_TRUE(comesTrue([this] { return host_.startedAt().has_value(); }));
 
-  // When: Player B starts it too, and hears of the first start and of the refusal
+  // When: Player B starts it too, and hears of the first start and of the rejection
   phone_b_.start(ROUND);
   ASSERT_TRUE(comesTrue([this] { return phone_b_.linkLog().received.size() >= 2U; }));
   stop();
 
-  // Then: Player B was told that the start was refused
+  // Then: Player B was told that the start was rejected
   EXPECT_EQ(player_b_.start_rejections.size(), 1U);
 }
 

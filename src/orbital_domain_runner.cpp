@@ -94,7 +94,7 @@ struct TraceNames {
   OrderNames orders;
 };
 
-// The side of each player in the runner: prints the refused starts and submissions it learns of; only A starts and
+// The side of each player in the runner: prints the rejected starts and submissions it learns of; only A starts and
 // submits
 class PrintingPlayers : public game_boundary::PlayersEndOutbound {
  public:

@@ -193,8 +193,8 @@ TEST_F(PlatformApplicationTest, StartsGameWhenStartReachesHost) {
   EXPECT_EQ(std::get<GameStarted>(starts[1].message).t0, T0 + milliseconds{30});
 }
 
-/// @brief A refused start is its player's outcome, which reaches the player's side over the link to its phone
-TEST_F(PlatformApplicationTest, ReportsRefusedStartAtStartingPlayersPhone) {
+/// @brief A rejected start is its player's outcome, which reaches the player's side over the link to its phone
+TEST_F(PlatformApplicationTest, ReportsRejectedStartAtStartingPlayersPhone) {
   // Given: the game started, and only what follows is observed
   startGame();
   shared_screen_.clear();
@@ -204,7 +204,7 @@ TEST_F(PlatformApplicationTest, ReportsRefusedStartAtStartingPlayersPhone) {
   deliverSent();
   deliverSent();
 
-  // Then: B's side learns that the start was refused, and A's side learns nothing of it
+  // Then: B's side learns that the start was rejected, and A's side learns nothing of it
   ASSERT_EQ(player_b_.start_rejections.size(), 1U);
   EXPECT_EQ(player_b_.start_rejections.front().player, PLAYER_B);
   EXPECT_TRUE(player_a_.start_rejections.empty());
@@ -310,7 +310,7 @@ TEST_F(PlatformApplicationTest, ReceivesTransmissionRecordThatReachesHost) {
   const Record& record = application_.record();
   ASSERT_EQ(record.receipts.size(), 1U);
   EXPECT_EQ(record.receipts.front().transmitted.player, PLAYER_A);
-  EXPECT_FALSE(record.receipts.front().refusal.has_value());
+  EXPECT_FALSE(record.receipts.front().rejection.has_value());
 }
 
 /// @brief A phone admits by the phase its own link told it of, so the conclusion closes only the phone it reached

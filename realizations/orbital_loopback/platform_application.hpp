@@ -117,7 +117,7 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
 
   /**
    * @brief A link message arrived at its end: the host for a device's start or record, the phone for the start of the
-   *        game, its player's refused start or the conclusion
+   *        game, its player's rejected start or the conclusion
    *
    * A start that reaches the host starts the game at the host game clock (HostComposition::start).
    *

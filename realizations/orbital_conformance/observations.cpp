@@ -79,15 +79,15 @@ const char* submissionRejectionText(game_boundary::SubmissionRejectionReason rea
   return "?";
 }
 
-std::string refusalText(const std::optional<reception::Refusal>& refusal) {
-  if (!refusal) {
+std::string receptionText(const std::optional<reception::Rejection>& rejection) {
+  if (!rejection) {
     return "received";
   }
-  switch (*refusal) {
-    case reception::Refusal::ROUND_NOT_STARTED:
-      return "refused, round not started";
-    case reception::Refusal::ROUND_CONCLUDED:
-      return "refused, round concluded";
+  switch (*rejection) {
+    case reception::Rejection::ROUND_NOT_STARTED:
+      return "rejected, round not started";
+    case reception::Rejection::ROUND_CONCLUDED:
+      return "rejected, round concluded";
   }
   return "?";
 }
@@ -249,11 +249,11 @@ std::string describe(const game_boundary::FoodView& view) {
 }
 
 std::string describe(const placements::SubmissionReceipt& receipt) {
-  return describe(receipt.submitted) + ": " + refusalText(receipt.refusal);
+  return describe(receipt.submitted) + ": " + receptionText(receipt.rejection);
 }
 
 std::string describe(const placements::TransmissionReceipt& receipt) {
-  std::string text = describe(receipt.transmitted) + ": " + refusalText(receipt.refusal);
+  std::string text = describe(receipt.transmitted) + ": " + receptionText(receipt.rejection);
   for (const round_authority::HandoverGranted& handover : receipt.handovers) {
     text += ", " + describe(handover);
   }

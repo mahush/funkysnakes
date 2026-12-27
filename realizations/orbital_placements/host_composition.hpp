@@ -27,14 +27,14 @@ namespace placements {
  */
 struct TransmissionReceipt {
   OrderTransmitted transmitted;
-  std::optional<platform::phone_fact_reception_authority::Refusal> refusal;  // Empty if it was received
+  std::optional<platform::phone_fact_reception_authority::Rejection> rejection;  // Empty if it was received
   // Handovers the Round Authority counted on learning it, which it does only for a received transmission; none under
   // the admitted input, where a transmission is learned before the step that activates its order, so its handovers come
   // with that step's report
   std::vector<round_authority::HandoverGranted> handovers;
 
   bool operator==(const TransmissionReceipt& other) const noexcept {
-    return transmitted == other.transmitted && refusal == other.refusal && handovers == other.handovers;
+    return transmitted == other.transmitted && rejection == other.rejection && handovers == other.handovers;
   }
 };
 
@@ -43,10 +43,10 @@ struct TransmissionReceipt {
  */
 struct SubmissionReceipt {
   OrderSubmitted submitted;
-  std::optional<platform::phone_fact_reception_authority::Refusal> refusal;  // Empty if it was received
+  std::optional<platform::phone_fact_reception_authority::Rejection> rejection;  // Empty if it was received
 
   bool operator==(const SubmissionReceipt& other) const noexcept {
-    return submitted == other.submitted && refusal == other.refusal;
+    return submitted == other.submitted && rejection == other.rejection;
   }
 };
 
@@ -73,7 +73,7 @@ struct Record {
  * screen shows it once received.
  *
  * - start: as the Admission Policy admits it, the owners start their round and every device learns that the game
- *   started; a refused start is told to the starting player's device.
+ *   started; a rejected start is told to the starting player's device.
  * - A forwarded record takes effect as the Phone Fact Reception Authority receives it; its receipt is recorded, and a
  *   received record is shown on the shared screen.
  * - A received submission record shows the order in the selection view.
@@ -99,7 +99,7 @@ class HostComposition {
  public:
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
-   * @param phones The players' devices, told of the start, their player's refused start and handover prospect, the
+   * @param phones The players' devices, told of the start, their player's rejected start and handover prospect, the
    *               food view and the conclusion; must outlive the composition, their callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
@@ -117,7 +117,7 @@ class HostComposition {
   /**
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
-   * Admitted as the Admission Policy decides: only before a game has started. A refused start leaves the game
+   * Admitted as the Admission Policy decides: only before a game has started. A rejected start leaves the game
    * unchanged: the starting player's device is told of it as StartRejected, after the shared screen showed the views of
    * the game that already started; no other device is told.
    *

@@ -23,7 +23,7 @@ namespace placement_link {
  * A placement link connects two placements of one realization. It carries what the canonical composition passes
  * directly: the device forwards its player's start and what its player's Order Selection Authority published, and the
  * host tells the device that the game started, with its player's handover prospect and the food view then, that its
- * player's start was refused, its player's handover prospect whenever the Round Authority's answer changes, the food
+ * player's start was rejected, its player's handover prospect whenever the Round Authority's answer changes, the food
  * view whenever the food the Arena Authority knows by id changes, and that the Round Authority concluded the game. It
  * is not a system boundary: both ends belong to the same Domain System, and the players reach the game through the
  * Domain System Boundary only.
@@ -99,7 +99,7 @@ class HostToPhone {
   virtual void gameStarted(const GameStarted& started) = 0;
 
   /**
-   * @brief The start of the device's player was refused
+   * @brief The start of the device's player was rejected
    */
   virtual void startRejected(const game_boundary::StartRejected& rejected) = 0;
 

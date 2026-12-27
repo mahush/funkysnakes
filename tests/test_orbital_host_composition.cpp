@@ -28,7 +28,7 @@ using game_boundary::Start;
 using placement_link::GameStarted;
 using platform::phone_fact_reception_authority::DiscardedTransmission;
 using platform::phone_fact_reception_authority::LateTransmission;
-using platform::phone_fact_reception_authority::Refusal;
+using platform::phone_fact_reception_authority::Rejection;
 using platform::phone_fact_reception_authority::SupersededTransmission;
 using round_authority::HandoverProspect;
 using std::chrono::milliseconds;
@@ -165,8 +165,8 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfStartAfterItsViews) {
   EXPECT_EQ(phone_b_.starts.size(), 1U);
 }
 
-/// @brief A refused start is its player's outcome; the shared screen keeps showing the running game
-TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRefusedStart) {
+/// @brief A rejected start is its player's outcome; the shared screen keeps showing the running game
+TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRejectedStart) {
   // Given: the game started, and only what follows is observed
   startGame();
   shared_screen_.clear();
@@ -175,7 +175,7 @@ TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRefusedStart) {
   host_.start(Start{PLAYER_B, RoundId{2}}, T0 + milliseconds{500});
 
   // Then: the shared screen shows the views of the running game, then only B's device learns that its start was
-  // refused
+  // rejected
   EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated", "phoneB.startRejected"}));
   ASSERT_EQ(phone_b_.start_rejections.size(), 1U);
   EXPECT_EQ(phone_b_.start_rejections.front().player, PLAYER_B);
@@ -537,9 +537,9 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfSubmissionBeforeStart
   const OrderSubmitted submitted = makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 0);
   host_.forward(submitted);
 
-  // Then: its receipt is recorded with the refusal ROUND_NOT_STARTED, and nothing is reported
+  // Then: its receipt is recorded with the rejection ROUND_NOT_STARTED, and nothing is reported
   EXPECT_EQ(host_.record().submission_receipts,
-            (std::vector<SubmissionReceipt>{{submitted, Refusal::ROUND_NOT_STARTED}}));
+            (std::vector<SubmissionReceipt>{{submitted, Rejection::ROUND_NOT_STARTED}}));
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
@@ -553,12 +553,12 @@ TEST_F(HostCompositionTest, ShowsNoSubmissionArrivingAfterConclusion) {
   const OrderSubmitted submitted = makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, pacing_policy::LAST_STEP.value);
   host_.forward(submitted);
 
-  // Then: no selection is shown, not even on the shared screen, and its receipt is recorded with the refusal
+  // Then: no selection is shown, not even on the shared screen, and its receipt is recorded with the rejection
   //       ROUND_CONCLUDED
   EXPECT_TRUE(shared_screen_.views->selections.selections.empty());
   EXPECT_TRUE(shared_screen_.submitted.empty());
   EXPECT_EQ(host_.record().submission_receipts,
-            (std::vector<SubmissionReceipt>{{submitted, Refusal::ROUND_CONCLUDED}}));
+            (std::vector<SubmissionReceipt>{{submitted, Rejection::ROUND_CONCLUDED}}));
 }
 
 /// @section HostComposition::forward(OrderTransmitted)
@@ -617,9 +617,10 @@ TEST_F(HostCompositionTest, RecordsRoundConcludedReceiptAfterConclusion) {
       PLAYER_A, 1, Point{12, 8}, transmission_schedule_policy::opportunitiesOfRound().back().value);
   host_.forward(transmitted);
 
-  // Then: its receipt is recorded with the refusal ROUND_CONCLUDED, nothing waits, and the shared screen does not show
+  // Then: its receipt is recorded with the rejection ROUND_CONCLUDED, nothing waits, and the shared screen does not
+  // show
   //       the record
-  EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Refusal::ROUND_CONCLUDED, {}}}));
+  EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Rejection::ROUND_CONCLUDED, {}}}));
   EXPECT_TRUE(shared_screen_.views->transmitted.empty());
   EXPECT_TRUE(shared_screen_.transmitted.empty());
 }
@@ -630,8 +631,9 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfTransmissionBeforeSta
   const OrderTransmitted transmitted = makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1);
   host_.forward(transmitted);
 
-  // Then: its receipt is recorded with the refusal ROUND_NOT_STARTED, and nothing is reported
-  EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Refusal::ROUND_NOT_STARTED, {}}}));
+  // Then: its receipt is recorded with the rejection ROUND_NOT_STARTED, and nothing is reported
+  EXPECT_EQ(host_.record().receipts,
+            (std::vector<TransmissionReceipt>{{transmitted, Rejection::ROUND_NOT_STARTED, {}}}));
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 

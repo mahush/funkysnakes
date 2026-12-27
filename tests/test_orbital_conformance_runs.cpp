@@ -471,7 +471,7 @@ TEST(OrbitalConformanceRuns, ReplaysRunOfSameTimingWithDelayHook) {
 }
 
 /// @brief A submission record has no step to arrive by: one from just before the conclusion may arrive after it, is
-///        refused, and is set aside, as the conclusion clears the selection it would show in both runs
+///        rejected, and is set aside, as the conclusion clears the selection it would show in both runs
 TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; A taps 50 ms before the time limit, and
   //       every message takes 110 ms
@@ -872,10 +872,10 @@ TEST(OrbitalSimulatedLoopback, ReportsOtherFoodInFoodViewAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A refused start is the starting player's outcome; reported to another player's side, it diverges for both
-TEST(OrbitalSimulatedLoopback, ReportsStartRefusalOnWrongDeviceAsDivergence) {
-  // Given: an agreeing run of the handover chain, in which the reference refused a start of A and the realization
-  //        reported that refusal on B's device
+/// @brief A rejected start is the starting player's outcome; reported to another player's side, it diverges for both
+TEST(OrbitalSimulatedLoopback, ReportsStartRejectionOnWrongDeviceAsDivergence) {
+  // Given: an agreeing run of the handover chain, in which the reference rejected a start of A and the realization
+  //        reported that rejection on B's device
   const Inputs inputs = makeHandoverChain(3);
   Observations reference = playInDomainApplication(inputs);
   Observations realization = playInPlatformApplication(inputs, Timing{});
@@ -886,11 +886,11 @@ TEST(OrbitalSimulatedLoopback, ReportsStartRefusalOnWrongDeviceAsDivergence) {
   // When: they are compared
   const Comparison comparison = compare(reference, realization);
 
-  // Then: the start refusals of A and of B diverge, and nothing else
+  // Then: the start rejections of A and of B diverge, and nothing else
   EXPECT_EQ(comparison.divergences.size(), 2U) << joinedLines(comparison.divergences);
-  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start refusals, "} + PLAYER_A), 1U)
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start rejections, "} + PLAYER_A), 1U)
       << joinedLines(comparison.divergences);
-  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start refusals, "} + PLAYER_B), 1U)
+  EXPECT_EQ(countStartingWith(comparison.divergences, std::string{"start rejections, "} + PLAYER_B), 1U)
       << joinedLines(comparison.divergences);
 }
 

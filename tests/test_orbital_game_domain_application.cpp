@@ -345,7 +345,7 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWhileGameIsRunning) {
   // When: player B starts a game
   game_.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: B learns that the start was refused, and the shared screen shows the running game unchanged
+  // Then: B learns that the start was rejected, and the shared screen shows the running game unchanged
   ASSERT_EQ(player_b_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_b_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
@@ -365,7 +365,7 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartAfterConclusion) {
   // When: player A starts a game
   game_.start(app::Start{PLAYER_A, RoundId{2}});
 
-  // Then: A learns that the start was refused, and the shared screen shows the concluded game with its result
+  // Then: A learns that the start was rejected, and the shared screen shows the concluded game with its result
   ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);
   ASSERT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
@@ -591,7 +591,7 @@ TEST_F(OrbitalGameDomainApplication, DeniesHandoverButBanksPointsWhenSelectedSuc
   EXPECT_EQ(scoreOf(PLAYER_A).chain, 0);
 }
 
-/// @brief A refused order never executed, so the successor that follows it still hands over from F
+/// @brief A rejected order never executed, so the successor that follows it still hands over from F
 TEST_F(OrbitalGameDomainApplication, AwardsHandoverPastRejectedOrder) {
   // Given: F takes the long way round to (2,5) until 4600 ms; G, with a target outside the board, is submitted at
   //        600 ms, transmitted at 4200 ms and rejected at 4400 ms; H is submitted at 4400 ms while F still executes
@@ -828,12 +828,12 @@ TEST_F(OrbitalGameDomainApplication, RejectsSubmissionAfterConclusion) {
   EXPECT_EQ(std::get<SubmissionRejected>(player_a_.submissions.front()).reason, SubmissionRejectionReason::CONCLUDED);
 }
 
-/// @brief Both players share one end, so a refusal names whose submission it refuses
+/// @brief Both players share one end, so a rejection names whose submission it rejects
 TEST_F(OrbitalGameDomainApplication, NamesPlayerOfRejectedSubmission) {
   // When: player B submits an order before a game has started
   game_.submit(app::Submit{PLAYER_B, Point{3, 3}});
 
-  // Then: B's side learns the refusal, which names player B
+  // Then: B's side learns the rejection, which names player B
   ASSERT_EQ(player_b_.submissions.size(), 1U);
   EXPECT_EQ(std::get<SubmissionRejected>(player_b_.submissions.front()).player, PLAYER_B);
 }
@@ -1113,7 +1113,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAgainAfterItsReportFail
   EXPECT_THROW(app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({})), std::runtime_error);
   player_a.clear();
 
-  // When: B's start is refused, which changes nothing of A's
+  // When: B's start is rejected, which changes nothing of A's
   game.start(app::Start{PLAYER_B, RoundId{2}});
 
   // Then: A is shown the view from step 0 on, followed by the prospect and the food view the failed report did not
@@ -1271,8 +1271,8 @@ TEST_F(OrbitalGameDomainApplication, ShowsRecordsAndConclusionThePlayersLearn) {
 
 /// @subsection players' sides
 
-/// @brief A refused start is the starting player's outcome, which the shared screen does not show
-TEST_F(OrbitalGameDomainApplication, ReportsRefusedStartToStartingPlayersSideOnly) {
+/// @brief A rejected start is the starting player's outcome, which the shared screen does not show
+TEST_F(OrbitalGameDomainApplication, ReportsRejectedStartToStartingPlayersSideOnly) {
   // Given: a game started, and only what follows is observed
   start(makeLanes({}));
   player_a_.clear();
@@ -1281,7 +1281,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsRefusedStartToStartingPlayersSideOnl
   // When: player B starts a game
   game_.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: only B's side learns of the refusal
+  // Then: only B's side learns of the rejection
   EXPECT_EQ(player_b_.start_rejections.size(), 1U);
   EXPECT_TRUE(player_a_.calls.empty());
 }
@@ -1401,7 +1401,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsNoViewBeforeGameStarted) {
   // When: A submits before any game started
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
-  // Then: A's side learns only the refusal
+  // Then: A's side learns only the rejection
   EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome"}));
 }
 
@@ -1453,8 +1453,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAtEachOpportunityOfOneE
             (SelectionView{PLAYER_A, std::nullopt, StepId{21}, StepId{40}, milliseconds{200}}));
 }
 
-/// @brief A refused submission changes no selection, so the view stays as last reported
-TEST_F(OrbitalGameDomainApplication, ReportsNoSelectionViewForRefusedSubmission) {
+/// @brief A rejected submission changes no selection, so the view stays as last reported
+TEST_F(OrbitalGameDomainApplication, ReportsNoSelectionViewForRejectedSubmission) {
   // Given: the game is over, and only what follows is observed
   start(makeLanes({}));
   elapse(120000);
@@ -1463,7 +1463,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsNoSelectionViewForRefusedSubmission)
   // When: A submits an order
   game_.submit(app::Submit{PLAYER_A, Point{3, 3}});
 
-  // Then: A learns only the refusal
+  // Then: A learns only the rejection
   EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"submissionOutcome"}));
 }
 
@@ -1766,7 +1766,7 @@ TEST_F(OrbitalGameDomainApplication, RejectsStartWithSetupOnceAGameStarted) {
   // When: a game with another setup is started
   app::TestAccess::startWithSetup(game_, PLAYER_A, RoundSetup{RoundId{2}, makeLanes({}).layout, {}});
 
-  // Then: the starting player A learns that the start was refused, and the shared screen shows the concluded game
+  // Then: the starting player A learns that the start was rejected, and the shared screen shows the concluded game
   // where it ended
   ASSERT_EQ(player_a_.calls, (std::vector<std::string>{"startRejected"}));
   EXPECT_EQ(player_a_.start_rejections.front().reason, StartRejectionReason::ALREADY_STARTED);

@@ -33,7 +33,7 @@ namespace conformance {
  *
  * Players' end: a side per player in both runs; each player's side is compared with the same player's, whichever
  * player its facts name.
- * - Start refusals: equal, in order.
+ * - Start rejections: equal, in order.
  * - Submission outcomes: one per tap, equal; a tap the device accepted from step C on is set aside.
  * - Submission and transmission records: in one order across both kinds, equal; the device's from step C on are set
  *   aside.

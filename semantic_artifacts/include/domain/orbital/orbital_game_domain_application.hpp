@@ -131,7 +131,7 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   /**
    * @brief Begin the game with the start layout of the Board Setup Policy
    *
-   * Admitted as the Admission Policy decides: only before a game has started. A refused start
+   * Admitted as the Admission Policy decides: only before a game has started. A rejected start
    * leaves the game unchanged: the starting player's side learns it as StartRejected, and the shared
    * screen shows the views of the game that already started.
    *

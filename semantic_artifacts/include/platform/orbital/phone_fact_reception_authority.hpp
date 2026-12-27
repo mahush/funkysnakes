@@ -18,11 +18,11 @@ namespace phone_fact_reception_authority {
  * round wait for their step
  *
  * Platform Authority: where a phone's facts travel over a link, they can arrive early or late, also before the round
- * started or after it concluded. A fact takes effect only while the round runs; before and after, it is refused,
+ * started or after it concluded. A fact takes effect only while the round runs; before and after, it is rejected,
  * with the reason, and changes nothing. A received transmission waits, and its order is taken for the step it
  * takes part in, at most one order per player and step. Whether a transmission waits, takes part, also late, or is
  * superseded is the Transmission Participation Policy's answer. What differs from a transmission taking part in its
- * scheduled step is reported: as a deviation, or as a refusal.
+ * scheduled step is reported: as a deviation, or as a rejection.
  *
  * It relies on the Link Delivery Guarantee for a phone's facts, its submission and transmission records: those that
  * arrived are the beginning of what the phone sent, each once and in order; facts of different phones arrive in any
@@ -37,7 +37,7 @@ namespace phone_fact_reception_authority {
 /**
  * @brief Why a phone's fact that arrived takes no effect
  */
-enum class Refusal {
+enum class Rejection {
   ROUND_NOT_STARTED,  // The round has not started yet
   ROUND_CONCLUDED     // The round has concluded
 };
@@ -95,13 +95,13 @@ class State {
 
   // Transitions
   friend State startRound(State state);
-  friend std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted);
+  friend std::tuple<State, std::optional<Rejection>> receive(State state, const OrderTransmitted& transmitted);
   friend std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>>
   takeOrdersForStep(State state, StepId step);
   friend std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state);
 
   // Queries
-  friend std::optional<Refusal> receive(const State& state, const OrderSubmitted& submitted);
+  friend std::optional<Rejection> receive(const State& state, const OrderSubmitted& submitted);
   friend std::vector<OrderTransmitted> waiting(const State& state);
 };
 
@@ -144,7 +144,7 @@ State startRound(State state);
  * @param transmitted The transmission that arrived
  * @return Tuple of (updated state, why the transmission takes no effect, empty if it is received)
  */
-std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted);
+std::tuple<State, std::optional<Rejection>> receive(State state, const OrderTransmitted& transmitted);
 
 /**
  * @brief Take the orders that take part in a step that is about to run
@@ -193,7 +193,7 @@ std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state);
  * @param submitted The submission record that arrived
  * @return Why the record takes no effect, empty while the round runs
  */
-std::optional<Refusal> receive(const State& state, const OrderSubmitted& submitted);
+std::optional<Rejection> receive(const State& state, const OrderSubmitted& submitted);
 
 /**
  * @brief The received transmissions whose orders wait to be taken

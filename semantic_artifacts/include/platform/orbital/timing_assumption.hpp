@@ -18,7 +18,7 @@ namespace timing_assumption {
  * host's step loop runs each step late by less than a step interval.
  *
  * A violation has a defined outcome: a transmission that arrives after its step takes part late or is superseded
- * (Transmission Participation Policy), and one that arrives after the conclusion is refused (Phone Fact Reception
+ * (Transmission Participation Policy), and one that arrives after the conclusion is rejected (Phone Fact Reception
  * Authority). The game may then be another history than the Domain Application's, so a run is expected to give the
  * Domain Application's observations only under this assumption.
  *

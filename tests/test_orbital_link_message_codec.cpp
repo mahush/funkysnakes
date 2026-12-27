@@ -215,7 +215,7 @@ TEST(OrbitalLinkMessageCodec, EncodesGameStarted) {
 }
 
 TEST(OrbitalLinkMessageCodec, EncodesStartRejected) {
-  // When: A refused start is encoded
+  // When: A rejected start is encoded
   const std::string text = encode(StartRejected{PLAYER_A, StartRejectionReason::ALREADY_STARTED});
 
   // Then: The text names it and its fields
@@ -258,7 +258,7 @@ TEST(OrbitalLinkMessageCodec, EncodesSubmissionAccepted) {
 }
 
 TEST(OrbitalLinkMessageCodec, EncodesSubmissionRejected) {
-  // When: a submission refused after the conclusion is encoded
+  // When: a submission rejected after the conclusion is encoded
   const std::string text = encode(PhoneReport{SubmissionRejected{PLAYER_A, SubmissionRejectionReason::CONCLUDED}});
 
   // Then: the text names it, its player and its reason
@@ -330,11 +330,11 @@ TEST(OrbitalLinkMessageCodec, DecodesLateGameStartAsEncoded) {
 }
 
 TEST(OrbitalLinkMessageCodec, DecodesStartRejectedAsEncoded) {
-  // When: An encoded refused start is decoded
+  // When: An encoded rejected start is decoded
   const StartRejected decoded =
       decodedByPhone<StartRejected>(encode(StartRejected{PLAYER_B, StartRejectionReason::ALREADY_STARTED}));
 
-  // Then: It is the same refusal
+  // Then: It is the same rejection
   EXPECT_EQ(decoded.player, PLAYER_B);
   EXPECT_EQ(decoded.reason, StartRejectionReason::ALREADY_STARTED);
 }
