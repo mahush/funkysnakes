@@ -140,7 +140,7 @@ TEST(OrbitalRoundAuthority, AwardsNoPointsForCompletionAlone) {
   EXPECT_EQ(round_authority::view(state).players.at(PLAYER_A).banked, 0);
 }
 
-/// @brief A replacement's own points start fresh; the interrupted order's points do not move over
+/// @brief A newer order's own points start fresh; the interrupted order's points do not move over
 TEST(OrbitalRoundAuthority, KeepsHeldPointsPerOrder) {
   // Given: order F of A holds 10 points
   State state = step(runningRound(), 1, {}, {FoodCollected{PLAYER_A, Point{1, 1}, OrderNumber{1}}});

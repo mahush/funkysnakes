@@ -214,7 +214,7 @@ int main() {
                "then 4 s apart, shrinking to 0.6 s by the end of the game; there the selection is\n"
                "sent and activates at the next step. A sent order cannot be recalled.\n"
                "Food +10 during an order is held until the order completes, and is lost if a\n"
-               "replacement activates first; food without an order banks +5 at once.\n"
+               "newer order activates first; food without an order banks +5 at once.\n"
                "A successor chosen after its predecessor activated, sent at the first opportunity\n"
                "at or after the predecessor's completion and replacing no earlier selection, earns a\n"
                "handover bonus when it takes over, held like food until it completes: +10 for the\n"

@@ -52,7 +52,7 @@ struct Derivation {
 // An order activating over an executing one interrupts it, so it has no completed predecessor; otherwise its
 // predecessor is the order that executed last
 std::optional<Execution> predecessorOf(const Derivation& derivation, const OrderActivated& activated) {
-  if (activated.replaced) {
+  if (activated.interrupted) {
     return std::nullopt;
   }
   return derivation.last_execution;

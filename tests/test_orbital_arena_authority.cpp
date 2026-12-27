@@ -319,10 +319,10 @@ TEST(OrbitalArenaAuthority, CompletesOrderAtTargetWithoutFood) {
   EXPECT_EQ(next_events, (ArenaEvents{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::COMPLETED, std::nullopt}}));
 }
 
-/// @subsection replacement
+/// @subsection interruption
 
-/// @brief A replacement does not wait for the executing order's destination
-TEST(OrbitalArenaAuthority, InterruptsExecutingOrderWithReplacement) {
+/// @brief A newer order does not wait for the executing order's destination
+TEST(OrbitalArenaAuthority, InterruptsExecutingOrderWithNewerOne) {
   // Given: F to (12,5) executes
   auto [state, outcomes, events] = arena_authority::tick(
       makeNoRandom(), makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 3}, {}), {orderOfA(1, Point{12, 5})});
@@ -330,16 +330,16 @@ TEST(OrbitalArenaAuthority, InterruptsExecutingOrderWithReplacement) {
   // When: G to (6,2) activates
   auto [next, next_outcomes, next_events] = arena_authority::tick(makeNoRandom(), state, {orderOfA(2, Point{6, 2})});
 
-  // Then: G replaces F, F is interrupted by G, and the snake follows G
+  // Then: G interrupts F, F ends interrupted by G, and the snake follows G
   ASSERT_EQ(next_outcomes.size(), 1U);
-  EXPECT_EQ(std::get<OrderActivated>(next_outcomes[0]).replaced, OrderNumber{1});
+  EXPECT_EQ(std::get<OrderActivated>(next_outcomes[0]).interrupted, OrderNumber{1});
   EXPECT_EQ(next_events, (ArenaEvents{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::INTERRUPTED, OrderNumber{2}}}));
   EXPECT_EQ(headOfA(next), (Point{6, 4}));
   EXPECT_EQ(arena_authority::view(next).active.at(PLAYER_A).id, OrderNumber{2});
 }
 
-/// @brief The replacement activates before movement, so food on that step belongs to the replacement
-TEST(OrbitalArenaAuthority, ReportsInterruptionBeforeCollectionUnderReplacement) {
+/// @brief The newer order activates before movement, so food on that step belongs to it
+TEST(OrbitalArenaAuthority, ReportsInterruptionBeforeCollectionUnderNewerOrder) {
   // Given: F to (12,5) executes and food lies at (7,5)
   auto [state, outcomes, events] =
       arena_authority::tick(makeNoRandom(),
@@ -356,7 +356,7 @@ TEST(OrbitalArenaAuthority, ReportsInterruptionBeforeCollectionUnderReplacement)
                          FoodCollected{PLAYER_A, Point{7, 5}, OrderNumber{2}}}));
 }
 
-/// @brief A released replacement on the arrival step interrupts the old order before it can arrive
+/// @brief A newer order released on the arrival step interrupts the old order before it can arrive
 TEST(OrbitalArenaAuthority, InterruptsOrderThatWouldArriveOnActivationStep) {
   // Given: F to (7,5) executes and would arrive on the next step
   auto [state, outcomes, events] = arena_authority::tick(
@@ -385,13 +385,13 @@ TEST(OrbitalArenaAuthority, RejectsOrderWithTargetOffBoard) {
   EXPECT_EQ(headOfA(next), (Point{6, 5}));
 }
 
-/// @brief A refused replacement leaves the executing order and its route in place
-TEST(OrbitalArenaAuthority, KeepsExecutingOrderWhenReplacementIsRejected) {
+/// @brief A rejected newer order leaves the executing order and its route in place
+TEST(OrbitalArenaAuthority, KeepsExecutingOrderWhenNewerOneIsRejected) {
   // Given: F to (12,5) executes
   auto [state, outcomes, events] = arena_authority::tick(
       makeNoRandom(), makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 3}, {}), {orderOfA(1, Point{12, 5})});
 
-  // When: an invalid replacement is evaluated
+  // When: an invalid newer order is evaluated
   auto [next, next_outcomes, next_events] = arena_authority::tick(makeNoRandom(), state, {orderOfA(2, Point{-1, 0})});
 
   // Then: F still executes and the snake follows it
