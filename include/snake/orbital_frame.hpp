@@ -120,9 +120,9 @@ struct UplinkTimeline {
 constexpr int UPLINK_LABEL_ROWS = 2;
 
 /**
- * @brief Outcome once the game is over: the winner, or nothing for a draw
+ * @brief How the round concluded: the winner, or nothing for a draw
  */
-struct GameOver {
+struct Conclusion {
   std::optional<PlayerId> winner;
 };
 
@@ -133,7 +133,7 @@ struct Frame {
   CellGrid cells;
   UplinkTimeline uplink;  // One overview row and two lane slots per board row the labels leave
   std::chrono::milliseconds remaining;
-  std::optional<GameOver> game_over;
+  std::optional<Conclusion> conclusion;     // Once the round concluded
   std::map<PlayerId, PlayerPanel> players;  // One per snake in the arena
 };
 

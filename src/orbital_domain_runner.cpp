@@ -155,7 +155,7 @@ class PrintingSharedScreen : public game_boundary::SharedScreenEndOutbound {
     }
   }
 
-  void concluded(const round_authority::RoundConcluded& /* concluded */) override { std::cout << "  game over\n"; }
+  void concluded(const round_authority::RoundConcluded& /* concluded */) override { std::cout << "  concluded\n"; }
 
   void viewsUpdated(const game_boundary::Views& views) override {
     step_interval_ = views.step_interval;
