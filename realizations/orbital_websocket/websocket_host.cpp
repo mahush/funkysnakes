@@ -23,7 +23,7 @@ class WebSocketHost::Downlink : public placement_link::HostToPhone {
 
   void startRejected(const game_boundary::StartRejected& rejected) override { send(rejected); }
 
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override { send(view); }
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override { send(view); }
 
   void foodViewUpdated(const game_boundary::FoodView& view) override { send(view); }
 

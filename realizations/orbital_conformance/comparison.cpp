@@ -390,8 +390,8 @@ Lines selectionLines(const game_boundary::Views& views) {
   for (const auto& [player, route] : views.transmitted_routes) {
     lines.push_back("transmitted route of " + player + " " + routeText(route));
   }
-  for (const auto& [player, prospect] : views.handover_prospects) {
-    lines.push_back("handover prospect of " + player + " " + describe(prospect));
+  for (const auto& [player, outlook] : views.handover_outlooks) {
+    lines.push_back("handover outlook of " + player + " " + describe(outlook));
   }
   return lines;
 }
@@ -597,11 +597,11 @@ Lines compareFoodViews(const PlayerId& player,
   return divergences;
 }
 
-// The handover prospect view a player was shown last of those from a step or earlier, if any
-std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
-    StepId step, const std::vector<game_boundary::HandoverProspectView>& prospects) {
-  std::optional<game_boundary::HandoverProspectView> holding;
-  for (const game_boundary::HandoverProspectView& view : prospects) {
+// The handover outlook view a player was shown last of those from a step or earlier, if any
+std::optional<game_boundary::HandoverOutlookView> outlookHoldingAt(
+    StepId step, const std::vector<game_boundary::HandoverOutlookView>& outlooks) {
+  std::optional<game_boundary::HandoverOutlookView> holding;
+  for (const game_boundary::HandoverOutlookView& view : outlooks) {
     if (view.step <= step) {
       holding = view;
     }
@@ -609,16 +609,16 @@ std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
   return holding;
 }
 
-// The handover prospect a player was shown to hold at the end of each step either run told one from, before the
+// The handover outlook a player was shown to hold at the end of each step either run told one from, before the
 // concluding step, where the phones' facts were settled at the shared screen's checkpoint of the step
-Lines compareProspects(const PlayerId& player,
-                       const PhoneObservations& reference,
-                       const PhoneObservations& realization,
-                       const ConcludingStep& concluding,
-                       const SettledFn& settled_fn) {
+Lines compareOutlooks(const PlayerId& player,
+                      const PhoneObservations& reference,
+                      const PhoneObservations& realization,
+                      const ConcludingStep& concluding,
+                      const SettledFn& settled_fn) {
   std::set<StepId> steps;
-  for (const auto* prospects : {&reference.prospects, &realization.prospects}) {
-    for (const game_boundary::HandoverProspectView& view : *prospects) {
+  for (const auto* outlooks : {&reference.outlooks, &realization.outlooks}) {
+    for (const game_boundary::HandoverOutlookView& view : *outlooks) {
       steps.insert(view.step);
     }
   }
@@ -627,14 +627,14 @@ Lines compareProspects(const PlayerId& player,
     if (concluding.includes(step) || !settled_fn(step)) {
       continue;
     }
-    // The player the view names and its prospect; the step it holds from may differ while facts are in flight
-    auto prospect_text_fn = [](const std::optional<game_boundary::HandoverProspectView>& view) {
-      return Lines{view ? "of " + view->player + ": " + describe(view->prospect) : std::string{"no prospect"}};
+    // The player the view names and its outlook; the step it holds from may differ while facts are in flight
+    auto outlook_text_fn = [](const std::optional<game_boundary::HandoverOutlookView>& view) {
+      return Lines{view ? "of " + view->player + ": " + describe(view->outlook) : std::string{"no outlook"}};
     };
     divergences = appended(std::move(divergences),
-                           compareLines("handover prospect of " + player + " at step " + std::to_string(step.value),
-                                        prospect_text_fn(prospectHoldingAt(step, reference.prospects)),
-                                        prospect_text_fn(prospectHoldingAt(step, realization.prospects))));
+                           compareLines("handover outlook of " + player + " at step " + std::to_string(step.value),
+                                        outlook_text_fn(outlookHoldingAt(step, reference.outlooks)),
+                                        outlook_text_fn(outlookHoldingAt(step, realization.outlooks))));
   }
   return divergences;
 }
@@ -810,7 +810,7 @@ Comparison compare(const Observations& reference, const Observations& realizatio
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareSelectionViews(player, expected, shown, concluding, settled_fn));
     comparison.divergences =
-        appended(std::move(comparison.divergences), compareProspects(player, expected, shown, concluding, settled_fn));
+        appended(std::move(comparison.divergences), compareOutlooks(player, expected, shown, concluding, settled_fn));
     comparison.divergences = appended(std::move(comparison.divergences), compareFoodViews(player, expected, shown));
   }
   comparison = combined(std::move(comparison), compareSharedScreen(reference, realization, concluding, settled_fn));

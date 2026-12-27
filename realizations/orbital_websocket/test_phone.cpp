@@ -88,8 +88,8 @@ void TestPhone::receive(const HostToPhoneMessage& message) {
           opportunity_timer_->start(fact.t0, last_step_);
         } else if constexpr (std::is_same_v<TFact, game_boundary::StartRejected>) {
           composition_->startRejected(fact);
-        } else if constexpr (std::is_same_v<TFact, game_boundary::HandoverProspectView>) {
-          composition_->handoverProspectUpdated(fact);
+        } else if constexpr (std::is_same_v<TFact, game_boundary::HandoverOutlookView>) {
+          composition_->handoverOutlookUpdated(fact);
         } else if constexpr (std::is_same_v<TFact, game_boundary::FoodView>) {
           composition_->foodViewUpdated(fact);
         } else {

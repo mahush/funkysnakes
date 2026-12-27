@@ -43,9 +43,9 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     selection_view = updated;
   }
 
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& updated) override {
-    calls.push_back("handoverProspectUpdated");
-    prospect_views.push_back(updated);
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& updated) override {
+    calls.push_back("handoverOutlookUpdated");
+    outlook_views.push_back(updated);
   }
 
   void foodViewUpdated(const game_boundary::FoodView& updated) override {
@@ -64,7 +64,7 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
     transmitted.clear();
     conclusions.clear();
     selection_view.reset();
-    prospect_views.clear();
+    outlook_views.clear();
     food_views.clear();
   }
 
@@ -74,9 +74,9 @@ struct RecordingPlayers : game_boundary::PlayersEndOutbound {
   std::vector<OrderSubmitted> submitted;
   std::vector<OrderTransmitted> transmitted;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::optional<game_boundary::SelectionView> selection_view;       // The latest view of the player's selection
-  std::vector<game_boundary::HandoverProspectView> prospect_views;  // Every reported prospect, oldest first
-  std::vector<game_boundary::FoodView> food_views;                  // Every reported food view, oldest first
+  std::optional<game_boundary::SelectionView> selection_view;     // The latest view of the player's selection
+  std::vector<game_boundary::HandoverOutlookView> outlook_views;  // Every reported outlook, oldest first
+  std::vector<game_boundary::FoodView> food_views;                // Every reported food view, oldest first
 };
 
 /**

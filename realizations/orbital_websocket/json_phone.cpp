@@ -47,7 +47,7 @@ class JsonPhone::PlayersSide : public game_boundary::PlayersEndOutbound {
     report_fn_(encode(PhoneReport{view}));
   }
 
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override { report_fn_(encode(view)); }
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override { report_fn_(encode(view)); }
 
   void foodViewUpdated(const game_boundary::FoodView& view) override { report_fn_(encode(view)); }
 
@@ -75,8 +75,8 @@ std::optional<DecodingError> JsonPhone::receive(const std::string& text) {
           composition_.gameStarted(fact);
         } else if constexpr (std::is_same_v<TFact, game_boundary::StartRejected>) {
           composition_.startRejected(fact);
-        } else if constexpr (std::is_same_v<TFact, game_boundary::HandoverProspectView>) {
-          composition_.handoverProspectUpdated(fact);
+        } else if constexpr (std::is_same_v<TFact, game_boundary::HandoverOutlookView>) {
+          composition_.handoverOutlookUpdated(fact);
         } else if constexpr (std::is_same_v<TFact, game_boundary::FoodView>) {
           composition_.foodViewUpdated(fact);
         } else {

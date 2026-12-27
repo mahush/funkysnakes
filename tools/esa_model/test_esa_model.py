@@ -306,7 +306,7 @@ class CallTreeTest(unittest.TestCase):
 
         self.assertEqual(
             names,
-            ["startRound", "observeStep", "observeTransmission", "isRunning", "view", "handoverProspect"],
+            ["startRound", "observeStep", "observeTransmission", "isRunning", "view", "handoverOutlook"],
         )
 
     def test_overloads_are_roots_side_by_side(self):

@@ -22,8 +22,8 @@ namespace placement_link {
  *
  * A placement link connects two placements of one realization. It carries what the canonical composition passes
  * directly: the phone forwards its player's start and what its player's Order Selection Authority published, and the
- * host tells the phone that the game started, with its player's handover prospect and the food view then, that its
- * player's start was rejected, its player's handover prospect whenever the Round Authority's answer changes, the food
+ * host tells the phone that the game started, with its player's handover outlook and the food view then, that its
+ * player's start was rejected, its player's handover outlook whenever the Round Authority's answer changes, the food
  * view whenever the food the Arena Authority knows by id changes, and that the Round Authority concluded the game. It
  * is not a system boundary: both ends belong to the same Domain System, and the players reach the game through the
  * Domain System Boundary only.
@@ -37,9 +37,9 @@ namespace placement_link {
 struct GameStarted {
   RoundId round;
   std::chrono::milliseconds t0;  // Host game clock when the game started: when the player's start reached the host
-  // The phone's player's handover prospect from the start on (Round Authority); empty if the player has no snake in
+  // The phone's player's handover outlook from the start on (Round Authority); empty if the player has no snake in
   // the game
-  std::optional<game_boundary::HandoverProspectView> prospect;
+  std::optional<game_boundary::HandoverOutlookView> outlook;
   game_boundary::FoodView food_view;  // The food by id from the start on (Arena Authority)
 };
 
@@ -56,7 +56,7 @@ struct LinkMessage {
                OrderTransmitted,
                GameStarted,
                game_boundary::StartRejected,
-               game_boundary::HandoverProspectView,
+               game_boundary::HandoverOutlookView,
                game_boundary::FoodView,
                round_authority::RoundConcluded>
       message;
@@ -104,9 +104,9 @@ class HostToPhone {
   virtual void startRejected(const game_boundary::StartRejected& rejected) = 0;
 
   /**
-   * @brief The handover prospect of the phone's player changed, as the Round Authority answers on the host
+   * @brief The handover outlook of the phone's player changed, as the Round Authority answers on the host
    */
-  virtual void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) = 0;
+  virtual void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) = 0;
 
   /**
    * @brief The food by id changed, as the Arena Authority gives the ids on the host

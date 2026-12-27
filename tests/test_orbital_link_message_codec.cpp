@@ -16,7 +16,7 @@ namespace orbital {
 namespace websocket {
 
 using game_boundary::FoodView;
-using game_boundary::HandoverProspectView;
+using game_boundary::HandoverOutlookView;
 using game_boundary::SelectionView;
 using game_boundary::Start;
 using game_boundary::StartRejected;
@@ -25,7 +25,7 @@ using game_boundary::SubmissionAccepted;
 using game_boundary::SubmissionRejected;
 using game_boundary::SubmissionRejectionReason;
 using placements::placement_link::GameStarted;
-using round_authority::HandoverProspect;
+using round_authority::HandoverOutlook;
 using round_authority::Result;
 using round_authority::RoundConcluded;
 using std::chrono::milliseconds;
@@ -201,16 +201,16 @@ INSTANTIATE_TEST_SUITE_P(
 /// @section websocket::encode, host to phone
 
 TEST(OrbitalLinkMessageCodec, EncodesGameStarted) {
-  // When: A game start with a prospect and food is encoded
+  // When: A game start with an outlook and food is encoded
   const std::string text = encode(GameStarted{RoundId{1},
                                               milliseconds{5200},
-                                              HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE},
+                                              HandoverOutlookView{PLAYER_A, StepId{0}, HandoverOutlook::NONE},
                                               FoodView{{{FoodId{3}, Point{12, 8}}}}});
 
   // Then: The text names it and its fields, the views nested without a type
   EXPECT_EQ(text,
             R"({"type":"gameStarted","round":1,"t0Ms":5200,)"
-            R"("prospect":{"player":"Player A","step":0,"prospect":"none"},)"
+            R"("outlook":{"player":"Player A","step":0,"outlook":"none"},)"
             R"("foodView":{"food":[{"id":3,"position":{"x":12,"y":8}}]}})");
 }
 
@@ -222,12 +222,12 @@ TEST(OrbitalLinkMessageCodec, EncodesStartRejected) {
   EXPECT_EQ(text, R"({"type":"startRejected","player":"Player A","reason":"alreadyStarted"})");
 }
 
-TEST(OrbitalLinkMessageCodec, EncodesHandoverProspectView) {
-  // When: A handover prospect is encoded
-  const std::string text = encode(HandoverProspectView{PLAYER_A, StepId{7}, HandoverProspect::CHOOSE_NOW});
+TEST(OrbitalLinkMessageCodec, EncodesHandoverOutlookView) {
+  // When: A handover outlook is encoded
+  const std::string text = encode(HandoverOutlookView{PLAYER_A, StepId{7}, HandoverOutlook::CHOOSE_NOW});
 
   // Then: The text names it and its fields
-  EXPECT_EQ(text, R"({"type":"handoverProspectView","player":"Player A","step":7,"prospect":"chooseNow"})");
+  EXPECT_EQ(text, R"({"type":"handoverOutlookView","player":"Player A","step":7,"outlook":"chooseNow"})");
 }
 
 TEST(OrbitalLinkMessageCodec, EncodesFoodView) {
@@ -296,26 +296,26 @@ TEST(OrbitalLinkMessageCodec, EncodesSelectionViewWithoutSelection) {
 /// @section websocket::decodeHostToPhone
 
 TEST(OrbitalLinkMessageCodec, DecodesGameStartedAsEncoded) {
-  // When: An encoded game start with a prospect and food is decoded
-  const HandoverProspectView prospect{PLAYER_A, StepId{0}, HandoverProspect::NONE};
+  // When: An encoded game start with an outlook and food is decoded
+  const HandoverOutlookView outlook{PLAYER_A, StepId{0}, HandoverOutlook::NONE};
   const FoodView food_view{{{FoodId{0}, Point{1, 2}}, {FoodId{3}, Point{12, 8}}}};
   const GameStarted decoded =
-      decodedByPhone<GameStarted>(encode(GameStarted{RoundId{3}, milliseconds{5200}, prospect, food_view}));
+      decodedByPhone<GameStarted>(encode(GameStarted{RoundId{3}, milliseconds{5200}, outlook, food_view}));
 
   // Then: It is the same game start
   EXPECT_EQ(decoded.round, RoundId{3});
   EXPECT_EQ(decoded.t0, milliseconds{5200});
-  EXPECT_EQ(decoded.prospect, prospect);
+  EXPECT_EQ(decoded.outlook, outlook);
   EXPECT_EQ(decoded.food_view, food_view);
 }
 
-TEST(OrbitalLinkMessageCodec, DecodesGameStartedWithoutProspectAndFoodAsEncoded) {
-  // When: An encoded game start without a prospect and food is decoded
+TEST(OrbitalLinkMessageCodec, DecodesGameStartedWithoutOutlookAndFoodAsEncoded) {
+  // When: An encoded game start without an outlook and food is decoded
   const GameStarted decoded =
       decodedByPhone<GameStarted>(encode(GameStarted{RoundId{3}, milliseconds{5200}, std::nullopt, FoodView{}}));
 
   // Then: It has neither
-  EXPECT_EQ(decoded.prospect, std::nullopt);
+  EXPECT_EQ(decoded.outlook, std::nullopt);
   EXPECT_EQ(decoded.food_view, FoodView{});
 }
 
@@ -339,22 +339,22 @@ TEST(OrbitalLinkMessageCodec, DecodesStartRejectedAsEncoded) {
   EXPECT_EQ(decoded.reason, StartRejectionReason::ALREADY_STARTED);
 }
 
-class OrbitalLinkMessageCodecHandoverProspect : public ::testing::TestWithParam<HandoverProspect> {};
+class OrbitalLinkMessageCodecHandoverOutlook : public ::testing::TestWithParam<HandoverOutlook> {};
 
-TEST_P(OrbitalLinkMessageCodecHandoverProspect, DecodesHandoverProspectViewAsEncoded) {
-  // When: An encoded view of the prospect is decoded
-  const HandoverProspectView view{PLAYER_A, StepId{7}, GetParam()};
-  const HandoverProspectView decoded = decodedByPhone<HandoverProspectView>(encode(view));
+TEST_P(OrbitalLinkMessageCodecHandoverOutlook, DecodesHandoverOutlookViewAsEncoded) {
+  // When: An encoded view of the outlook is decoded
+  const HandoverOutlookView view{PLAYER_A, StepId{7}, GetParam()};
+  const HandoverOutlookView decoded = decodedByPhone<HandoverOutlookView>(encode(view));
 
   // Then: It is the same view
   EXPECT_EQ(decoded, view);
 }
 
-INSTANTIATE_TEST_SUITE_P(EveryProspect,
-                         OrbitalLinkMessageCodecHandoverProspect,
-                         ::testing::Values(HandoverProspect::NONE,
-                                           HandoverProspect::CHOOSE_NOW,
-                                           HandoverProspect::SUCCESSOR_READY));
+INSTANTIATE_TEST_SUITE_P(EveryOutlook,
+                         OrbitalLinkMessageCodecHandoverOutlook,
+                         ::testing::Values(HandoverOutlook::NONE,
+                                           HandoverOutlook::CHOOSE_NOW,
+                                           HandoverOutlook::SUCCESSOR_READY));
 
 TEST(OrbitalLinkMessageCodec, DecodesFoodViewAsEncoded) {
   // When: An encoded view of two foods is decoded
@@ -402,7 +402,7 @@ TEST(OrbitalLinkMessageCodec, KeepsLongestMessageWellWithinLimit) {
   }
   const std::string text = encode(GameStarted{RoundId{std::numeric_limits<int>::max()},
                                               milliseconds::max(),
-                                              HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::CHOOSE_NOW},
+                                              HandoverOutlookView{PLAYER_A, StepId{0}, HandoverOutlook::CHOOSE_NOW},
                                               food_view});
 
   // Then: Half the limit is enough for it
@@ -428,8 +428,8 @@ INSTANTIATE_TEST_SUITE_P(
                         R"({"type":"start","player":"Player A","round":1})",
                         R"(no message of this direction has the type "start")"},
         UndecodableText{"UnknownEnumValue",
-                        R"({"type":"handoverProspectView","player":"Player A","step":7,"prospect":"soon"})",
-                        R"(handoverProspectView: "prospect" has the unknown value "soon")"},
+                        R"({"type":"handoverOutlookView","player":"Player A","step":7,"outlook":"soon"})",
+                        R"(handoverOutlookView: "outlook" has the unknown value "soon")"},
         UndecodableText{"ListExpected", R"({"type":"foodView","food":{}})", R"(foodView: "food" is no list)"},
         UndecodableText{"ListItemNoObject", R"({"type":"foodView","food":[3]})", R"(foodView: "id" is missing)"},
         UndecodableText{"FoodIdTwice",

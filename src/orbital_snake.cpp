@@ -62,7 +62,7 @@ class TerminalPlayer : public orbital::game_boundary::PlayersEndOutbound {
   void orderTransmitted(const orbital::OrderTransmitted& /* transmitted */) override {}
   void concluded(const orbital::round_authority::RoundConcluded& /* concluded */) override {}
   void selectionViewUpdated(const orbital::game_boundary::SelectionView& /* view */) override {}
-  void handoverProspectUpdated(const orbital::game_boundary::HandoverProspectView& /* view */) override {}
+  void handoverOutlookUpdated(const orbital::game_boundary::HandoverOutlookView& /* view */) override {}
   void foodViewUpdated(const FoodView& view) override { food_view_ = view; }
 
   const FoodView& foodView() const { return food_view_; }

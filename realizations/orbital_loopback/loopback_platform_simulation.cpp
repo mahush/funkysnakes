@@ -47,9 +47,7 @@ std::string describe(const placement_link::LinkMessage& message) {
     std::string operator()(const game_boundary::StartRejected& rejected) const {
       return conformance::describe(rejected);
     }
-    std::string operator()(const game_boundary::HandoverProspectView& view) const {
-      return conformance::describe(view);
-    }
+    std::string operator()(const game_boundary::HandoverOutlookView& view) const { return conformance::describe(view); }
     std::string operator()(const game_boundary::FoodView& view) const { return conformance::describe(view); }
     std::string operator()(const round_authority::RoundConcluded& concluded) const {
       return conformance::describe(concluded);
@@ -115,7 +113,7 @@ class Simulation : public LinkTransport {
     const EventSource link{to_host ? EventSource::Kind::LINK_TO_HOST : EventSource::Kind::LINK_TO_PHONE, message.phone};
     if (!to_host) {
       carries_view_[message.phone].push_back(
-          std::holds_alternative<game_boundary::HandoverProspectView>(message.message) ||
+          std::holds_alternative<game_boundary::HandoverOutlookView>(message.message) ||
           std::holds_alternative<game_boundary::FoodView>(message.message));
     }
     const LinkId link_id{message.phone, message.direction};
@@ -195,7 +193,7 @@ class Simulation : public LinkTransport {
     elapsed_ = now();
   }
 
-  // Whether the source is a host's link to a phone whose next message carries a handover prospect or a food view
+  // Whether the source is a host's link to a phone whose next message carries a handover outlook or a food view
   bool deliversViewFirst(const EventSource& source) const {
     if (source.kind != EventSource::Kind::LINK_TO_PHONE) {
       return false;
@@ -210,7 +208,7 @@ class Simulation : public LinkTransport {
   std::mt19937 variation_;  // Lateness and delays
   EventQueue events_;
   milliseconds t0_{0};  // Host game clock when the host started the game
-  // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover prospect or
+  // Per host's link to a phone, of each message in flight in the order sent: whether it carries a handover outlook or
   // a food view
   std::map<PlayerId, std::deque<bool>> carries_view_;
   milliseconds elapsed_{0};  // Game time supplied to the Platform Application so far

@@ -16,7 +16,7 @@ function makePhone() {
   return { phone, toHost, toPlayer };
 }
 
-const GAME_STARTED = JSON.stringify({ type: "gameStarted", round: 1, t0Ms: 1000, prospect: null, foodView: { food: [] } });
+const GAME_STARTED = JSON.stringify({ type: "gameStarted", round: 1, t0Ms: 1000, outlook: null, foodView: { food: [] } });
 
 test("gives the host the start as text", () => {
   const { phone, toHost } = makePhone();

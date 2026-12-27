@@ -144,7 +144,7 @@ struct Views {
   std::map<PlayerId, StepId> expected_completions;                // Step each executing order is expected to complete
   std::map<PlayerId, std::vector<Direction>> selected_routes;     // Route each selected order would get now
   std::map<PlayerId, std::vector<Direction>> transmitted_routes;  // Route each transmitted order would get now
-  std::map<PlayerId, round_authority::HandoverProspect> handover_prospects;  // What choosing a successor earns now
+  std::map<PlayerId, round_authority::HandoverOutlook> handover_outlooks;  // What choosing a successor earns now
 };
 
 /**
@@ -173,20 +173,20 @@ struct SelectionView {
  * A presentation is a projection of this view; it owns no meaning of its own and does not ask the Round Authority
  * itself.
  */
-struct HandoverProspectView {
+struct HandoverOutlookView {
   PlayerId player;
-  StepId step;                                 // Last step that ran when the prospect began to hold (Arena Authority)
-  round_authority::HandoverProspect prospect;  // What choosing a successor earns (Round Authority)
+  StepId step;                               // Last step that ran when the outlook began to hold (Arena Authority)
+  round_authority::HandoverOutlook outlook;  // What choosing a successor earns (Round Authority)
 
-  bool operator==(const HandoverProspectView& other) const {
-    return player == other.player && step == other.step && prospect == other.prospect;
+  bool operator==(const HandoverOutlookView& other) const {
+    return player == other.player && step == other.step && outlook == other.outlook;
   }
 };
 
 /**
  * @brief The food the players can name by id, until a later food view
  *
- * It names no step, unlike SelectionView and HandoverProspectView, because what it tells does not depend on when it
+ * It names no step, unlike SelectionView and HandoverOutlookView, because what it tells does not depend on when it
  * is read: a food never moves and keeps its id while it lies on the board. An eaten food's id is blocked before
  * other food takes it (Food Policy), so for a while an id a player still has in mind names no food rather than another.
  * A presentation, such as looking up a position by id, is a projection of this view; it owns no meaning of its own
@@ -235,7 +235,7 @@ class PlayersEndInbound {
  * Implemented by a player's side, which learns the facts that name its player, the conclusion, the player's views and
  * the food view. For each interaction or execution input, the game calls these in order of occurrence: a rejected
  * start, the submission outcome, the submission record, the orders transmitted at the end of every step that ran
- * (oldest first), the conclusion, the changed views of the selection (oldest first), a changed handover prospect and
+ * (oldest first), the conclusion, the changed views of the selection (oldest first), a changed handover outlook and
  * finally the changed food views (oldest first). Steps, the orders that ended with the round and the views of the
  * whole game are the shared screen's.
  */
@@ -287,11 +287,11 @@ class PlayersEndOutbound {
   virtual void selectionViewUpdated(const SelectionView& view) = 0;
 
   /**
-   * @brief The player's handover prospect, once the game started: the first with the start, then each change
+   * @brief The player's handover outlook, once the game started: the first with the start, then each change
    *
-   * @param view The prospect and the step from which it holds
+   * @param view The outlook and the step from which it holds
    */
-  virtual void handoverProspectUpdated(const HandoverProspectView& view) = 0;
+  virtual void handoverOutlookUpdated(const HandoverOutlookView& view) = 0;
 
   /**
    * @brief The food the players can name by id, once the game started: the first with the start, then each one whose

@@ -146,8 +146,8 @@ View view(const State& state) {
   return result;
 }
 
-HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context) {
-  return handover_authority::handoverProspect(state.chains_, player, context);
+HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context) {
+  return handover_authority::handoverOutlook(state.chains_, player, context);
 }
 
 }  // namespace round_authority

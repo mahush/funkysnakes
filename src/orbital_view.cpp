@@ -15,10 +15,10 @@ namespace orbital_view {
 
 namespace {
 
+using orbital::round_authority::HandoverOutlook;
 using orbital_frame::Cell;
 using orbital_frame::CellRole;
 using orbital_frame::Frame;
-using orbital_frame::HandoverHint;
 using orbital_frame::LaneSlot;
 using orbital_frame::OverviewRow;
 using orbital_frame::PlayerPanel;
@@ -275,9 +275,9 @@ std::vector<ftxui::Element> orderLines(const PlayerPanel& panel, ftxui::Color se
   if (panel.selected_target) {
     lines.push_back(ftxui::text("selected " + targetText(*panel.selected_target)) | ftxui::color(selected_color));
   }
-  if (panel.handover_hint == HandoverHint::CHOOSE_NOW) {
+  if (panel.handover_outlook == HandoverOutlook::CHOOSE_NOW) {
     lines.push_back(ftxui::text("handover window: choose now") | ftxui::bold);
-  } else if (panel.handover_hint == HandoverHint::SUCCESSOR_READY) {
+  } else if (panel.handover_outlook == HandoverOutlook::SUCCESSOR_READY) {
     lines.push_back(ftxui::text("successor ready") | ftxui::bold);
   }
   return lines;

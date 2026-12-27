@@ -29,10 +29,10 @@ RandomIntGeneratorFn makeCornerRandom() {
   return [](int /* min */, int max) { return max; };
 }
 
+using orbital::round_authority::HandoverOutlook;
 using orbital_frame::Cell;
 using orbital_frame::CellRole;
 using orbital_frame::Frame;
-using orbital_frame::HandoverHint;
 
 const Cell& cellAt(const Frame& frame, Point p) { return frame.cells.at(p.y).at(p.x); }
 
@@ -315,7 +315,7 @@ TEST_F(OrbitalFrame, PromptsHandoverWhenNoOpportunityPrecedesArrival) {
   Frame frame = orbital_frame::build(views());
 
   // Then: A is prompted to choose a successor now
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::CHOOSE_NOW);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::CHOOSE_NOW);
 }
 
 /// @brief A successor chosen before the last opportunity before the arrival would be sent there and interrupt
@@ -329,7 +329,7 @@ TEST_F(OrbitalFrame, HoldsHandoverPromptWhileOpportunityPrecedesArrival) {
   Frame frame = orbital_frame::build(views());
 
   // Then: A is not prompted yet
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::NONE);
 }
 
 /// @brief After the arrival a successor still hands over until the opportunity that would send it
@@ -343,7 +343,7 @@ TEST_F(OrbitalFrame, KeepsHandoverPromptAfterArrivalUntilOpportunity) {
   Frame frame = orbital_frame::build(views());
 
   // Then: A is still prompted to choose a successor
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::CHOOSE_NOW);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::CHOOSE_NOW);
 }
 
 TEST_F(OrbitalFrame, ClosesHandoverPromptAtOpportunityAfterArrival) {
@@ -356,7 +356,7 @@ TEST_F(OrbitalFrame, ClosesHandoverPromptAtOpportunityAfterArrival) {
   Frame frame = orbital_frame::build(views());
 
   // Then: A is no longer prompted
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::NONE);
 }
 
 /// @brief A successor chosen in the handover window is shown as ready, so the player knows not to change it
@@ -371,7 +371,7 @@ TEST_F(OrbitalFrame, ShowsSuccessorReadyForQualifyingSelection) {
   Frame frame = orbital_frame::build(views());
 
   // Then: the successor is ready
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::SUCCESSOR_READY);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::SUCCESSOR_READY);
 }
 
 /// @brief Changing one's mind costs the handover, so the panel stops promising it
@@ -388,7 +388,7 @@ TEST_F(OrbitalFrame, PromisesNoHandoverForReplacingSelection) {
   Frame frame = orbital_frame::build(views());
 
   // Then: no handover is promised
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::NONE);
 }
 
 /// @brief A successor chosen after the predecessor was sent but before it activated cannot hand over from it
@@ -404,7 +404,7 @@ TEST_F(OrbitalFrame, PromisesNoHandoverForSelectionBeforePredecessorActivated) {
   Frame frame = orbital_frame::build(views());
 
   // Then: no handover is promised
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::NONE);
 }
 
 /// @brief An order already sent takes over next; whatever is chosen now follows that order, not the executing one
@@ -420,7 +420,7 @@ TEST_F(OrbitalFrame, PromisesNoHandoverWhileSentOrderIsAboutToTakeOver) {
   Frame frame = orbital_frame::build(views());
 
   // Then: no handover is promised
-  EXPECT_EQ(frame.players.at(PLAYER_A).handover_hint, HandoverHint::NONE);
+  EXPECT_EQ(frame.players.at(PLAYER_A).handover_outlook, HandoverOutlook::NONE);
 }
 
 /// @subsection handover flash

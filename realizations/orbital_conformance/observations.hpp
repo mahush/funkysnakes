@@ -68,9 +68,9 @@ struct PhoneObservations {
   std::vector<game_boundary::SubmissionOutcome> outcomes;      // One per tap, in the order of the player's taps
   std::vector<OrderRecord> records;  // Submission and transmission records, in the order the side was told them
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::vector<ShownSelectionView> selection_views;             // Views of the player's selection, in order
-  std::vector<game_boundary::HandoverProspectView> prospects;  // The player's handover prospects, in order
-  std::vector<game_boundary::FoodView> food_views;             // The food views, in order
+  std::vector<ShownSelectionView> selection_views;           // Views of the player's selection, in order
+  std::vector<game_boundary::HandoverOutlookView> outlooks;  // The player's handover outlooks, in order
+  std::vector<game_boundary::FoodView> food_views;           // The food views, in order
 };
 
 /**
@@ -141,8 +141,8 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
     side().selection_views.push_back(ShownSelectionView{view, !side().conclusions.empty()});
   }
 
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
-    side().prospects.push_back(view);
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override {
+    side().outlooks.push_back(view);
   }
 
   void foodViewUpdated(const game_boundary::FoodView& view) override { side().food_views.push_back(view); }
@@ -212,9 +212,9 @@ std::string describe(const ActivationOutcome& outcome);
 std::string describe(const ArenaEvent& event);
 std::string describe(const round_authority::HandoverGranted& handover);
 std::string describe(const round_authority::RoundConcluded& concluded);
-std::string describe(round_authority::HandoverProspect prospect);
+std::string describe(round_authority::HandoverOutlook outlook);
 std::string describe(const game_boundary::SelectionView& view);
-std::string describe(const game_boundary::HandoverProspectView& view);
+std::string describe(const game_boundary::HandoverOutlookView& view);
 std::string describe(const game_boundary::FoodView& view);
 std::string describe(const placements::SubmissionReceipt& receipt);
 std::string describe(const placements::TransmissionReceipt& receipt);

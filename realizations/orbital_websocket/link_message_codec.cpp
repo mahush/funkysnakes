@@ -15,11 +15,11 @@ namespace orbital {
 namespace websocket {
 
 using game_boundary::FoodView;
-using game_boundary::HandoverProspectView;
+using game_boundary::HandoverOutlookView;
 using game_boundary::StartRejected;
 using game_boundary::StartRejectionReason;
 using placements::placement_link::GameStarted;
-using round_authority::HandoverProspect;
+using round_authority::HandoverOutlook;
 using round_authority::RoundConcluded;
 
 namespace {
@@ -116,19 +116,19 @@ const char* nameOf(StartRejectionReason reason) {
   throw std::invalid_argument{"no start rejection reason"};
 }
 
-constexpr std::array<HandoverProspect, 3> HANDOVER_PROSPECTS{
-    HandoverProspect::NONE, HandoverProspect::CHOOSE_NOW, HandoverProspect::SUCCESSOR_READY};
+constexpr std::array<HandoverOutlook, 3> HANDOVER_OUTLOOKS{
+    HandoverOutlook::NONE, HandoverOutlook::CHOOSE_NOW, HandoverOutlook::SUCCESSOR_READY};
 
-const char* nameOf(HandoverProspect prospect) {
-  switch (prospect) {
-    case HandoverProspect::NONE:
+const char* nameOf(HandoverOutlook outlook) {
+  switch (outlook) {
+    case HandoverOutlook::NONE:
       return "none";
-    case HandoverProspect::CHOOSE_NOW:
+    case HandoverOutlook::CHOOSE_NOW:
       return "chooseNow";
-    case HandoverProspect::SUCCESSOR_READY:
+    case HandoverOutlook::SUCCESSOR_READY:
       return "successorReady";
   }
-  throw std::invalid_argument{"no handover prospect"};
+  throw std::invalid_argument{"no handover outlook"};
 }
 
 const char* nameOf(game_boundary::SubmissionRejectionReason reason) {
@@ -259,17 +259,16 @@ struct Format<StartRejected> {
 };
 
 template <>
-struct Format<HandoverProspectView> {
-  static constexpr const char* TYPE = "handoverProspectView";
+struct Format<HandoverOutlookView> {
+  static constexpr const char* TYPE = "handoverOutlookView";
 
-  static OrderedJson write(const HandoverProspectView& view) {
-    return OrderedJson::object(
-        {{"player", view.player}, {"step", view.step.value}, {"prospect", nameOf(view.prospect)}});
+  static OrderedJson write(const HandoverOutlookView& view) {
+    return OrderedJson::object({{"player", view.player}, {"step", view.step.value}, {"outlook", nameOf(view.outlook)}});
   }
 
-  static HandoverProspectView read(const Json& fields) {
-    return HandoverProspectView{
-        stringAt(fields, "player"), idAt<StepId>(fields, "step"), enumAt(fields, "prospect", HANDOVER_PROSPECTS)};
+  static HandoverOutlookView read(const Json& fields) {
+    return HandoverOutlookView{
+        stringAt(fields, "player"), idAt<StepId>(fields, "step"), enumAt(fields, "outlook", HANDOVER_OUTLOOKS)};
   }
 };
 
@@ -310,23 +309,23 @@ struct Format<GameStarted> {
     return OrderedJson::object(
         {{"round", started.round.value},
          {"t0Ms", started.t0.count()},
-         {"prospect", started.prospect ? Format<HandoverProspectView>::write(*started.prospect) : OrderedJson(nullptr)},
+         {"outlook", started.outlook ? Format<HandoverOutlookView>::write(*started.outlook) : OrderedJson(nullptr)},
          {"foodView", Format<FoodView>::write(started.food_view)}});
   }
 
   static GameStarted read(const Json& fields) {
     return GameStarted{idAt<RoundId>(fields, "round"),
                        std::chrono::milliseconds{integerAt<std::chrono::milliseconds::rep>(fields, "t0Ms")},
-                       prospectAt(fields),
+                       outlookAt(fields),
                        Format<FoodView>::read(objectAt(fields, "foodView"))};
   }
 
  private:
-  static std::optional<HandoverProspectView> prospectAt(const Json& fields) {
-    if (fieldAt(fields, "prospect").is_null()) {
+  static std::optional<HandoverOutlookView> outlookAt(const Json& fields) {
+    if (fieldAt(fields, "outlook").is_null()) {
       return std::nullopt;
     }
-    return Format<HandoverProspectView>::read(objectAt(fields, "prospect"));
+    return Format<HandoverOutlookView>::read(objectAt(fields, "outlook"));
   }
 };
 

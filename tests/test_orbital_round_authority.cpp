@@ -410,7 +410,7 @@ TEST(OrbitalRoundAuthority, ReportsHandoverWhenSuccessorTakesOver) {
   EXPECT_EQ(handovers, (std::vector<round_authority::HandoverGranted>{{PLAYER_A, OrderNumber{2}, 1, 10}}));
 }
 
-/// @section round_authority::handoverProspect
+/// @section round_authority::handoverOutlook
 
 namespace {
 
@@ -424,12 +424,12 @@ State withOrderExecuting() {
 
 /// @brief A successor chosen now is sent at the first opportunity at or after the expected completion
 TEST(OrbitalRoundAuthority, PromptsHandoverBeforeExpectedCompletion) {
-  // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
-  round_authority::HandoverProspect prospect = round_authority::handoverProspect(
+  // When: the outlook is queried in step 5 while 1 is expected to complete at step 15
+  round_authority::HandoverOutlook outlook = round_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
 
   // Then: A is prompted to choose now
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::CHOOSE_NOW);
+  EXPECT_EQ(outlook, round_authority::HandoverOutlook::CHOOSE_NOW);
 }
 
 /// @brief Conclusion ends the chains, also when it comes before the end of the round's duration
@@ -437,12 +437,12 @@ TEST(OrbitalRoundAuthority, OffersNoHandoverAfterConclusion) {
   // Given: A's order 1 executes, and the round concluded in step 3 as no snake was alive any more
   State state = std::get<0>(round_authority::observeStep(withOrderExecuting(), StepId{3}, {}, {}, {}));
 
-  // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
-  round_authority::HandoverProspect prospect =
-      round_authority::handoverProspect(state, PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
+  // When: the outlook is queried in step 5 while 1 is expected to complete at step 15
+  round_authority::HandoverOutlook outlook =
+      round_authority::handoverOutlook(state, PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
 
   // Then: A is not prompted
-  EXPECT_EQ(prospect, round_authority::HandoverProspect::NONE);
+  EXPECT_EQ(outlook, round_authority::HandoverOutlook::NONE);
 }
 
 /// @section round_authority::observeTransmission

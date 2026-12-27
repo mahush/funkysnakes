@@ -115,7 +115,7 @@ class PrintingPlayers : public game_boundary::PlayersEndOutbound {
   void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
   void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
   void selectionViewUpdated(const game_boundary::SelectionView& /* view */) override {}
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& /* view */) override {}
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& /* view */) override {}
   void foodViewUpdated(const game_boundary::FoodView& /* view */) override {}
 
  private:

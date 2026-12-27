@@ -36,7 +36,7 @@ namespace {
 namespace app = orbital_game_domain_application;
 using arena_authority::RoundSetup;
 using game_boundary::FoodView;
-using game_boundary::HandoverProspectView;
+using game_boundary::HandoverOutlookView;
 using game_boundary::SelectionView;
 using game_boundary::StartRejectionReason;
 using game_boundary::SubmissionAccepted;
@@ -165,14 +165,14 @@ struct FailingOnFirstSelectionView : RecordingPlayers {
   bool failed{false};
 };
 
-// A player's side that fails on the first handover prospect reported to it, before it records it
-struct FailingOnFirstProspect : RecordingPlayers {
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
+// A player's side that fails on the first handover outlook reported to it, before it records it
+struct FailingOnFirstOutlook : RecordingPlayers {
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override {
     if (!failed) {
       failed = true;
       throw std::runtime_error{"player's side failed"};
     }
-    RecordingPlayers::handoverProspectUpdated(view);
+    RecordingPlayers::handoverOutlookUpdated(view);
   }
 
   bool failed{false};
@@ -998,9 +998,9 @@ TEST_F(OrbitalGameDomainApplication, ReportsFoodViewAfterThePlayersViews) {
   // When: a game starts
   start(makeLanes({}));
 
-  // Then: A is shown the view of its selection, then its handover prospect, then the food
+  // Then: A is shown the view of its selection, then its handover outlook, then the food
   EXPECT_EQ(player_a_.calls,
-            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
+            (std::vector<std::string>{"selectionViewUpdated", "handoverOutlookUpdated", "foodViewUpdated"}));
 }
 
 /// @brief The players learn that the game is over; how the orders still executing ended is the shared screen's
@@ -1116,17 +1116,17 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewAgainAfterItsReportFail
   // When: B's start is rejected, which changes nothing of A's
   game.start(app::Start{PLAYER_B, RoundId{2}});
 
-  // Then: A is shown the view from step 0 on, followed by the prospect and the food view the failed report did not
+  // Then: A is shown the view from step 0 on, followed by the outlook and the food view the failed report did not
   // reach
   EXPECT_EQ(player_a.calls,
-            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
+            (std::vector<std::string>{"selectionViewUpdated", "handoverOutlookUpdated", "foodViewUpdated"}));
   EXPECT_EQ(player_a.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 
-/// @brief A prospect is reported only when it changes, so one whose report failed is reported with the next input
-TEST_F(OrbitalGameDomainApplication, ReportsProspectAgainAfterItsReportFailed) {
-  // Given: a game whose start's report failed at A's prospect, and only what follows is observed
-  FailingOnFirstProspect player_a;
+/// @brief An outlook is reported only when it changes, so one whose report failed is reported with the next input
+TEST_F(OrbitalGameDomainApplication, ReportsOutlookAgainAfterItsReportFailed) {
+  // Given: a game whose start's report failed at A's outlook, and only what follows is observed
+  FailingOnFirstOutlook player_a;
   RecordingPlayers player_b;
   RecordingSharedScreen shared_screen;
   app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
@@ -1135,12 +1135,12 @@ TEST_F(OrbitalGameDomainApplication, ReportsProspectAgainAfterItsReportFailed) {
   EXPECT_THROW(app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({})), std::runtime_error);
   player_a.clear();
 
-  // When: step 1 runs, which leaves A's prospect unchanged
+  // When: step 1 runs, which leaves A's outlook unchanged
   game.elapse(app::TimeElapsed{milliseconds{200}});
 
-  // Then: A is shown the prospect from step 1 on
-  EXPECT_EQ(player_a.prospect_views,
-            (std::vector<HandoverProspectView>{{PLAYER_A, StepId{1}, round_authority::HandoverProspect::NONE}}));
+  // Then: A is shown the outlook from step 1 on
+  EXPECT_EQ(player_a.outlook_views,
+            (std::vector<HandoverOutlookView>{{PLAYER_A, StepId{1}, round_authority::HandoverOutlook::NONE}}));
 }
 
 /// @brief An advance that an owner cannot complete is reported not even in part
@@ -1394,7 +1394,7 @@ TEST_F(OrbitalGameDomainApplication, TakesCallFromPlayersSideAfterSharedScreenSa
 /// @subsection player views
 ///
 /// What a player's phone shows reaches it at the players' end, once the game started: the view of the player's
-/// selection and the player's handover prospect, each with the start and on each change.
+/// selection and the player's handover outlook, each with the start and on each change.
 
 /// @brief Before the game there is nothing a view could show
 TEST_F(OrbitalGameDomainApplication, ReportsNoViewBeforeGameStarted) {
@@ -1484,8 +1484,8 @@ TEST_F(OrbitalGameDomainApplication, ReportsCancelledSelectionWithConclusion) {
   EXPECT_FALSE(player_a_.selection_view->selection.has_value());
 }
 
-/// @brief The prospect is the Round Authority's answer for that player, as on the shared screen
-TEST_F(OrbitalGameDomainApplication, ReportsHandoverProspectOfItsPlayerFromLastStep) {
+/// @brief The outlook is the Round Authority's answer for that player, as on the shared screen
+TEST_F(OrbitalGameDomainApplication, ReportsHandoverOutlookOfItsPlayerFromLastStep) {
   // Given: F to (19,2) executes and completes at 3400 ms; 3000 ms passed, so a successor chosen now hands over
   start(makeLanes({}));
   submit(PLAYER_A, Point{19, 2});
@@ -1496,27 +1496,27 @@ TEST_F(OrbitalGameDomainApplication, ReportsHandoverProspectOfItsPlayerFromLastS
   // When: A submits the successor G
   submit(PLAYER_A, Point{4, 6});
 
-  // Then: A is shown that the selected successor is ready from step 15 on; B's prospect did not change
-  ASSERT_EQ(player_a_.prospect_views.size(), 1U);
-  EXPECT_EQ(player_a_.prospect_views[0],
-            (HandoverProspectView{PLAYER_A, StepId{15}, round_authority::HandoverProspect::SUCCESSOR_READY}));
-  EXPECT_TRUE(player_b_.prospect_views.empty());
+  // Then: A is shown that the selected successor is ready from step 15 on; B's outlook did not change
+  ASSERT_EQ(player_a_.outlook_views.size(), 1U);
+  EXPECT_EQ(player_a_.outlook_views[0],
+            (HandoverOutlookView{PLAYER_A, StepId{15}, round_authority::HandoverOutlook::SUCCESSOR_READY}));
+  EXPECT_TRUE(player_b_.outlook_views.empty());
 }
 
-/// @brief A phone shows a prospect from the start on, so it needs no default of its own
-TEST_F(OrbitalGameDomainApplication, ReportsEachPlayersHandoverProspectWithStart) {
+/// @brief A phone shows an outlook from the start on, so it needs no default of its own
+TEST_F(OrbitalGameDomainApplication, ReportsEachPlayersHandoverOutlookWithStart) {
   // When: a game starts
   start(makeLanes({}));
 
   // Then: each player is shown that nothing chosen now hands over, from step 0 on
-  EXPECT_EQ(player_a_.prospect_views,
-            (std::vector<HandoverProspectView>{{PLAYER_A, StepId{0}, round_authority::HandoverProspect::NONE}}));
-  EXPECT_EQ(player_b_.prospect_views,
-            (std::vector<HandoverProspectView>{{PLAYER_B, StepId{0}, round_authority::HandoverProspect::NONE}}));
+  EXPECT_EQ(player_a_.outlook_views,
+            (std::vector<HandoverOutlookView>{{PLAYER_A, StepId{0}, round_authority::HandoverOutlook::NONE}}));
+  EXPECT_EQ(player_b_.outlook_views,
+            (std::vector<HandoverOutlookView>{{PLAYER_B, StepId{0}, round_authority::HandoverOutlook::NONE}}));
 }
 
-/// @brief A prospect holds until a later one, so an unchanged prospect is not reported again
-TEST_F(OrbitalGameDomainApplication, ReportsHandoverProspectOnlyWhenItChanges) {
+/// @brief An outlook holds until a later one, so an unchanged outlook is not reported again
+TEST_F(OrbitalGameDomainApplication, ReportsHandoverOutlookOnlyWhenItChanges) {
   // Given: a game started, and only what follows is observed
   start(makeLanes({}));
   player_a_.clear();
@@ -1524,7 +1524,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsHandoverProspectOnlyWhenItChanges) {
   // When: steps run without any order
   elapse(1000);
 
-  // Then: A is shown the selection view, but no prospect
+  // Then: A is shown the selection view, but no outlook
   EXPECT_EQ(player_a_.calls, (std::vector<std::string>{"selectionViewUpdated"}));
 }
 

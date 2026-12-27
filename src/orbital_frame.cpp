@@ -176,8 +176,8 @@ Frame build(const Views& views, const std::map<PlayerId, int>& flashing_bonuses)
   }
   for (const auto& [player, snake] : views.arena.snakes) {
     frame.players[player] = buildPanel(views, player);
-    if (auto prospect = views.handover_prospects.find(player); prospect != views.handover_prospects.end()) {
-      frame.players[player].handover_hint = prospect->second;
+    if (auto outlook = views.handover_outlooks.find(player); outlook != views.handover_outlooks.end()) {
+      frame.players[player].handover_outlook = outlook->second;
     }
     if (auto flash = flashing_bonuses.find(player); flash != flashing_bonuses.end()) {
       frame.players[player].handover_flash = flash->second;

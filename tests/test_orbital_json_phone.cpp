@@ -18,9 +18,9 @@ using std::chrono::milliseconds;
 
 namespace {
 
-// The host started round 1 at 1000 ms on its game clock, with neither a prospect nor food
+// The host started round 1 at 1000 ms on its game clock, with neither an outlook nor food
 const std::string GAME_STARTED =
-    R"({"type":"gameStarted","round":1,"t0Ms":1000,"prospect":null,"foodView":{"food":[]}})";
+    R"({"type":"gameStarted","round":1,"t0Ms":1000,"outlook":null,"foodView":{"food":[]}})";
 
 class JsonPhoneTest : public ::testing::Test {
  protected:
@@ -72,17 +72,17 @@ TEST_F(JsonPhoneTest, ReportsHostMessagesOfStartedGame) {
   // Given: the game started
   startGame();
 
-  // When: the host tells a prospect, a food view and the conclusion
-  phone_.receive(R"({"type":"handoverProspectView","player":"Player A","step":7,"prospect":"chooseNow"})");
+  // When: the host tells an outlook, a food view and the conclusion
+  phone_.receive(R"({"type":"handoverOutlookView","player":"Player A","step":7,"outlook":"chooseNow"})");
   phone_.receive(R"({"type":"foodView","food":[{"id":3,"position":{"x":12,"y":8}}]})");
   phone_.receive(R"({"type":"roundConcluded","round":1,"result":{"winner":"Player B"}})");
 
   // Then: the player's side gets each in the codec's text, in order
-  EXPECT_EQ(to_player_,
-            (std::vector<std::string>{
-                R"({"type":"handoverProspectView","player":"Player A","step":7,"prospect":"chooseNow"})",
-                R"({"type":"foodView","food":[{"id":3,"position":{"x":12,"y":8}}]})",
-                R"({"type":"roundConcluded","round":1,"result":{"winner":"Player B"}})"}));
+  EXPECT_EQ(
+      to_player_,
+      (std::vector<std::string>{R"({"type":"handoverOutlookView","player":"Player A","step":7,"outlook":"chooseNow"})",
+                                R"({"type":"foodView","food":[{"id":3,"position":{"x":12,"y":8}}]})",
+                                R"({"type":"roundConcluded","round":1,"result":{"winner":"Player B"}})"}));
 }
 
 TEST_F(JsonPhoneTest, ReportsRejectedStart) {

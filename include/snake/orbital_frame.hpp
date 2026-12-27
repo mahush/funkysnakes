@@ -61,11 +61,6 @@ struct Cell {
 using CellGrid = std::vector<std::vector<Cell>>;
 
 /**
- * @brief What choosing a successor would earn the player right now, as the Round Authority decides it
- */
-using HandoverHint = orbital::round_authority::HandoverProspect;
-
-/**
  * @brief Everything the panel of one player shows
  */
 struct PlayerPanel {
@@ -77,7 +72,8 @@ struct PlayerPanel {
   std::optional<Point> executing_target;
   std::optional<Point> transmitted_target;  // Sent, activates at the next step
   std::optional<Point> selected_target;     // Waits for the next opportunity
-  HandoverHint handover_hint{HandoverHint::NONE};
+  // What choosing a successor would earn the player right now (Round Authority)
+  orbital::round_authority::HandoverOutlook handover_outlook{orbital::round_authority::HandoverOutlook::NONE};
   std::optional<int> handover_flash;  // Bonus of a handover just granted, while it is highlighted
 };
 

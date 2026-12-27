@@ -217,10 +217,10 @@ StepId firstSettledCheckpointWithSelectionOfA(const Observations& observations) 
       observations, [](const game_boundary::Views& views) { return views.selections.selections.count(PLAYER_A) != 0; });
 }
 
-// The first settled checkpoint at which A has a handover prospect
-StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observations) {
+// The first settled checkpoint at which A has a handover outlook
+StepId firstSettledCheckpointWithHandoverOutlookOfA(const Observations& observations) {
   return firstSettledCheckpointWhere(
-      observations, [](const game_boundary::Views& views) { return views.handover_prospects.count(PLAYER_A) != 0; });
+      observations, [](const game_boundary::Views& views) { return views.handover_outlooks.count(PLAYER_A) != 0; });
 }
 
 // The first view of A's selection that was settled and shows a selection
@@ -239,33 +239,33 @@ std::string numberOfSelectionViewOfA(const Observations& observations, const Sho
   return std::to_string(&shown - views.data() + 1);
 }
 
-// The first prospect A was told after the one told with the start that holds at the end of a step whose phones' facts
+// The first outlook A was told after the one told with the start that holds at the end of a step whose phones' facts
 // were settled at the shared screen's checkpoint: the last one told from that step
-game_boundary::HandoverProspectView& firstSettledChangedProspectOfA(Observations& observations) {
-  std::vector<game_boundary::HandoverProspectView>& prospects = observations.phones.at(PLAYER_A).prospects;
-  for (std::size_t i = 1; i < prospects.size(); ++i) {
-    const bool last_of_step = i + 1 == prospects.size() || prospects[i + 1].step != prospects[i].step;
-    if (last_of_step && settled(prospects[i].step, observations)) {
-      return prospects[i];
+game_boundary::HandoverOutlookView& firstSettledChangedOutlookOfA(Observations& observations) {
+  std::vector<game_boundary::HandoverOutlookView>& outlooks = observations.phones.at(PLAYER_A).outlooks;
+  for (std::size_t i = 1; i < outlooks.size(); ++i) {
+    const bool last_of_step = i + 1 == outlooks.size() || outlooks[i + 1].step != outlooks[i].step;
+    if (last_of_step && settled(outlooks[i].step, observations)) {
+      return outlooks[i];
     }
   }
-  throw std::logic_error{"no settled change of A's prospect"};
+  throw std::logic_error{"no settled change of A's outlook"};
 }
 
-// Every handover prospect the host tells a phone arrives the given time late, every other message keeps its drawn delay
-LinkDelayFn makeProspectDelay(milliseconds delay) {
+// Every handover outlook the host tells a phone arrives the given time late, every other message keeps its drawn delay
+LinkDelayFn makeOutlookDelay(milliseconds delay) {
   return [delay](const placement_link::LinkMessage& message) -> std::optional<milliseconds> {
-    if (std::holds_alternative<game_boundary::HandoverProspectView>(message.message)) {
+    if (std::holds_alternative<game_boundary::HandoverOutlookView>(message.message)) {
       return delay;
     }
     return std::nullopt;
   };
 }
 
-// A handover prospect other than the given one
-round_authority::HandoverProspect makeOtherProspect(round_authority::HandoverProspect prospect) {
-  return prospect == round_authority::HandoverProspect::NONE ? round_authority::HandoverProspect::CHOOSE_NOW
-                                                             : round_authority::HandoverProspect::NONE;
+// A handover outlook other than the given one
+round_authority::HandoverOutlook makeOtherOutlook(round_authority::HandoverOutlook outlook) {
+  return outlook == round_authority::HandoverOutlook::NONE ? round_authority::HandoverOutlook::CHOOSE_NOW
+                                                           : round_authority::HandoverOutlook::NONE;
 }
 
 }  // namespace
@@ -1038,14 +1038,14 @@ TEST(OrbitalConformanceRuns, ReportsSelectionOfAnotherPlayerAsDivergence) {
 }
 
 /// @brief Views that depend on selections are compared once the phones' facts are settled
-TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAtSettledCheckpointAsDivergence) {
-  // Given: an agreeing run of the handover chain whose settled checkpoint shows another handover prospect for A
+TEST(OrbitalConformanceRuns, ReportsOtherHandoverOutlookAtSettledCheckpointAsDivergence) {
+  // Given: an agreeing run of the handover chain whose settled checkpoint shows another handover outlook for A
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
-  round_authority::HandoverProspect& prospect =
-      realization.shared_screen.checkpoints.at(step).views.handover_prospects.at(PLAYER_A);
-  prospect = makeOtherProspect(prospect);
+  const StepId step = firstSettledCheckpointWithHandoverOutlookOfA(realization);
+  round_authority::HandoverOutlook& outlook =
+      realization.shared_screen.checkpoints.at(step).views.handover_outlooks.at(PLAYER_A);
+  outlook = makeOtherOutlook(outlook);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1059,15 +1059,14 @@ TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAtSettledCheckpointAsDi
 
 /// @brief Until a step is settled on the shared screen, views that depend on selections may differ and are not
 ///        compared
-TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) {
-  // Given: an agreeing run of the handover chain whose checkpoint shows another handover prospect for A and is left
+TEST(OrbitalConformanceRuns, IgnoresOtherHandoverOutlookAtUnsettledCheckpoint) {
+  // Given: an agreeing run of the handover chain whose checkpoint shows another handover outlook for A and is left
   //        unsettled: the shared screen showed later steps' records before its views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const StepId step = firstSettledCheckpointWithHandoverProspectOfA(realization);
+  const StepId step = firstSettledCheckpointWithHandoverOutlookOfA(realization);
   Checkpoint& checkpoint = realization.shared_screen.checkpoints.at(step);
-  checkpoint.views.handover_prospects.at(PLAYER_A) =
-      makeOtherProspect(checkpoint.views.handover_prospects.at(PLAYER_A));
+  checkpoint.views.handover_outlooks.at(PLAYER_A) = makeOtherOutlook(checkpoint.views.handover_outlooks.at(PLAYER_A));
   checkpoint.records_before = realization.shared_screen.records.size();  // Also later steps' records before the views
   ASSERT_FALSE(settled(step, realization));
 
@@ -1202,69 +1201,69 @@ TEST(OrbitalConformanceRuns, SetsAsideSelectionViewShownAfterPhoneLearnedConclus
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
 }
 
-/// @subsection handover prospects
+/// @subsection handover outlooks
 
-/// @brief A phone shows its player's prospect from the step the host names, as the reference's players' end does
-TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAsDivergence) {
-  // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change
+/// @brief A phone shows its player's outlook from the step the host names, as the reference's players' end does
+TEST(OrbitalConformanceRuns, ReportsOtherHandoverOutlookAsDivergence) {
+  // Given: an agreeing run of the handover chain in which A is told another outlook at its first settled change
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
-  view.prospect = makeOtherProspect(view.prospect);
+  game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
+  view.outlook = makeOtherOutlook(view.outlook);
   const StepId step = view.step;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: A's prospect at that step diverges
+  // Then: A's outlook at that step diverges
   EXPECT_EQ(
-      countStartingWith(comparison.divergences, "handover prospect of Player A at step " + std::to_string(step.value)),
+      countStartingWith(comparison.divergences, "handover outlook of Player A at step " + std::to_string(step.value)),
       1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A player's side shows its own player's prospect, as at the reference's players' end
-TEST(OrbitalConformanceRuns, ReportsProspectOfOtherPlayerAsDivergence) {
+/// @brief A player's side shows its own player's outlook, as at the reference's players' end
+TEST(OrbitalConformanceRuns, ReportsOutlookOfOtherPlayerAsDivergence) {
   // Given: an agreeing run of the handover chain in which A's side is told B's view at A's first settled change
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
+  game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
   view.player = PLAYER_B;
   const StepId step = view.step;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: A's prospect at that step diverges
+  // Then: A's outlook at that step diverges
   EXPECT_EQ(
-      countStartingWith(comparison.divergences, "handover prospect of Player A at step " + std::to_string(step.value)),
+      countStartingWith(comparison.divergences, "handover outlook of Player A at step " + std::to_string(step.value)),
       1U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief Only the players of the reference are shown prospects, so a further recipient diverges
-TEST(OrbitalConformanceRuns, ReportsProspectsShownToPlayerWithoutReferencePhoneAsDivergence) {
-  // Given: an agreeing run of the handover chain in which a Player C is also shown A's prospects
+/// @brief Only the players of the reference are shown outlooks, so a further recipient diverges
+TEST(OrbitalConformanceRuns, ReportsOutlooksShownToPlayerWithoutReferencePhoneAsDivergence) {
+  // Given: an agreeing run of the handover chain in which a Player C is also shown A's outlooks
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.phones["Player C"].prospects = realization.phones.at(PLAYER_A).prospects;
+  realization.phones["Player C"].outlooks = realization.phones.at(PLAYER_A).outlooks;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: C's prospects diverge
-  EXPECT_GT(countStartingWith(comparison.divergences, "handover prospect of Player C"), 0U)
+  // Then: C's outlooks diverge
+  EXPECT_GT(countStartingWith(comparison.divergences, "handover outlook of Player C"), 0U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief Until a step is settled on the shared screen, the host's prospect may differ
-TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
-  // Given: an agreeing run of the handover chain in which A is told another prospect at its first settled change,
+/// @brief Until a step is settled on the shared screen, the host's outlook may differ
+TEST(OrbitalConformanceRuns, IgnoresOtherHandoverOutlookAtUnsettledStep) {
+  // Given: an agreeing run of the handover chain in which A is told another outlook at its first settled change,
   //        whose step is left unsettled: the shared screen showed later steps' records before its views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  game_boundary::HandoverProspectView& view = firstSettledChangedProspectOfA(realization);
-  view.prospect = makeOtherProspect(view.prospect);
+  game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
+  view.outlook = makeOtherOutlook(view.outlook);
   realization.shared_screen.checkpoints.at(view.step).records_before =
       realization.shared_screen.records.size();  // Also later steps' records before the views
   ASSERT_FALSE(settled(view.step, realization));
@@ -1272,25 +1271,25 @@ TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledStep) {
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: no prospect of A diverges
-  EXPECT_EQ(countStartingWith(comparison.divergences, "handover prospect of Player A"), 0U)
+  // Then: no outlook of A diverges
+  EXPECT_EQ(countStartingWith(comparison.divergences, "handover outlook of Player A"), 0U)
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A prospect names the step from which it holds, so its arrival in a later step is no divergence
-TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenProspectsArriveLate) {
-  // Given: the handover chain, with every prospect reaching its phone a step and a half late
+/// @brief An outlook names the step from which it holds, so its arrival in a later step is no divergence
+TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenOutlooksArriveLate) {
+  // Given: the handover chain, with every outlook reaching its phone a step and a half late
   const Inputs inputs = makeHandoverChain(3);
   Timing timing;
-  timing.link_delay_fn = makeProspectDelay(milliseconds{300});
+  timing.link_delay_fn = makeOutlookDelay(milliseconds{300});
 
   // When: it runs over the loopback and is compared with the Domain Application's run
   const Observations realization = playInPlatformApplication(inputs, timing);
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
-  // Then: the observations agree, and A was told prospects after the start
+  // Then: the observations agree, and A was told outlooks after the start
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
-  EXPECT_GT(realization.phones.at(PLAYER_A).prospects.size(), 1U);
+  EXPECT_GT(realization.phones.at(PLAYER_A).outlooks.size(), 1U);
 }
 
 /// @brief Only the phones make records, so the shared screen shows none of a player without one
