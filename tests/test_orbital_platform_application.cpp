@@ -281,7 +281,7 @@ TEST_F(PlatformApplicationTest, RefusesNegativeElapsedTime) {
 
 /// @section PlatformApplication::deliver
 
-/// @brief The host shows a selection once the device's record reached it
+/// @brief The host shows a selection once the phone's record reached it
 TEST_F(PlatformApplicationTest, ShowsSelectionOnceItsRecordReachesHost) {
   // Given: the game started, and player A submitted
   startGame();

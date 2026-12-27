@@ -19,15 +19,15 @@ namespace orbital {
 namespace placements {
 
 /**
- * Phone composition - one player's device: the player's Order Selection Authority, whose facts it routes as the Domain
+ * Phone composition - one player's phone: the player's Order Selection Authority, whose facts it routes as the Domain
  * Application does, with a composition of its own
  *
- * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
+ * Platform code without meaning, free of clocks and transport: whoever runs the phone supplies the times, on the
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
- * the device: its player's rejected starts, submission outcomes, submission records, transmission records, the
+ * the phone: its player's rejected starts, submission outcomes, submission records, transmission records, the
  * conclusion, the player's views and the food view; the rest is the host's.
  * - The player's start is forwarded to the host, which decides whether it is admitted; a rejected start, which the host
- *   tells the device, is reported.
+ *   tells the phone, is reported.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
  *   falls in (Pacing Policy) and becomes the player's selection; its outcome and OrderSubmitted are reported, and the
  *   OrderSubmitted is forwarded.
@@ -36,10 +36,10 @@ namespace placements {
  *   that time.
  * - At the conclusion the selection is cancelled, no opportunity takes place any more, and the conclusion is reported.
  *   Only the first conclusion of a game that started counts.
- * - The view of the player's selection is reported with the start and whenever its selection (the device's Order
+ * - The view of the player's selection is reported with the start and whenever its selection (the phone's Order
  *   Selection Authority) or the opportunity that sends a selection made then (Transmission Schedule Policy) changes,
  *   until the conclusion: from step 0 with the start, from each opportunity's step on that takes place, from the
- *   submission's step on, and with the conclusion from the latest step the device's clock readings reached.
+ *   submission's step on, and with the conclusion from the latest step the phone's clock readings reached.
  * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
  *   change, once the game started.
  * - The food view is reported as the host tells it (Arena Authority), with the start and on each change, once the game
@@ -48,30 +48,30 @@ namespace placements {
  * It takes the host's messages as the Link Delivery Guarantee delivers them, in the order the host sent them: the start
  * before the prospects, the food views and the conclusion that follow it.
  *
- * Every call reports and forwards what it caused before the next call takes effect. A call made while the device is
+ * Every call reports and forwards what it caused before the next call takes effect. A call made while the phone is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
- * effect once the current one is complete. The callbacks must not throw: an exception is a bug, and the device is not
+ * effect once the current one is complete. The callbacks must not throw: an exception is a bug, and the phone is not
  * to be used after it.
  */
 class PhoneComposition {
  public:
   /**
-   * @param player The player this device belongs to
-   * @param players The player's side of what the device reports; must outlive the composition, its callbacks must not
+   * @param player The player this phone belongs to
+   * @param players The player's side of what the phone reports; must outlive the composition, its callbacks must not
    *                throw
-   * @param host Where the device forwards its Order Selection Authority's facts; must outlive the composition
+   * @param host Where the phone forwards its Order Selection Authority's facts; must outlive the composition
    */
   PhoneComposition(PlayerId player, game_boundary::PlayersEndOutbound& players, placement_link::PhoneToHost& host);
 
   /**
-   * @brief The host started the game; only the first start counts, a device plays one game
+   * @brief The host started the game; only the first start counts, a phone plays one game
    */
   void gameStarted(const placement_link::GameStarted& started);
 
   /**
    * @brief The player starts the game; forwarded to the host
    *
-   * @param start A start of the device's player
+   * @param start A start of the phone's player
    */
   void start(const game_boundary::Start& start);
 
@@ -102,10 +102,10 @@ class PhoneComposition {
   /**
    * @brief Transmit at every opportunity whose time has come by host_time and that has not taken place yet
    *
-   * Each opportunity transmits with its own step, in step order: normally one, several if the device was held up.
+   * Each opportunity transmits with its own step, in step order: normally one, several if the phone was held up.
    * Calling it again for the same or an earlier time does nothing.
    *
-   * @param host_time The device's reading of the host game clock
+   * @param host_time The phone's reading of the host game clock
    */
   void transmitAtDueOpportunities(std::chrono::milliseconds host_time);
 
@@ -116,7 +116,7 @@ class PhoneComposition {
    * and, for an accepted submission, its submission record, in that order as in the Domain Application.
    *
    * @param target Board position
-   * @param host_time The device's reading of the host game clock when the player submitted
+   * @param host_time The phone's reading of the host game clock when the player submitted
    */
   void submit(Point target, std::chrono::milliseconds host_time);
 
@@ -154,7 +154,7 @@ class PhoneComposition {
   void takeProspect(const game_boundary::HandoverProspectView& view);
   void takeFoodView(const game_boundary::FoodView& view);
 
-  // The view of the player's selection from a step on, as the device's Order Selection Authority shows it now
+  // The view of the player's selection from a step on, as the phone's Order Selection Authority shows it now
   game_boundary::SelectionView selectionViewAt(StepId step) const;
 
   // Report the view if its selection or opportunity differs from the view reported last
@@ -167,7 +167,7 @@ class PhoneComposition {
   std::optional<placement_link::GameStarted> game_;
   std::optional<order_selection_authority::State> selections_;
   std::size_t next_opportunity_{0};  // Index in the game's opportunities of the next one to take place
-  StepId last_step_{0};              // Latest step the device's clock readings reached
+  StepId last_step_{0};              // Latest step the phone's clock readings reached
   std::optional<game_boundary::SelectionView> reported_selection_view_;  // The view reported last, if any
   std::deque<Input> waiting_;  // Inputs that arrived during a report or forwarding, oldest first
   bool reporting_{false};      // Whether inputs are being taken, reported and forwarded

@@ -32,7 +32,7 @@ constexpr milliseconds T0{1000};  // Host game clock when the game started
 
 using Forwarded = std::variant<OrderSubmitted, OrderTransmitted>;
 
-// The host's side of the placement link: keeps what the device forwards, in order
+// The host's side of the placement link: keeps what the phone forwards, in order
 class RecordingHost : public PhoneToHost {
  public:
   void forward(const game_boundary::Start& start) override { starts.push_back(start); }
@@ -104,7 +104,7 @@ TEST_F(PhoneCompositionTest, SelectsSubmissionInStepOfItsTime) {
       (std::vector<Forwarded>{OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{22}, std::nullopt}}));
 }
 
-/// @brief The device reports its part of the players' end in the order of the Domain Application
+/// @brief The phone reports its part of the players' end in the order of the Domain Application
 TEST_F(PhoneCompositionTest, ReportsSubmissionRecordAfterItsOutcome) {
   // Given: the game started, and only what follows is observed
   startGame();
@@ -123,9 +123,9 @@ TEST_F(PhoneCompositionTest, ReportsSubmissionRecordAfterItsOutcome) {
                 OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{3}, std::nullopt}}));
 }
 
-/// @brief A call from within a report waits for the report and its forwarding, so the host sees the device's order
+/// @brief A call from within a report waits for the report and its forwarding, so the host sees the phone's order
 TEST(PhoneComposition, TakesCallDuringReportAsNextInput) {
-  // Given: a device whose player's side submits again on its first outcome, and the game started
+  // Given: a phone whose player's side submits again on its first outcome, and the game started
   SubmittingOnFirstOutcome players;
   RecordingHost host;
   PhoneComposition phone{PLAYER_A, players, host};
@@ -151,7 +151,7 @@ TEST(PhoneComposition, TakesCallDuringReportAsNextInput) {
                 OrderSubmitted{ROUND, OrderNumber{2}, PLAYER_A, Point{8, 1}, StepId{0}, OrderNumber{1}}}));
 }
 
-/// @brief A device clock running behind the host's may read a time before the game started
+/// @brief A phone clock running behind the host's may read a time before the game started
 TEST_F(PhoneCompositionTest, SelectsSubmissionBeforeGameStartTimeInStepZero) {
   // Given: the game started
   startGame();
@@ -211,7 +211,7 @@ TEST_F(PhoneCompositionTest, TransmitsSelectionAtItsOpportunity) {
       (Forwarded{OrderTransmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, StepId{1}, std::nullopt}}));
 }
 
-/// @brief The device reports its part of the players' end: the transmission is made here, not on the host
+/// @brief The phone reports its part of the players' end: the transmission is made here, not on the host
 TEST_F(PhoneCompositionTest, ReportsTransmissionRecord) {
   // Given: the game started, the player submitted in step 0, and only what follows is observed
   startGame();
@@ -253,13 +253,13 @@ TEST_F(PhoneCompositionTest, KeepsSubmissionAtOpportunityTimeForLaterOpportunity
   EXPECT_EQ(host_.forwarded.size(), 1u);
 }
 
-/// @brief A held-up device must not give its order a later transmission step than the opportunity that sent it
+/// @brief A held-up phone must not give its order a later transmission step than the opportunity that sent it
 TEST_F(PhoneCompositionTest, TransmitsAtEachMissedOpportunityWithItsOwnStep) {
   // Given: the game started, and the player submitted in step 0
   startGame();
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
-  // When: the device is held up until after the opportunity of step 21
+  // When: the phone is held up until after the opportunity of step 21
   phone_.transmitAtDueOpportunities(atStep(30));
 
   // Then: the order is transmitted once, at the opportunity of step 1
@@ -275,7 +275,7 @@ TEST_F(PhoneCompositionTest, TransmitsHeldUpSelectionAtOpportunityOfItsSubmissio
   startGame();
   phone_.submit(Point{3, 4}, atStep(1));
 
-  // When: the device is held up until after the opportunity of step 21
+  // When: the phone is held up until after the opportunity of step 21
   phone_.transmitAtDueOpportunities(atStep(30));
 
   // Then: the order is transmitted once, at the opportunity of step 21
@@ -313,7 +313,7 @@ TEST_F(PhoneCompositionTest, TransmitsNothingAfterConclusion) {
 
 /// @section PhoneComposition::concluded
 
-/// @brief The players learn the conclusion on their devices, which hear of it from the host
+/// @brief The players learn the conclusion on their phones, which hear of it from the host
 TEST_F(PhoneCompositionTest, ReportsConclusionOnce) {
   // Given: the game started, and only what follows is observed
   startGame();
@@ -330,7 +330,7 @@ TEST_F(PhoneCompositionTest, ReportsConclusionOnce) {
 }
 
 TEST_F(PhoneCompositionTest, ReportsNoConclusionOfGameNotStarted) {
-  // When: the host reports a conclusion before the device learned of a start
+  // When: the host reports a conclusion before the phone learned of a start
   phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
 
   // Then: the player's side learns nothing
@@ -339,7 +339,7 @@ TEST_F(PhoneCompositionTest, ReportsNoConclusionOfGameNotStarted) {
 
 /// @section PhoneComposition::start
 
-/// @brief Whether a start is admitted is the host's answer, so the device only forwards it
+/// @brief Whether a start is admitted is the host's answer, so the phone only forwards it
 TEST_F(PhoneCompositionTest, ForwardsStartToHost) {
   // When: the player starts the game
   phone_.start(game_boundary::Start{PLAYER_A, ROUND});
@@ -353,7 +353,7 @@ TEST_F(PhoneCompositionTest, ForwardsStartToHost) {
 /// @section PhoneComposition::startRejected
 
 TEST_F(PhoneCompositionTest, ReportsRejectedStartToPlayersSide) {
-  // When: the host tells the device that its player's start was rejected
+  // When: the host tells the phone that its player's start was rejected
   phone_.startRejected(game_boundary::StartRejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED});
 
   // Then: the player's side learns of it
@@ -377,7 +377,7 @@ TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {
       (std::vector<Forwarded>{OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, std::nullopt}}));
 }
 
-/// @brief The host tells the first prospect with the start, so the device shows one from the start on
+/// @brief The host tells the first prospect with the start, so the phone shows one from the start on
 TEST_F(PhoneCompositionTest, ReportsProspectToldWithStart) {
   // When: the host starts the game with the player's prospect from step 0 on
   phone_.gameStarted(GameStarted{ROUND, T0, HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}, {}});
@@ -391,9 +391,9 @@ TEST_F(PhoneCompositionTest, ReportsProspectToldWithStart) {
 
 /// @section PhoneComposition::handoverProspectUpdated
 
-/// @brief Before the game the device has no prospect to show, as at the Domain Application's players' end
+/// @brief Before the game the phone has no prospect to show, as at the Domain Application's players' end
 TEST_F(PhoneCompositionTest, ReportsNoProspectBeforeGameStarted) {
-  // When: the host tells a prospect before the device learned of the start
+  // When: the host tells a prospect before the phone learned of the start
   phone_.handoverProspectUpdated(HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE});
 
   // Then: nothing is reported
@@ -417,7 +417,7 @@ TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
 
 /// @section PhoneComposition::foodViewUpdated
 
-/// @brief The host tells the first food view with the start, so the device shows the food by id from the start on
+/// @brief The host tells the first food view with the start, so the phone shows the food by id from the start on
 TEST_F(PhoneCompositionTest, ReportsFoodViewToldWithStart) {
   // When: the host starts the game with food at (3,4) holding 0
   phone_.gameStarted(GameStarted{ROUND, T0, std::nullopt, FoodView{{{FoodId{0}, Point{3, 4}}}}});
@@ -426,9 +426,9 @@ TEST_F(PhoneCompositionTest, ReportsFoodViewToldWithStart) {
   EXPECT_EQ(players_.food_views, (std::vector<FoodView>{{{{FoodId{0}, Point{3, 4}}}}}));
 }
 
-/// @brief Before the game the device has no food to show, as at the Domain Application's players' end
+/// @brief Before the game the phone has no food to show, as at the Domain Application's players' end
 TEST_F(PhoneCompositionTest, ReportsNoFoodViewBeforeGameStarted) {
-  // When: the host tells a food view before the device learned of the start
+  // When: the host tells a food view before the phone learned of the start
   phone_.foodViewUpdated(FoodView{{{FoodId{0}, Point{3, 4}}}});
 
   // Then: nothing is reported
@@ -448,7 +448,7 @@ TEST_F(PhoneCompositionTest, ReportsToldFoodView) {
   EXPECT_EQ(players_.food_views, (std::vector<FoodView>{{{{FoodId{2}, Point{5, 6}}}}}));
 }
 
-/// @brief The food of the concluding step reaches the device after the conclusion, as the Domain Application reports
+/// @brief The food of the concluding step reaches the phone after the conclusion, as the Domain Application reports
 /// it after the conclusion
 TEST_F(PhoneCompositionTest, ReportsFoodViewToldAfterConclusion) {
   // Given: the game started and concluded, and only what follows is observed
@@ -466,10 +466,10 @@ TEST_F(PhoneCompositionTest, ReportsFoodViewToldAfterConclusion) {
 /// @section PhoneComposition::transmitAtDueOpportunities, PhoneComposition::submit and PhoneComposition::concluded
 /// @subsection selection views
 ///
-/// The device shows the view of its player's selection with the start and whenever its selection or opportunity
+/// The phone shows the view of its player's selection with the start and whenever its selection or opportunity
 /// changes, until the conclusion.
 
-/// @brief The device shows a view from the start on, as the Domain Application's players' end does
+/// @brief The phone shows a view from the start on, as the Domain Application's players' end does
 TEST_F(PhoneCompositionTest, ReportsSelectionViewWithStart) {
   // When: the host starts the game
   startGame();
@@ -479,13 +479,13 @@ TEST_F(PhoneCompositionTest, ReportsSelectionViewWithStart) {
   EXPECT_EQ(players_.selection_view, (SelectionView{PLAYER_A, std::nullopt, StepId{0}, StepId{1}, milliseconds{200}}));
 }
 
-/// @brief The opportunity moves at each opportunity's step, whenever the device's timer fires
+/// @brief The opportunity moves at each opportunity's step, whenever the phone's timer fires
 TEST_F(PhoneCompositionTest, ReportsSelectionViewFromStepOfEachOpportunity) {
   // Given: the game started, and only what follows is observed
   startGame();
   players_.clear();
 
-  // When: the device's timer fires late, halfway through step 22, past the opportunities of steps 1 and 21
+  // When: the phone's timer fires late, halfway through step 22, past the opportunities of steps 1 and 21
   phone_.transmitAtDueOpportunities(atStep(22, milliseconds{100}));
 
   // Then: the views from step 1 and from step 21 on are shown, the latter with the opportunity in step 40
@@ -501,14 +501,14 @@ TEST_F(PhoneCompositionTest, ReportsNoSelectionViewWithoutChange) {
   phone_.transmitAtDueOpportunities(atStep(1));
   players_.clear();
 
-  // When: the device's timer fires again in step 6, with no opportunity due
+  // When: the phone's timer fires again in step 6, with no opportunity due
   phone_.transmitAtDueOpportunities(atStep(6));
 
   // Then: nothing is reported
   EXPECT_TRUE(players_.calls.empty());
 }
 
-/// @brief The device shows its own selection at once, while the host still learns of it
+/// @brief The phone shows its own selection at once, while the host still learns of it
 TEST_F(PhoneCompositionTest, ReportsOwnSelectionInSelectionView) {
   // Given: the game started, and only what follows is observed
   startGame();
@@ -517,7 +517,7 @@ TEST_F(PhoneCompositionTest, ReportsOwnSelectionInSelectionView) {
   // When: the player submits in step 0
   phone_.submit(Point{3, 4}, atStep(0, milliseconds{100}));
 
-  // Then: the outcome and the record are followed by the view with the device's selection from step 0 on
+  // Then: the outcome and the record are followed by the view with the phone's selection from step 0 on
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
   ASSERT_TRUE(players_.selection_view->selection.has_value());
   EXPECT_EQ(players_.selection_view->selection->order, (Order{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}}));
@@ -540,7 +540,7 @@ TEST_F(PhoneCompositionTest, ReportsSelectionViewWithoutSelectionAfterItsTransmi
   EXPECT_FALSE(players_.selection_view->selection.has_value());
 }
 
-/// @brief The conclusion cancels the selection; the device labels the view with the latest step its clock reached
+/// @brief The conclusion cancels the selection; the phone labels the view with the latest step its clock reached
 TEST_F(PhoneCompositionTest, ReportsCancelledSelectionWithConclusion) {
   // Given: the game started and the player selected an order in step 0, and only what follows is observed
   startGame();
@@ -563,7 +563,7 @@ TEST_F(PhoneCompositionTest, ReportsNoSelectionViewAfterConclusion) {
   phone_.concluded(round_authority::RoundConcluded{ROUND, round_authority::Result{std::nullopt}});
   players_.clear();
 
-  // When: the device's timer fires in step 1
+  // When: the phone's timer fires in step 1
   phone_.transmitAtDueOpportunities(atStep(1));
 
   // Then: nothing is reported

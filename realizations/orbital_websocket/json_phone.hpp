@@ -19,8 +19,8 @@ namespace websocket {
 /**
  * JSON phone - a phone composition that takes the host's messages and gives its own facts as JSON text
  *
- * Platform code without meaning, free of clocks, timers and sockets: whoever runs the device supplies the times, on the
- * host's game clock, and carries the texts. It lets a device that is not written in C++, such as a browser page, run
+ * Platform code without meaning, free of clocks, timers and sockets: whoever runs the phone supplies the times, on the
+ * host's game clock, and carries the texts. It lets a program that is not written in C++, such as a browser page, run
  * the phone composition.
  *
  * - What the composition forwards to the host is the text of its link message.
@@ -35,7 +35,7 @@ class JsonPhone {
   using TakeTextFn = std::function<void(const std::string& text)>;
 
   /**
-   * @param player The player this device belongs to; valid UTF-8
+   * @param player The player this phone belongs to; valid UTF-8
    * @param send_to_host_fn Takes each message to the host
    * @param report_to_player_fn Takes each report to the player's side
    */
@@ -63,7 +63,7 @@ class JsonPhone {
   /**
    * @brief Transmit at every opportunity whose time has come, as PhoneComposition does
    *
-   * @param host_time The device's reading of the host game clock
+   * @param host_time The phone's reading of the host game clock
    */
   void transmitAtDueOpportunities(std::chrono::milliseconds host_time);
 
@@ -71,7 +71,7 @@ class JsonPhone {
    * @brief The player submits a target, as PhoneComposition takes it
    *
    * @param target Board position
-   * @param host_time The device's reading of the host game clock when the player submitted
+   * @param host_time The phone's reading of the host game clock when the player submitted
    */
   void submit(Point target, std::chrono::milliseconds host_time);
 

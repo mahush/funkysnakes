@@ -165,7 +165,7 @@ StepId stepOf(const OrderRecord& record) {
 Observations makeObservations(const std::vector<PlayerId>& players) {
   Observations observations;
   for (const PlayerId& player : players) {
-    observations.devices[player];
+    observations.phones[player];
   }
   return observations;
 }
@@ -275,18 +275,18 @@ std::string describe(const reception::DiscardedTransmission& discarded) {
 
 std::vector<std::string> describeTimeline(const Observations& observations) {
   std::vector<std::string> lines;
-  for (const auto& [player, device] : observations.devices) {
-    lines.push_back("device of " + player);
-    for (const game_boundary::StartRejected& rejected : device.start_rejections) {
+  for (const auto& [player, phone] : observations.phones) {
+    lines.push_back("phone of " + player);
+    for (const game_boundary::StartRejected& rejected : phone.start_rejections) {
       lines.push_back(indented(describe(rejected)));
     }
-    for (const game_boundary::SubmissionOutcome& outcome : device.outcomes) {
+    for (const game_boundary::SubmissionOutcome& outcome : phone.outcomes) {
       lines.push_back(indented(describe(outcome)));
     }
-    for (const OrderRecord& record : device.records) {
+    for (const OrderRecord& record : phone.records) {
       lines.push_back(indented(describe(record)));
     }
-    for (const round_authority::RoundConcluded& concluded : device.conclusions) {
+    for (const round_authority::RoundConcluded& concluded : phone.conclusions) {
       lines.push_back(indented(describe(concluded)));
     }
   }

@@ -94,7 +94,7 @@ TEST_F(JsonPhoneTest, ReportsRejectedStart) {
             (std::vector<std::string>{R"({"type":"startRejected","player":"Player A","reason":"alreadyStarted"})"}));
 }
 
-/// @brief A text that is no message changes nothing, so the device decides what becomes of its link
+/// @brief A text that is no message changes nothing, so the phone decides what becomes of its link
 TEST_F(JsonPhoneTest, RefusesTextThatIsNoMessageOfHost) {
   // When: a start of the phone's own direction arrives
   std::optional<DecodingError> error = phone_.receive(R"({"type":"start","player":"Player A","round":1})");

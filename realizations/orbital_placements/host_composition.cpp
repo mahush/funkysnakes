@@ -32,7 +32,7 @@ struct Observations {
   ArenaEvents end_of_round_events;  // Orders ended because the round concluded
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;           // Views after the input, once started
-  std::optional<placement_link::GameStarted> started;  // For the devices, after the report
+  std::optional<placement_link::GameStarted> started;  // For the phones, after the report
   // Each player's handover prospect from the last step on, once started
   std::map<PlayerId, game_boundary::HandoverProspectView> prospects;
   // The food view after every step that ran and after the input, once started, oldest first
@@ -279,8 +279,8 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
   return {std::move(state), std::move(observations)};
 }
 
-// Tell each device its player's handover prospect, once the game started, if it differs from what the device was told
-// last, the start telling the first; return what each device was told last
+// Tell each phone its player's handover prospect, once the game started, if it differs from what the phone was told
+// last, the start telling the first; return what each phone was told last
 std::map<PlayerId, round_authority::HandoverProspect> toldProspects(
     const Observations& observations,
     const placement_link::HostToPhoneByPlayer& phones,
@@ -303,8 +303,8 @@ std::map<PlayerId, round_authority::HandoverProspect> toldProspects(
   return told;
 }
 
-// Tell each device every food view, once the game started, that differs from what the device was told last, the start
-// telling the first; return what each device was told last
+// Tell each phone every food view, once the game started, that differs from what the phone was told last, the start
+// telling the first; return what each phone was told last
 std::map<PlayerId, game_boundary::FoodView> toldFoodViews(const Observations& observations,
                                                           const placement_link::HostToPhoneByPlayer& phones,
                                                           std::map<PlayerId, game_boundary::FoodView> told) {

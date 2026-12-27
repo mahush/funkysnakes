@@ -21,7 +21,7 @@ TEST(OrbitalConformanceObservations, KeepsRecordsOfSideInOrderTold) {
   side.orderSubmitted(makeOrderSubmitted(2, 4));
 
   // Then: it keeps both in that order
-  EXPECT_EQ(observations.devices.at(PLAYER_A).records,
+  EXPECT_EQ(observations.phones.at(PLAYER_A).records,
             (std::vector<OrderRecord>{makeOrderTransmitted(1, 3), makeOrderSubmitted(2, 4)}));
 }
 
@@ -36,7 +36,7 @@ TEST(OrbitalConformanceObservations, KeepsFoodViewsOfSideInOrderTold) {
   side.foodViewUpdated(game_boundary::FoodView{{{FoodId{1}, Point{5, 6}}}});
 
   // Then: it keeps both in that order
-  EXPECT_EQ(observations.devices.at(PLAYER_A).food_views,
+  EXPECT_EQ(observations.phones.at(PLAYER_A).food_views,
             (std::vector<game_boundary::FoodView>{{{{FoodId{0}, Point{3, 4}}}}, {{{FoodId{1}, Point{5, 6}}}}}));
 }
 

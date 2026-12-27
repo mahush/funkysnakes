@@ -156,7 +156,7 @@ std::string describe(const LinkId& link) {
                                                                            : "host to " + link.phone;
 }
 
-// The submission records the host received from a player's device, in the order it received them
+// The submission records the host received from a player's phone, in the order it received them
 std::vector<OrderSubmitted> submissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
   std::vector<OrderSubmitted> records;
   for (const SubmissionReceipt& receipt : host.submission_receipts) {
@@ -167,7 +167,7 @@ std::vector<OrderSubmitted> submissionRecordsReceivedFrom(const Record& host, co
   return records;
 }
 
-// The transmission records the host received from a player's device, in the order it received them
+// The transmission records the host received from a player's phone, in the order it received them
 std::vector<OrderTransmitted> transmissionRecordsReceivedFrom(const Record& host, const PlayerId& player) {
   std::vector<OrderTransmitted> records;
   for (const TransmissionReceipt& receipt : host.receipts) {
@@ -200,7 +200,7 @@ LinkDelayFn makeConclusionDelay(milliseconds delay) {
   };
 }
 
-// The first checkpoint whose devices' facts were settled and whose views pass the check
+// The first checkpoint whose phones' facts were settled and whose views pass the check
 template <typename TCheckFn>
 StepId firstSettledCheckpointWhere(const Observations& observations, TCheckFn&& check_fn) {
   for (const auto& [step, checkpoint] : observations.shared_screen.checkpoints) {
@@ -225,7 +225,7 @@ StepId firstSettledCheckpointWithHandoverProspectOfA(const Observations& observa
 
 // The first view of A's selection that was settled and shows a selection
 ShownSelectionView& firstSettledSelectionOfA(Observations& observations) {
-  for (ShownSelectionView& shown : observations.devices.at(PLAYER_A).selection_views) {
+  for (ShownSelectionView& shown : observations.phones.at(PLAYER_A).selection_views) {
     if (settled(shown.view.step, observations) && shown.view.selection) {
       return shown;
     }
@@ -235,14 +235,14 @@ ShownSelectionView& firstSettledSelectionOfA(Observations& observations) {
 
 // The number by which a view of A's selection is compared: its position among the views A was shown, from 1
 std::string numberOfSelectionViewOfA(const Observations& observations, const ShownSelectionView& shown) {
-  const std::vector<ShownSelectionView>& views = observations.devices.at(PLAYER_A).selection_views;
+  const std::vector<ShownSelectionView>& views = observations.phones.at(PLAYER_A).selection_views;
   return std::to_string(&shown - views.data() + 1);
 }
 
-// The first prospect A was told after the one told with the start that holds at the end of a step whose devices' facts
+// The first prospect A was told after the one told with the start that holds at the end of a step whose phones' facts
 // were settled at the shared screen's checkpoint: the last one told from that step
 game_boundary::HandoverProspectView& firstSettledChangedProspectOfA(Observations& observations) {
-  std::vector<game_boundary::HandoverProspectView>& prospects = observations.devices.at(PLAYER_A).prospects;
+  std::vector<game_boundary::HandoverProspectView>& prospects = observations.phones.at(PLAYER_A).prospects;
   for (std::size_t i = 1; i < prospects.size(); ++i) {
     const bool last_of_step = i + 1 == prospects.size() || prospects[i + 1].step != prospects[i].step;
     if (last_of_step && settled(prospects[i].step, observations)) {
@@ -272,8 +272,8 @@ round_authority::HandoverProspect makeOtherProspect(round_authority::HandoverPro
 
 /// @section tapsWithinRun
 
-/// @brief Only the players of the run have a device, in the realization as in the reference, so both runs refuse alike
-TEST(OrbitalConformanceRuns, RefusesTapOfPlayerWithoutDevice) {
+/// @brief Only the players of the run have a phone, in the realization as in the reference, so both runs refuse alike
+TEST(OrbitalConformanceRuns, RefusesTapOfPlayerWithoutPhone) {
   // When/Then: the taps of inputs with a tap of a third player are refused
   EXPECT_THROW(tapsWithinRun(Inputs{ROUND, 1, {{"Player C", Point{1, 1}, milliseconds{100}}}}), std::invalid_argument);
 }
@@ -448,8 +448,8 @@ TEST(OrbitalConformanceRuns, PlaysTapsInTimeOrder) {
   const Comparison comparison = compare(reference, realization);
 
   // Then: both runs submit the earlier tap first, and the observations agree
-  const OrderSubmitted first_in_reference = submissionRecordsOf(reference.devices.at(PLAYER_A).records).front();
-  const OrderSubmitted first_in_realization = submissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
+  const OrderSubmitted first_in_reference = submissionRecordsOf(reference.phones.at(PLAYER_A).records).front();
+  const OrderSubmitted first_in_realization = submissionRecordsOf(realization.phones.at(PLAYER_A).records).front();
   EXPECT_EQ(first_in_reference.target, (Point{12, 8}));
   EXPECT_EQ(first_in_reference.submitted_at, StepId{3});
   EXPECT_EQ(first_in_realization, first_in_reference);
@@ -481,7 +481,7 @@ TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclus
   timing.max_link_delay = milliseconds{110};
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
-  // Then: the timing is within the contract; the observations agree; the record, the last of A's device, was never
+  // Then: the timing is within the contract; the observations agree; the record, the last of A's phone, was never
   //       shown on the realization's shared screen, so its counterpart on the reference's is set aside
   ASSERT_TRUE(keepsTimingContract(inputs, timing));
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
@@ -508,7 +508,7 @@ TEST(OrbitalConformanceRuns, KeepsLinkDeliveryGuaranteeOnEveryLinkUnderAnyDelay)
   }
 }
 
-/// @brief End to end over the links: the host received exactly the facts each device made, in the device's order
+/// @brief End to end over the links: the host received exactly the facts each phone made, in the phone's order
 TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
   // When: a whole game runs with delays of up to two seconds
   Timing timing;
@@ -516,13 +516,13 @@ TEST(OrbitalConformanceRuns, DeliversEachPhonesFactsOnceInOrderUnderAnyDelay) {
   timing.max_link_delay = milliseconds{2000};
   const auto [realization, diagnosis] = playInPlatformApplicationWithDiagnosis(makeWholeGame(11), timing);
 
-  // Then: per player, the host received exactly the device's facts, in the device's order
+  // Then: per player, the host received exactly the phone's facts, in the phone's order
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
     EXPECT_EQ(submissionRecordsReceivedFrom(diagnosis.host, player),
-              submissionRecordsOf(realization.devices.at(player).records))
+              submissionRecordsOf(realization.phones.at(player).records))
         << player;
     EXPECT_EQ(transmissionRecordsReceivedFrom(diagnosis.host, player),
-              transmissionRecordsOf(realization.devices.at(player).records))
+              transmissionRecordsOf(realization.phones.at(player).records))
         << player;
   }
 }
@@ -604,21 +604,21 @@ TEST(OrbitalConformanceRuns, ReportsTransmissionNeverShownByItsStepAsDivergence)
 
 /// @brief A transmission from the concluding step on has no step left to take part in, so the conclusion may cut it off
 TEST(OrbitalConformanceRuns, SetsAsideTransmissionRecordFromConcludingStepNeverShown) {
-  // Given: an agreeing run of the handover chain in which A's device made one more transmission record in the
+  // Given: an agreeing run of the handover chain in which A's phone made one more transmission record in the
   //        concluding step, which the shared screen never showed
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  OrderTransmitted cut_off = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  OrderTransmitted cut_off = transmissionRecordsOf(realization.phones.at(PLAYER_A).records).back();
   cut_off.order = OrderNumber{cut_off.order.value + 1};
   cut_off.transmitted_at = realization.shared_screen.steps.back().step;
-  realization.devices.at(PLAYER_A).records.emplace_back(cut_off);
+  realization.phones.at(PLAYER_A).records.emplace_back(cut_off);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
 
   // Then: the observations agree, and the record is set aside
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
-  EXPECT_EQ(comparison.set_aside, (std::vector<std::string>{"device of Player A: " + describe(cut_off)}));
+  EXPECT_EQ(comparison.set_aside, (std::vector<std::string>{"phone of Player A: " + describe(cut_off)}));
 }
 
 /// @brief The conclusion clears every selection, so the concluding checkpoint shows none, whatever records were cut off
@@ -631,7 +631,7 @@ TEST(OrbitalConformanceRuns, ReportsSelectionKeptAtConcludingCheckpointAsDiverge
   timing.max_link_delay = milliseconds{110};
   Observations realization = playInPlatformApplication(inputs, timing);
   const StepId concluding = realization.shared_screen.steps.back().step;
-  const OrderSubmitted kept = submissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  const OrderSubmitted kept = submissionRecordsOf(realization.phones.at(PLAYER_A).records).back();
   realization.shared_screen.checkpoints.at(concluding).views.selections.selections[PLAYER_A] =
       order_selection_authority::Selection{
           Order{kept.round, kept.order, kept.player, kept.target}, kept.submitted_at, kept.replaced};
@@ -655,12 +655,12 @@ TEST(OrbitalConformanceRuns, ReportsSubmissionRecordNeverShownLongBeforeConclusi
   Observations reference = playInDomainApplication(inputs);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId concluding = realization.shared_screen.steps.back().step;
-  const OrderSubmitted last = submissionRecordsOf(realization.devices.at(PLAYER_A).records).back();
+  const OrderSubmitted last = submissionRecordsOf(realization.phones.at(PLAYER_A).records).back();
   const OrderSubmitted dropped{
       last.round, OrderNumber{last.order.value + 1}, PLAYER_A, last.target, StepId{concluding.value - 5}, std::nullopt};
-  reference.devices.at(PLAYER_A).records.emplace_back(dropped);
+  reference.phones.at(PLAYER_A).records.emplace_back(dropped);
   reference.shared_screen.records.push_back(ShownRecord{dropped, dropped.submitted_at});
-  realization.devices.at(PLAYER_A).records.emplace_back(dropped);
+  realization.phones.at(PLAYER_A).records.emplace_back(dropped);
 
   // When: the runs are compared
   const Comparison comparison = compare(reference, realization);
@@ -685,9 +685,9 @@ TEST(OrbitalConformanceRuns, ReportsSubmissionRecordNeverShownInRunWithoutConclu
   ASSERT_TRUE(realization.shared_screen.conclusions.empty());
   const StepId last_step = realization.shared_screen.steps.back().step;
   const OrderSubmitted dropped{ROUND, OrderNumber{2}, PLAYER_A, Point{20, 3}, last_step, std::nullopt};
-  reference.devices.at(PLAYER_A).records.emplace_back(dropped);
+  reference.phones.at(PLAYER_A).records.emplace_back(dropped);
   reference.shared_screen.records.push_back(ShownRecord{dropped, last_step});
-  realization.devices.at(PLAYER_A).records.emplace_back(dropped);
+  realization.phones.at(PLAYER_A).records.emplace_back(dropped);
 
   // When: the runs are compared
   const Comparison comparison = compare(reference, realization);
@@ -715,7 +715,7 @@ TEST(OrbitalConformanceRuns, SetsAsideTapsAfterTheConclusion) {
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
   EXPECT_EQ(countStartingWith(comparison.set_aside, "submission outcomes, Player A"), 1U)
       << joinedLines(comparison.set_aside);
-  EXPECT_EQ(countStartingWith(comparison.set_aside, "device of Player A: submitted Player A #"), 1U)
+  EXPECT_EQ(countStartingWith(comparison.set_aside, "phone of Player A: submitted Player A #"), 1U)
       << joinedLines(comparison.set_aside);
 }
 
@@ -807,7 +807,7 @@ TEST(OrbitalConformanceRuns, ReportsStepReportedTwiceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief The concluding step is the highest reported one, so a step reported again sets no device's fact aside
+/// @brief The concluding step is the highest reported one, so a step reported again sets no phone's fact aside
 TEST(OrbitalConformanceRuns, KeepsConcludingStepWhenEarlierStepIsReportedAgain) {
   // Given: an agreeing run of the handover chain whose host then reports its first step again
   const Inputs inputs = makeHandoverChain(3);
@@ -823,12 +823,12 @@ TEST(OrbitalConformanceRuns, KeepsConcludingStepWhenEarlierStepIsReportedAgain) 
   EXPECT_TRUE(comparison.set_aside.empty()) << joinedLines(comparison.set_aside);
 }
 
-/// @brief Each player learns the conclusion on their own device; one device reporting it does not stand for the other
-TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnDeviceAsDivergence) {
-  // Given: an agreeing run of the handover chain whose device of B never reported the conclusion
+/// @brief Each player learns the conclusion on their own phone; one phone reporting it does not stand for the other
+TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnPhoneAsDivergence) {
+  // Given: an agreeing run of the handover chain whose phone of B never reported the conclusion
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices.at(PLAYER_B).conclusions.clear();
+  realization.phones.at(PLAYER_B).conclusions.clear();
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -839,12 +839,12 @@ TEST(OrbitalSimulatedLoopback, ReportsConclusionMissingOnDeviceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief The food views name no step, so each one a device was shown counts, in order
-TEST(OrbitalSimulatedLoopback, ReportsFoodViewMissingOnDeviceAsDivergence) {
-  // Given: an agreeing run of the handover chain whose device of B never reported its last food view
+/// @brief The food views name no step, so each one a phone was shown counts, in order
+TEST(OrbitalSimulatedLoopback, ReportsFoodViewMissingOnPhoneAsDivergence) {
+  // Given: an agreeing run of the handover chain whose phone of B never reported its last food view
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices.at(PLAYER_B).food_views.pop_back();
+  realization.phones.at(PLAYER_B).food_views.pop_back();
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -855,13 +855,13 @@ TEST(OrbitalSimulatedLoopback, ReportsFoodViewMissingOnDeviceAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A food view depends on no selection, so it is compared whenever the device was shown it
+/// @brief A food view depends on no selection, so it is compared whenever the phone was shown it
 TEST(OrbitalSimulatedLoopback, ReportsOtherFoodInFoodViewAsDivergence) {
-  // Given: an agreeing run of the handover chain whose device of A showed its first food view with food at (0,0)
+  // Given: an agreeing run of the handover chain whose phone of A showed its first food view with food at (0,0)
   //        holding 9 added
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices.at(PLAYER_A).food_views.front().food[FoodId{9}] = Point{0, 0};
+  realization.phones.at(PLAYER_A).food_views.front().food[FoodId{9}] = Point{0, 0};
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -873,15 +873,15 @@ TEST(OrbitalSimulatedLoopback, ReportsOtherFoodInFoodViewAsDivergence) {
 }
 
 /// @brief A rejected start is the starting player's outcome; reported to another player's side, it diverges for both
-TEST(OrbitalSimulatedLoopback, ReportsStartRejectionOnWrongDeviceAsDivergence) {
+TEST(OrbitalSimulatedLoopback, ReportsStartRejectionOnWrongPhoneAsDivergence) {
   // Given: an agreeing run of the handover chain, in which the reference rejected a start of A and the realization
-  //        reported that rejection on B's device
+  //        reported that rejection on B's phone
   const Inputs inputs = makeHandoverChain(3);
   Observations reference = playInDomainApplication(inputs);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   const game_boundary::StartRejected rejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED};
-  reference.devices.at(PLAYER_A).start_rejections.push_back(rejected);
-  realization.devices.at(PLAYER_B).start_rejections.push_back(rejected);
+  reference.phones.at(PLAYER_A).start_rejections.push_back(rejected);
+  realization.phones.at(PLAYER_B).start_rejections.push_back(rejected);
 
   // When: they are compared
   const Comparison comparison = compare(reference, realization);
@@ -919,11 +919,11 @@ TEST(OrbitalSimulatedLoopback, ReportsRecordsShownInOtherOrderAsDivergence) {
 
 /// @brief Within one end the order counts across both kinds of record, as the side was told them
 TEST(OrbitalSimulatedLoopback, ReportsRecordsToldInOtherOrderAsDivergence) {
-  // Given: an agreeing run of the handover chain whose device of A reported its first transmission record after its
+  // Given: an agreeing run of the handover chain whose phone of A reported its first transmission record after its
   //        next record, a submission record, so each kind alone keeps its order
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  std::vector<OrderRecord>& told = realization.devices.at(PLAYER_A).records;
+  std::vector<OrderRecord>& told = realization.phones.at(PLAYER_A).records;
   auto transmission = std::find_if(told.begin(), told.end(), [](const OrderRecord& record) {
     return std::holds_alternative<OrderTransmitted>(record);
   });
@@ -983,7 +983,7 @@ TEST(OrbitalConformanceRuns, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDi
   const Inputs inputs = makeHandoverChain(3);
   Observations reference = playInDomainApplication(inputs);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  const OrderTransmitted earlier = transmissionRecordsOf(reference.devices.at(PLAYER_A).records).front();
+  const OrderTransmitted earlier = transmissionRecordsOf(reference.phones.at(PLAYER_A).records).front();
   OrderTransmitted later = earlier;
   later.order = OrderNumber{earlier.order.value + 1};
   reference.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted = {earlier, later};
@@ -1037,7 +1037,7 @@ TEST(OrbitalConformanceRuns, ReportsSelectionOfAnotherPlayerAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief Views that depend on selections are compared once the devices' facts are settled
+/// @brief Views that depend on selections are compared once the phones' facts are settled
 TEST(OrbitalConformanceRuns, ReportsOtherHandoverProspectAtSettledCheckpointAsDivergence) {
   // Given: an agreeing run of the handover chain whose settled checkpoint shows another handover prospect for A
   const Inputs inputs = makeHandoverChain(3);
@@ -1080,7 +1080,7 @@ TEST(OrbitalConformanceRuns, IgnoresOtherHandoverProspectAtUnsettledCheckpoint) 
 
 /// @subsection selection views
 
-/// @brief A phone shows its own selection as the reference's players' end does, once the devices' facts settled
+/// @brief A phone shows its own selection as the reference's players' end does, once the phones' facts settled
 TEST(OrbitalConformanceRuns, ReportsOtherSelectionInSettledSelectionViewAsDivergence) {
   // Given: an agreeing run of the handover chain whose first settled selection of A is missing from A's view
   const Inputs inputs = makeHandoverChain(3);
@@ -1137,7 +1137,7 @@ TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDi
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A view names the step from which it holds, so a device whose clock is off shows another step
+/// @brief A view names the step from which it holds, so a phone whose clock is off shows another step
 TEST(OrbitalConformanceRuns, ReportsSelectionViewOfOtherStepAsDivergence) {
   // Given: an agreeing run of the handover chain whose first settled view of A with a selection names the next step
   const Inputs inputs = makeHandoverChain(3);
@@ -1154,12 +1154,12 @@ TEST(OrbitalConformanceRuns, ReportsSelectionViewOfOtherStepAsDivergence) {
       << joinedLines(comparison.divergences);
 }
 
-/// @brief Each change is shown, so a view the device never showed diverges
+/// @brief Each change is shown, so a view the phone never showed diverges
 TEST(OrbitalConformanceRuns, ReportsMissingSelectionViewAsDivergence) {
-  // Given: an agreeing run of the handover chain whose device of A did not show its first settled view with a selection
+  // Given: an agreeing run of the handover chain whose phone of A did not show its first settled view with a selection
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  std::vector<ShownSelectionView>& views = realization.devices.at(PLAYER_A).selection_views;
+  std::vector<ShownSelectionView>& views = realization.phones.at(PLAYER_A).selection_views;
   views.erase(views.begin() + (&firstSettledSelectionOfA(realization) - views.data()));
 
   // When: it is compared with the Domain Application's run
@@ -1171,11 +1171,11 @@ TEST(OrbitalConformanceRuns, ReportsMissingSelectionViewAsDivergence) {
 }
 
 /// @brief Only the players of the reference are shown selection views, so a further recipient diverges
-TEST(OrbitalConformanceRuns, ReportsSelectionViewsShownToPlayerWithoutReferenceDeviceAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsSelectionViewsShownToPlayerWithoutReferencePhoneAsDivergence) {
   // Given: an agreeing run of the handover chain in which a Player C is also shown A's selection views
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices["Player C"].selection_views = realization.devices.at(PLAYER_A).selection_views;
+  realization.phones["Player C"].selection_views = realization.phones.at(PLAYER_A).selection_views;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1185,15 +1185,15 @@ TEST(OrbitalConformanceRuns, ReportsSelectionViewsShownToPlayerWithoutReferenceD
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A device learns the conclusion late and labels its view of it with its own clock, so that view is set aside
-TEST(OrbitalConformanceRuns, SetsAsideSelectionViewShownAfterDeviceLearnedConclusion) {
-  // Given: an agreeing run of the handover chain whose device of A shows a further view after it learned the
+/// @brief A phone learns the conclusion late and labels its view of it with its own clock, so that view is set aside
+TEST(OrbitalConformanceRuns, SetsAsideSelectionViewShownAfterPhoneLearnedConclusion) {
+  // Given: an agreeing run of the handover chain whose phone of A shows a further view after it learned the
   // conclusion, labeled with an early step
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  ShownSelectionView late = realization.devices.at(PLAYER_A).selection_views.front();
+  ShownSelectionView late = realization.phones.at(PLAYER_A).selection_views.front();
   late.after_conclusion = true;
-  realization.devices.at(PLAYER_A).selection_views.push_back(late);
+  realization.phones.at(PLAYER_A).selection_views.push_back(late);
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1243,11 +1243,11 @@ TEST(OrbitalConformanceRuns, ReportsProspectOfOtherPlayerAsDivergence) {
 }
 
 /// @brief Only the players of the reference are shown prospects, so a further recipient diverges
-TEST(OrbitalConformanceRuns, ReportsProspectsShownToPlayerWithoutReferenceDeviceAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsProspectsShownToPlayerWithoutReferencePhoneAsDivergence) {
   // Given: an agreeing run of the handover chain in which a Player C is also shown A's prospects
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  realization.devices["Player C"].prospects = realization.devices.at(PLAYER_A).prospects;
+  realization.phones["Player C"].prospects = realization.phones.at(PLAYER_A).prospects;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1290,16 +1290,16 @@ TEST(OrbitalConformanceRuns, AgreesWithDomainApplicationWhenProspectsArriveLate)
 
   // Then: the observations agree, and A was told prospects after the start
   EXPECT_TRUE(comparison.agrees()) << joinedLines(comparison.divergences);
-  EXPECT_GT(realization.devices.at(PLAYER_A).prospects.size(), 1U);
+  EXPECT_GT(realization.phones.at(PLAYER_A).prospects.size(), 1U);
 }
 
-/// @brief Only the devices make records, so the shared screen shows none of a player without one
-TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutDeviceAsDivergence) {
+/// @brief Only the phones make records, so the shared screen shows none of a player without one
+TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutPhoneAsDivergence) {
   // Given: an agreeing run of the handover chain whose shared screen also showed A's first transmission record as if
-  //        of a third player without a device
+  //        of a third player without a phone
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
-  OrderTransmitted record = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
+  OrderTransmitted record = transmissionRecordsOf(realization.phones.at(PLAYER_A).records).front();
   record.player = "Player C";
   realization.shared_screen.records.push_back(ShownRecord{record, realization.shared_screen.steps.back().step});
 
@@ -1311,15 +1311,15 @@ TEST(OrbitalConformanceRuns, ReportsRecordShownOfPlayerWithoutDeviceAsDivergence
       << joinedLines(comparison.divergences);
 }
 
-/// @brief A record from the concluding step on is set aside only as a device's own, so one of a player without a device
+/// @brief A record from the concluding step on is set aside only as a phone's own, so one of a player without a phone
 ///        still diverges
-TEST(OrbitalConformanceRuns, ReportsRecordFromConcludingStepShownOfPlayerWithoutDeviceAsDivergence) {
+TEST(OrbitalConformanceRuns, ReportsRecordFromConcludingStepShownOfPlayerWithoutPhoneAsDivergence) {
   // Given: an agreeing run of the handover chain whose shared screen also showed A's first transmission record as if
-  //        of a third player without a device, made in the concluding step
+  //        of a third player without a phone, made in the concluding step
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   const StepId concluding = realization.shared_screen.steps.back().step;
-  OrderTransmitted record = transmissionRecordsOf(realization.devices.at(PLAYER_A).records).front();
+  OrderTransmitted record = transmissionRecordsOf(realization.phones.at(PLAYER_A).records).front();
   record.player = "Player C";
   record.transmitted_at = concluding;
   realization.shared_screen.records.push_back(ShownRecord{record, concluding});
