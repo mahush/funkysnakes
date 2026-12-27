@@ -8,7 +8,7 @@ namespace food_policy {
  * Orbital Food Policy - decides the food supply of an Orbital Orders round
  *
  * Stateless decision on how much food the board holds, from round start through every step, and on the ids food is
- * known by: how many there are and how long an eaten food's id rests. It places nothing and gives out no id; the
+ * known by: how many there are and how long an eaten food's id is blocked. It places nothing and gives out no id; the
  * Arena Authority tops the food up to this amount.
  *
  * @esa role Domain Policy

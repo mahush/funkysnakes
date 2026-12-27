@@ -102,7 +102,7 @@ TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdToNoFoodDuringReuseGap) {
   // When: step 2 adds food at (7,2)
   State stepped = food_identity_authority::observeStep(std::move(state), StepId{2}, {}, {Point{1, 1}, Point{7, 2}});
 
-  // Then: it holds 2, not the resting 0
+  // Then: it holds 2, not the blocked 0
   EXPECT_EQ(food_identity_authority::idAt(stepped, Point{7, 2}), FoodId{2});
 }
 
@@ -130,8 +130,8 @@ TEST(OrbitalFoodIdentityAuthority, GivesLowestOfSeveralFreedIds) {
   EXPECT_EQ(food_identity_authority::idAt(stepped, Point{3, 3}), FoodId{0});
 }
 
-/// @brief Steps are taken as given: one observed later than the next ends every rest due by then
-TEST(OrbitalFoodIdentityAuthority, EndsRestAtFirstObservedStepAtOrAfterItsEnd) {
+/// @brief Steps are taken as given: one observed later than the next unblocks every id due by then
+TEST(OrbitalFoodIdentityAuthority, UnblocksDueIdAtFirstObservedStep) {
   // Given: food at (4,4) holding 0 was eaten in step 1
   State state = food_identity_authority::identifyStartFood({Point{4, 4}, Point{1, 1}});
   state = food_identity_authority::observeStep(std::move(state), StepId{1}, {Point{4, 4}}, {Point{1, 1}});
@@ -144,7 +144,7 @@ TEST(OrbitalFoodIdentityAuthority, EndsRestAtFirstObservedStepAtOrAfterItsEnd) {
 }
 
 /// @brief Steps are taken as given, not checked against earlier ones
-TEST(OrbitalFoodIdentityAuthority, EndsNoRestWhenEarlierStepIsObserved) {
+TEST(OrbitalFoodIdentityAuthority, UnblocksNoIdWhenEarlierStepIsObserved) {
   // Given: food at (4,4) holding 0 was eaten in step 5
   State state = food_identity_authority::identifyStartFood({Point{4, 4}, Point{1, 1}});
   state = food_identity_authority::observeStep(std::move(state), StepId{5}, {Point{4, 4}}, {Point{1, 1}});
@@ -152,7 +152,7 @@ TEST(OrbitalFoodIdentityAuthority, EndsNoRestWhenEarlierStepIsObserved) {
   // When: step 3 is observed next and adds food at (7,2)
   State stepped = food_identity_authority::observeStep(std::move(state), StepId{3}, {}, {Point{1, 1}, Point{7, 2}});
 
-  // Then: it holds 2, not the resting 0
+  // Then: it holds 2, not the blocked 0
   EXPECT_EQ(food_identity_authority::idAt(stepped, Point{7, 2}), FoodId{2});
 }
 
