@@ -63,8 +63,8 @@ struct DirectDownlink : placement_link::HostToPhone {
 };
 
 // The comparable content of the views: snakes (head, tail, direction, alive), food, executing targets and routes, step;
-// selections and transmitted orders; points, handover chains and remaining steps; expected completions, routes and
-// outlooks
+// selections and transmitted orders; points, handover chains and steps to the time limit; expected completions, routes
+// and outlooks
 auto makeComparableViews(const Views& views) {
   std::map<PlayerId, std::tuple<Point, std::vector<Point>, Direction, bool>> snakes;
   for (const auto& [player, snake] : views.arena.snakes) {
@@ -93,7 +93,7 @@ auto makeComparableViews(const Views& views) {
                          views.selections.selections,
                          transmitted,
                          points,
-                         views.game.remaining_steps,
+                         views.game.steps_to_time_limit,
                          views.expected_completions,
                          views.selected_routes,
                          views.transmitted_routes,

@@ -65,7 +65,7 @@ TEST(OrbitalRoundAuthority, StartsRunningWithZeroPointsAndFullDuration) {
   // Then: both players have no points and all 600 steps remain
   EXPECT_EQ(view.players.at(PLAYER_A).banked, 0);
   EXPECT_EQ(view.players.at(PLAYER_B).banked, 0);
-  EXPECT_EQ(view.remaining_steps, 600);
+  EXPECT_EQ(view.steps_to_time_limit, 600);
   EXPECT_TRUE(round_authority::isRunning(runningRound()));
 }
 
@@ -204,13 +204,13 @@ TEST(OrbitalRoundAuthority, ShowsPlayerOutsideRoundWithoutChain) {
   EXPECT_EQ(score.next_handover_bonus, 0);
 }
 
-TEST(OrbitalRoundAuthority, CountsDownRemainingSteps) {
+TEST(OrbitalRoundAuthority, CountsDownStepsToTimeLimit) {
   // When: step 150 is observed
   auto [state, state_handovers, concluded] =
       round_authority::observeStep(runningRound(), StepId{150}, {}, {}, BOTH_ALIVE);
 
   // Then: 450 steps remain
-  EXPECT_EQ(round_authority::view(state).remaining_steps, 450);
+  EXPECT_EQ(round_authority::view(state).steps_to_time_limit, 450);
 }
 
 /// @subsection conclusion

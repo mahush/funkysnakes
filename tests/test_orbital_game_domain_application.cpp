@@ -45,7 +45,7 @@ using game_boundary::SubmissionRejectionReason;
 using game_boundary::Views;
 
 // The comparable content of the views: heads, food, executing targets and step; selections and transmitted orders;
-// points and remaining steps
+// points and steps to the time limit
 auto viewedOutcome(const Views& views) {
   std::map<PlayerId, Point> heads;
   for (const auto& [player, snake] : views.arena.snakes) {
@@ -66,7 +66,7 @@ auto viewedOutcome(const Views& views) {
                          views.selections.selections,
                          views.transmitted,
                          points,
-                         views.game.remaining_steps);
+                         views.game.steps_to_time_limit);
 }
 
 /**

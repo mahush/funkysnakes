@@ -200,7 +200,7 @@ struct PlayerScore {
  */
 struct View {
   std::map<PlayerId, PlayerScore> players;
-  int remaining_steps;  // Steps still to come up to the last step of the round
+  int steps_to_time_limit;
   std::optional<Result> result;
 };
 
@@ -208,7 +208,7 @@ struct View {
  * @brief Project the round state
  *
  * @param state Current round state
- * @return Points per player, remaining steps and the result once concluded
+ * @return Points per player, steps to the time limit and the result once concluded
  */
 View view(const State& state);
 

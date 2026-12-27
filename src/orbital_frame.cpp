@@ -170,7 +170,7 @@ Frame build(const Views& views, const std::map<PlayerId, int>& flashing_bonuses)
   Frame frame;
   frame.cells = buildCells(views);
   frame.uplink = buildUplink(views);
-  frame.remaining = views.step_interval * views.game.remaining_steps;
+  frame.remaining = views.step_interval * views.game.steps_to_time_limit;
   if (views.game.result) {
     frame.conclusion = Conclusion{views.game.result->winner};
   }
