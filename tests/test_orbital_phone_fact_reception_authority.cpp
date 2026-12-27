@@ -178,7 +178,7 @@ TEST(PhoneFactReceptionAuthority, HandsOverOrderForItsScheduledStep) {
   EXPECT_TRUE(phone_fact_reception_authority::waiting(next_state).empty());
 }
 
-/// @brief A device whose clock runs ahead sends before the step of the opportunity has run
+/// @brief A phone whose clock runs ahead sends before the step of the opportunity has run
 TEST(PhoneFactReceptionAuthority, KeepsEarlyOrderWaiting) {
   // Given: a transmission of step 21 arrived before step 21 ran
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});

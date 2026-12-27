@@ -29,7 +29,7 @@ namespace loopback {
  * product stays with the compositions and their owners. The timing contract (keepsTimingContract) states when a run is
  * to give the Domain Application's observations: the platform keeps the Timing Assumption, which states how late the
  * platform may be, and the run meets the simulation's own conditions. Every placement reads the same host game clock:
- * clock offsets between devices are not simulated.
+ * clock offsets between phones are not simulated.
  *
  * Everything happens as events of an EventQueue, each from a source (event_queue.hpp has the rule and its cases):
  * - The starting player's taps: the player starts the game at START_TIME on their phone. The host starts the game when

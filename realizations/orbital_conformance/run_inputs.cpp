@@ -27,7 +27,7 @@ std::vector<Tap> tapsWithinRun(const Inputs& inputs) {
   if (std::any_of(inputs.taps.begin(), inputs.taps.end(), [&players](const Tap& tap) {
         return std::find(players.begin(), players.end(), tap.player) == players.end();
       })) {
-    throw std::invalid_argument{"a tap is of a player without a device"};
+    throw std::invalid_argument{"a tap is of a player without a phone"};
   }
   std::vector<Tap> taps;
   std::copy_if(inputs.taps.begin(), inputs.taps.end(), std::back_inserter(taps), [&inputs](const Tap& tap) {

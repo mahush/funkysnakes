@@ -12,16 +12,16 @@ using namespace snake::orbital::conformance;
 
 namespace {
 
-// A realization's run with A's device and the shared screen, each recording what it is told
+// A realization's run with A's phone and the shared screen, each recording what it is told
 class SettledTest : public ::testing::Test {
  protected:
   SettledTest()
       : realization_{makeObservations({PLAYER_A})},
-        device_a_{realization_, PLAYER_A},
+        phone_a_{realization_, PLAYER_A},
         shared_screen_{realization_.shared_screen} {}
 
   Observations realization_;
-  ObservationsRecorder device_a_;
+  ObservationsRecorder phone_a_;
   SharedScreenRecorder shared_screen_;
 };
 
@@ -29,12 +29,12 @@ class SettledTest : public ::testing::Test {
 
 /// @section settled
 ///
-/// Whether the devices' records were settled at a checkpoint is read from the boundary alone: from the steps the
+/// Whether the phones' records were settled at a checkpoint is read from the boundary alone: from the steps the
 /// records carry and from the order in which the shared screen showed records, steps and views
 
 TEST_F(SettledTest, SettlesCheckpointShownAfterEveryRecordOfItsStep) {
-  // Given: A's device made a submission record in step 2; the shared screen showed it, then step 2 and its views
-  device_a_.orderSubmitted(makeOrderSubmitted(1, 2));
+  // Given: A's phone made a submission record in step 2; the shared screen showed it, then step 2 and its views
+  phone_a_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.stepReported(makeStepReport(2));
   shared_screen_.viewsUpdated(makeViews());
@@ -48,9 +48,9 @@ TEST_F(SettledTest, SettlesCheckpointShownAfterEveryRecordOfItsStep) {
 
 /// @brief A record of the step still on its way may change what the views depend on
 TEST_F(SettledTest, LeavesCheckpointUnsettledWhileRecordOfItsStepIsNotShown) {
-  // Given: A's device made a submission record in step 2; the shared screen showed step 2 and its views, then the
+  // Given: A's phone made a submission record in step 2; the shared screen showed step 2 and its views, then the
   //        record
-  device_a_.orderSubmitted(makeOrderSubmitted(1, 2));
+  phone_a_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.stepReported(makeStepReport(2));
   shared_screen_.viewsUpdated(makeViews());
   shared_screen_.orderSubmitted(makeOrderSubmitted(1, 2));
@@ -64,10 +64,10 @@ TEST_F(SettledTest, LeavesCheckpointUnsettledWhileRecordOfItsStepIsNotShown) {
 
 /// @brief A record of a later step shown early makes the views depend on a fact the reference has not yet learned
 TEST_F(SettledTest, LeavesCheckpointUnsettledWhenRecordOfLaterStepWasShownBeforeIt) {
-  // Given: A's device made submission records in steps 2 and 3; the shared screen showed both, then step 2 and its
+  // Given: A's phone made submission records in steps 2 and 3; the shared screen showed both, then step 2 and its
   //        views
-  device_a_.orderSubmitted(makeOrderSubmitted(1, 2));
-  device_a_.orderSubmitted(makeOrderSubmitted(2, 3));
+  phone_a_.orderSubmitted(makeOrderSubmitted(1, 2));
+  phone_a_.orderSubmitted(makeOrderSubmitted(2, 3));
   shared_screen_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.orderSubmitted(makeOrderSubmitted(2, 3));
   shared_screen_.stepReported(makeStepReport(2));
@@ -82,9 +82,9 @@ TEST_F(SettledTest, LeavesCheckpointUnsettledWhenRecordOfLaterStepWasShownBefore
 
 /// @brief The conclusion fixes which records took effect and clears every selection, whatever is still on its way
 TEST_F(SettledTest, SettlesFromConcludingStepOn) {
-  // Given: A's device made a submission record in step 2, never shown; the shared screen showed step 3, the
+  // Given: A's phone made a submission record in step 2, never shown; the shared screen showed step 3, the
   //        conclusion and the views
-  device_a_.orderSubmitted(makeOrderSubmitted(1, 2));
+  phone_a_.orderSubmitted(makeOrderSubmitted(1, 2));
   shared_screen_.stepReported(makeStepReport(3));
   shared_screen_.concluded(round_authority::RoundConcluded{RoundId{1}, {}});
   shared_screen_.viewsUpdated(makeViews());

@@ -22,7 +22,7 @@ using Lines = std::vector<std::string>;
 using LinesByPlayer = std::map<PlayerId, Lines>;
 
 // The realization's concluding step, the highest one its shared screen showed, if it concluded: from there on a
-// device's facts are set aside; a step shown again or out of order does not move it
+// phone's facts are set aside; a step shown again or out of order does not move it
 class ConcludingStep {
  public:
   explicit ConcludingStep(const SharedScreenObservations& realization) {
@@ -218,7 +218,7 @@ Lines compareEndings(const SharedScreenObservations& reference, const SharedScre
 }
 
 // ----------------------------------------------------------------------------
-// The devices' facts
+// The phones' facts
 // ----------------------------------------------------------------------------
 
 bool acceptedFrom(const game_boundary::SubmissionOutcome& outcome, const ConcludingStep& concluding) {
@@ -227,8 +227,8 @@ bool acceptedFrom(const game_boundary::SubmissionOutcome& outcome, const Conclud
 }
 
 Comparison compareOutcomes(const PlayerId& player,
-                           const DeviceObservations& reference,
-                           const DeviceObservations& realization,
+                           const PhoneObservations& reference,
+                           const PhoneObservations& realization,
                            const ConcludingStep& concluding) {
   Comparison comparison;
   const std::string label = "submission outcomes, " + player;
@@ -236,7 +236,7 @@ Comparison compareOutcomes(const PlayerId& player,
   for (std::size_t i = 0; i < common; ++i) {
     const std::string tap = label + ", tap " + std::to_string(i + 1);
     if (acceptedFrom(realization.outcomes[i], concluding)) {
-      comparison.set_aside.push_back(tap + ": device " + describe(realization.outcomes[i]) + ", reference " +
+      comparison.set_aside.push_back(tap + ": phone " + describe(realization.outcomes[i]) + ", reference " +
                                      describe(reference.outcomes[i]));
     } else if (describe(reference.outcomes[i]) != describe(realization.outcomes[i])) {
       comparison.divergences.push_back(tap + ": reference `" + describe(reference.outcomes[i]) + "`, realization `" +
@@ -250,45 +250,45 @@ Comparison compareOutcomes(const PlayerId& player,
   return comparison;
 }
 
-Comparison compareDevices(const Observations& reference,
-                          const Observations& realization,
-                          const ConcludingStep& concluding) {
+Comparison comparePhones(const Observations& reference,
+                         const Observations& realization,
+                         const ConcludingStep& concluding) {
   std::set<PlayerId> players;
-  for (const auto& [player, device] : reference.devices) {
+  for (const auto& [player, phone] : reference.phones) {
     players.insert(player);
   }
-  for (const auto& [player, device] : realization.devices) {
+  for (const auto& [player, phone] : realization.phones) {
     players.insert(player);
   }
   Comparison comparison;
   for (const PlayerId& player : players) {
-    const DeviceObservations reference_device =
-        reference.devices.count(player) != 0 ? reference.devices.at(player) : DeviceObservations{};
-    const DeviceObservations realization_device =
-        realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
+    const PhoneObservations reference_phone =
+        reference.phones.count(player) != 0 ? reference.phones.at(player) : PhoneObservations{};
+    const PhoneObservations realization_phone =
+        realization.phones.count(player) != 0 ? realization.phones.at(player) : PhoneObservations{};
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareLines("start rejections, " + player,
-                                                   describedAll(reference_device.start_rejections),
-                                                   describedAll(realization_device.start_rejections)));
+                                                   describedAll(reference_phone.start_rejections),
+                                                   describedAll(realization_phone.start_rejections)));
     comparison =
-        combined(std::move(comparison), compareOutcomes(player, reference_device, realization_device, concluding));
+        combined(std::move(comparison), compareOutcomes(player, reference_phone, realization_phone, concluding));
 
     Lines records;
-    for (const OrderRecord& record : realization_device.records) {
+    for (const OrderRecord& record : realization_phone.records) {
       if (concluding.includes(stepOf(record))) {
-        comparison.set_aside.push_back("device of " + player + ": " + describe(record));
+        comparison.set_aside.push_back("phone of " + player + ": " + describe(record));
       } else {
         records.push_back(describe(record));
       }
     }
     comparison.divergences =
         appended(std::move(comparison.divergences),
-                 compareLines("records, " + player, describedAll(reference_device.records), records));
+                 compareLines("records, " + player, describedAll(reference_phone.records), records));
 
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareLines("conclusion, " + player,
-                                                   describedAll(reference_device.conclusions),
-                                                   describedAll(realization_device.conclusions)));
+                                                   describedAll(reference_phone.conclusions),
+                                                   describedAll(realization_phone.conclusions)));
   }
   return comparison;
 }
@@ -396,14 +396,14 @@ Lines selectionLines(const game_boundary::Views& views) {
   return lines;
 }
 
-// Whether the devices' records were settled at a step, as settled() below answers
+// Whether the phones' records were settled at a step, as settled() below answers
 using SettledFn = std::function<bool(StepId)>;
 
-// The records a run's devices made, per player whose order they are of, each in the order made
+// The records a run's phones made, per player whose order they are of, each in the order made
 std::map<PlayerId, std::vector<OrderRecord>> recordsMadeIn(const Observations& run) {
   std::map<PlayerId, std::vector<OrderRecord>> made;
-  for (const auto& [player, device] : run.devices) {
-    for (const OrderRecord& record : device.records) {
+  for (const auto& [player, phone] : run.phones) {
+    for (const OrderRecord& record : phone.records) {
       made[playerOf(record)].push_back(record);
     }
   }
@@ -444,8 +444,8 @@ bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
   return true;
 }
 
-// Whether the devices' records were settled at the shared screen's checkpoint of the step: before its views, the
-// shared screen showed each player's records of the step or earlier, as the devices made them, and none of a later
+// Whether the phones' records were settled at the shared screen's checkpoint of the step: before its views, the
+// shared screen showed each player's records of the step or earlier, as the phones made them, and none of a later
 // step. From the concluding step on they are settled, as the conclusion fixes which records took effect. Without a
 // checkpoint of the step, they were not settled.
 bool settled(StepId step,
@@ -503,32 +503,32 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
 // Players' views
 // ----------------------------------------------------------------------------
 
-// The players with a device in either run
-std::set<PlayerId> playersWithDevice(const Observations& reference, const Observations& realization) {
+// The players with a phone in either run
+std::set<PlayerId> playersWithPhone(const Observations& reference, const Observations& realization) {
   std::set<PlayerId> players;
   for (const Observations* observations : {&reference, &realization}) {
-    for (const auto& [player, device] : observations->devices) {
+    for (const auto& [player, phone] : observations->phones) {
       players.insert(player);
     }
   }
   return players;
 }
 
-// What a player's device reported in a run; nothing for a player without a device there
-const DeviceObservations& deviceOf(const Observations& observations, const PlayerId& player) {
-  static const DeviceObservations NO_DEVICE;
-  auto device = observations.devices.find(player);
-  return device != observations.devices.end() ? device->second : NO_DEVICE;
+// What a player's phone reported in a run; nothing for a player without a phone there
+const PhoneObservations& phoneOf(const Observations& observations, const PlayerId& player) {
+  static const PhoneObservations NO_PHONE;
+  auto phone = observations.phones.find(player);
+  return phone != observations.phones.end() ? phone->second : NO_PHONE;
 }
 
-// The parts of a view of a player's selection that do not depend on the devices' facts
+// The parts of a view of a player's selection that do not depend on the phones' facts
 Lines selectionViewTimingLines(const game_boundary::SelectionView& view) {
   return {"player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
           std::to_string(view.opportunity_of_submission.value) + ", steps of " +
           std::to_string(view.step_interval.count()) + "ms"};
 }
 
-// The part of a view of a player's selection that depends on the devices' facts: the selection
+// The part of a view of a player's selection that depends on the phones' facts: the selection
 Lines selectionViewSelectionLines(const game_boundary::SelectionView& view) {
   Lines lines;
   if (view.selection) {
@@ -555,11 +555,11 @@ std::vector<ShownSelectionView> selectionViewsBefore(const ConcludingStep& concl
 }
 
 // A player's views of the selection before the concluding step, one to one in order: as many in both runs, the step,
-// the opportunity and the step interval equal, the selection only where the devices' facts were settled. Of the
-// realization, the views a device showed after it learned the conclusion are set aside as well.
+// the opportunity and the step interval equal, the selection only where the phones' facts were settled. Of the
+// realization, the views a phone showed after it learned the conclusion are set aside as well.
 Lines compareSelectionViews(const PlayerId& player,
-                            const DeviceObservations& reference,
-                            const DeviceObservations& realization,
+                            const PhoneObservations& reference,
+                            const PhoneObservations& realization,
                             const ConcludingStep& concluding,
                             const SettledFn& settled_fn) {
   const std::vector<ShownSelectionView> expected = selectionViewsBefore(concluding, false, reference.selection_views);
@@ -583,8 +583,8 @@ Lines compareSelectionViews(const PlayerId& player,
 
 // A player's food views, one to one in order: as many in both runs, each equal
 Lines compareFoodViews(const PlayerId& player,
-                       const DeviceObservations& reference,
-                       const DeviceObservations& realization) {
+                       const PhoneObservations& reference,
+                       const PhoneObservations& realization) {
   Lines divergences = compareLines("food views of " + player + ", count",
                                    {std::to_string(reference.food_views.size())},
                                    {std::to_string(realization.food_views.size())});
@@ -610,10 +610,10 @@ std::optional<game_boundary::HandoverProspectView> prospectHoldingAt(
 }
 
 // The handover prospect a player was shown to hold at the end of each step either run told one from, before the
-// concluding step, where the devices' facts were settled at the shared screen's checkpoint of the step
+// concluding step, where the phones' facts were settled at the shared screen's checkpoint of the step
 Lines compareProspects(const PlayerId& player,
-                       const DeviceObservations& reference,
-                       const DeviceObservations& realization,
+                       const PhoneObservations& reference,
+                       const PhoneObservations& realization,
                        const ConcludingStep& concluding,
                        const SettledFn& settled_fn) {
   std::set<StepId> steps;
@@ -662,7 +662,7 @@ std::vector<OrderRecord> shownRecordsOf(const SharedScreenObservations& observat
   return records;
 }
 
-// The records of a device its run's shared screen never showed, in the device's order: those after the last record it
+// The records of a phone its run's shared screen never showed, in the phone's order: those after the last record it
 // showed, cut off by the conclusion, and those before it, skipped
 struct UnshownRecords {
   std::vector<OrderRecord> cut_off;
@@ -701,16 +701,16 @@ bool mayBeCutOff(const OrderRecord& record, const ConcludingStep& concluding) {
 }
 
 // A player's records on both shared screens: the realization's from the concluding step on are set aside if the
-// player's device made them, and so are the reference's counterparts of the records the player's device made last and
+// player's phone made them, and so are the reference's counterparts of the records the player's phone made last and
 // the realization's shared screen never showed, as far as the conclusion may have cut them off; a record never shown
 // before a shown one was skipped
 Comparison compareSharedScreenRecords(const PlayerId& player,
                                       const SharedScreenObservations& reference,
                                       const SharedScreenObservations& realization,
-                                      const DeviceObservations& device,
+                                      const PhoneObservations& phone,
                                       const ConcludingStep& concluding) {
   Comparison comparison;
-  const UnshownRecords unshown = unshownRecordsOf(device.records, shownRecordsOf(realization, player));
+  const UnshownRecords unshown = unshownRecordsOf(phone.records, shownRecordsOf(realization, player));
   for (const OrderRecord& record : unshown.skipped) {
     comparison.divergences.push_back("shared screen, never shown before a later record of " + player + ": " +
                                      describe(record));
@@ -749,8 +749,8 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
   }
   Lines records;
   for (const OrderRecord& record : shownRecordsOf(realization, player)) {
-    const bool made_by_device = std::find(device.records.begin(), device.records.end(), record) != device.records.end();
-    if (concluding.includes(stepOf(record)) && made_by_device) {
+    const bool made_by_phone = std::find(phone.records.begin(), phone.records.end(), record) != phone.records.end();
+    if (concluding.includes(stepOf(record)) && made_by_phone) {
       comparison.set_aside.push_back("shared screen: " + describe(record));
     } else {
       records.push_back(describe(record));
@@ -776,7 +776,7 @@ Comparison compareSharedScreen(const Observations& reference,
     comparison = combined(
         std::move(comparison),
         compareSharedScreenRecords(
-            player, reference.shared_screen, realization.shared_screen, deviceOf(realization, player), concluding));
+            player, reference.shared_screen, realization.shared_screen, phoneOf(realization, player), concluding));
   }
   comparison.divergences =
       appended(std::move(comparison.divergences),
@@ -803,10 +803,10 @@ Comparison compare(const Observations& reference, const Observations& realizatio
   const SettledFn settled_fn = [&made, &realization, &concluding](StepId step) {
     return settled(step, made, realization.shared_screen, concluding);
   };
-  Comparison comparison = compareDevices(reference, realization, concluding);
-  for (const PlayerId& player : playersWithDevice(reference, realization)) {
-    const DeviceObservations& expected = deviceOf(reference, player);
-    const DeviceObservations& shown = deviceOf(realization, player);
+  Comparison comparison = comparePhones(reference, realization, concluding);
+  for (const PlayerId& player : playersWithPhone(reference, realization)) {
+    const PhoneObservations& expected = phoneOf(reference, player);
+    const PhoneObservations& shown = phoneOf(realization, player);
     comparison.divergences = appended(std::move(comparison.divergences),
                                       compareSelectionViews(player, expected, shown, concluding, settled_fn));
     comparison.divergences =

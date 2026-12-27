@@ -218,7 +218,7 @@ class Simulation : public LinkTransport {
 
   Observations observations_;
   PlatformDiagnosis diagnosis_;
-  std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each device's player's side
+  std::map<PlayerId, std::unique_ptr<ObservationsRecorder>> players_sides_;  // Each phone's player's side
   SharedScreenRecorder shared_screen_;
   PlatformApplication application_;
 };

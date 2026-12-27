@@ -21,7 +21,7 @@ namespace conformance {
  */
 
 /**
- * @brief The players a run plays, one device each
+ * @brief The players a run plays, one phone each
  */
 const std::vector<PlayerId>& playersOfRun();
 
@@ -51,7 +51,7 @@ struct Inputs {
  * @brief The taps a run plays, in time order: those up to the time it lasts; taps at the same time keep the order of
  *        the inputs
  *
- * @throws std::invalid_argument if a tap is of a player outside playersOfRun(), who has no device to tap on
+ * @throws std::invalid_argument if a tap is of a player outside playersOfRun(), who has no phone to tap on
  */
 std::vector<Tap> tapsWithinRun(const Inputs& inputs);
 

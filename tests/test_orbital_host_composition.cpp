@@ -1,5 +1,5 @@
 // Tests for the host composition of a distributed Orbital realization: driven through its interfaces only (start,
-// steps, the devices' forwarded facts), observed through what it reports, tells the devices and records.
+// steps, the phones' forwarded facts), observed through what it reports, tells the phones and records.
 
 #include <gtest/gtest.h>
 
@@ -51,43 +51,43 @@ OrderTransmitted makeOrderTransmitted(const PlayerId& player, int order, Point t
       ROUND, OrderNumber{order}, player, target, StepId{transmitted_at}, StepId{transmitted_at}, std::nullopt};
 }
 
-// A player's device for tests: records what the host tells it, into a call log shared with the players' side
+// A player's phone for tests: records what the host tells it, into a call log shared with the players' side
 struct RecordingPhone : placement_link::HostToPhone {
   RecordingPhone(std::string name, std::vector<std::string>& calls) : name{std::move(name)}, calls{calls} {}
 
   void gameStarted(const GameStarted& started) override {
     calls.push_back(name + ".gameStarted");
-    device_calls.push_back("gameStarted");
+    own_calls.push_back("gameStarted");
     starts.push_back(started);
   }
 
   void startRejected(const game_boundary::StartRejected& rejected) override {
     calls.push_back(name + ".startRejected");
-    device_calls.push_back("startRejected");
+    own_calls.push_back("startRejected");
     start_rejections.push_back(rejected);
   }
 
   // Kept out of the calls shared with the shared screen, which the prospects follow
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
-    device_calls.push_back("handoverProspectUpdated");
+    own_calls.push_back("handoverProspectUpdated");
     prospects.push_back(view);
   }
 
   // Kept out of the calls shared with the shared screen, which the food views follow
   void foodViewUpdated(const game_boundary::FoodView& view) override {
-    device_calls.push_back("foodViewUpdated");
+    own_calls.push_back("foodViewUpdated");
     food_views.push_back(view);
   }
 
   void concluded(const round_authority::RoundConcluded& concluded) override {
     calls.push_back(name + ".concluded");
-    device_calls.push_back("concluded");
+    own_calls.push_back("concluded");
     conclusions.push_back(concluded);
   }
 
   std::string name;
-  std::vector<std::string>& calls;        // Shared with the shared screen
-  std::vector<std::string> device_calls;  // This device's calls only, in order
+  std::vector<std::string>& calls;     // Shared with the shared screen
+  std::vector<std::string> own_calls;  // This phone's calls only, in order
   std::vector<GameStarted> starts;
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
@@ -110,7 +110,7 @@ struct ForwardingOnFirstStep : RecordingSharedScreen {
 };
 
 /**
- * @brief One host with fixed randomness, the players' side and two devices that record what it reports and tells
+ * @brief One host with fixed randomness, the players' side and two phones that record what it reports and tells
  */
 class HostCompositionTest : public ::testing::Test {
  protected:
@@ -152,11 +152,11 @@ class HostCompositionTest : public ::testing::Test {
 
 /// @section HostComposition::start
 
-TEST_F(HostCompositionTest, TellsEveryDeviceOfStartAfterItsViews) {
+TEST_F(HostCompositionTest, TellsEveryPhoneOfStartAfterItsViews) {
   // When: the host starts the game at T0
   startGame();
 
-  // Then: the shared screen shows the views, then each device learns the round and T0
+  // Then: the shared screen shows the views, then each phone learns the round and T0
   EXPECT_EQ(shared_screen_.calls,
             (std::vector<std::string>{"viewsUpdated", "phoneA.gameStarted", "phoneB.gameStarted"}));
   EXPECT_EQ(phone_a_.starts.size(), 1U);
@@ -166,7 +166,7 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfStartAfterItsViews) {
 }
 
 /// @brief A rejected start is its player's outcome; the shared screen keeps showing the running game
-TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRejectedStart) {
+TEST_F(HostCompositionTest, TellsOnlyStartingPhoneOfRejectedStart) {
   // Given: the game started, and only what follows is observed
   startGame();
   shared_screen_.clear();
@@ -174,7 +174,7 @@ TEST_F(HostCompositionTest, TellsOnlyStartingDeviceOfRejectedStart) {
   // When: player B starts a game
   host_.start(Start{PLAYER_B, RoundId{2}}, T0 + milliseconds{500});
 
-  // Then: the shared screen shows the views of the running game, then only B's device learns that its start was
+  // Then: the shared screen shows the views of the running game, then only B's phone learns that its start was
   // rejected
   EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated", "phoneB.startRejected"}));
   ASSERT_EQ(phone_b_.start_rejections.size(), 1U);
@@ -301,8 +301,8 @@ TEST_F(HostCompositionTest, RecordsTransmissionsDiscardedAtConclusion) {
   EXPECT_EQ(host_.record().discarded, (std::vector<DiscardedTransmission>{{early}}));
 }
 
-/// @brief The views the shared screen shows last are the concluded ones, before any device learns of the conclusion
-TEST_F(HostCompositionTest, TellsEveryDeviceOfConclusionAfterItsReport) {
+/// @brief The views the shared screen shows last are the concluded ones, before any phone learns of the conclusion
+TEST_F(HostCompositionTest, TellsEveryPhoneOfConclusionAfterItsReport) {
   // Given: the game started
   startGame();
   shared_screen_.clear();
@@ -310,7 +310,7 @@ TEST_F(HostCompositionTest, TellsEveryDeviceOfConclusionAfterItsReport) {
   // When: the game runs to its conclusion
   runToConclusion();
 
-  // Then: the shared screen shows the concluding step, the conclusion and the views, then each device learns of it
+  // Then: the shared screen shows the concluding step, the conclusion and the views, then each phone learns of it
   ASSERT_GE(shared_screen_.calls.size(), 5U);
   EXPECT_EQ(
       std::vector<std::string>(shared_screen_.calls.end() - 5, shared_screen_.calls.end()),
@@ -346,7 +346,7 @@ TEST_F(HostCompositionTest, RunsNoStepAfterConclusion) {
   // When: the host time reaches the time another step would have
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(pacing_policy::LAST_STEP) + pacing_policy::STEP_INTERVAL);
 
-  // Then: only the unchanged views are shown, and no device is told anything
+  // Then: only the unchanged views are shown, and no phone is told anything
   EXPECT_EQ(shared_screen_.calls, (std::vector<std::string>{"viewsUpdated"}));
   EXPECT_EQ(shared_screen_.views->arena.step, pacing_policy::LAST_STEP);
 }
@@ -373,32 +373,32 @@ TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
 
 /// @subsection handover prospects
 
-/// @brief Before the game a device has no prospect to show
-TEST_F(HostCompositionTest, TellsNoDeviceAProspectBeforeGameStarted) {
+/// @brief Before the game a phone has no prospect to show
+TEST_F(HostCompositionTest, TellsNoPhoneAProspectBeforeGameStarted) {
   // When: the host time reaches the time of step 1 before the game started
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}));
 
-  // Then: no device is told anything
-  EXPECT_TRUE(phone_a_.device_calls.empty());
-  EXPECT_TRUE(phone_b_.device_calls.empty());
+  // Then: no phone is told anything
+  EXPECT_TRUE(phone_a_.own_calls.empty());
+  EXPECT_TRUE(phone_b_.own_calls.empty());
 }
 
-/// @brief Each device learns its player's prospect with the start, so no further message follows it
-TEST_F(HostCompositionTest, TellsEachDeviceItsPlayersProspectWithStart) {
+/// @brief Each phone learns its player's prospect with the start, so no further message follows it
+TEST_F(HostCompositionTest, TellsEachPhoneItsPlayersProspectWithStart) {
   // When: the host starts the game
   startGame();
 
-  // Then: each device learns of the start only, with its player having no handover prospect from step 0 on
-  EXPECT_EQ(phone_a_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  // Then: each phone learns of the start only, with its player having no handover prospect from step 0 on
+  EXPECT_EQ(phone_a_.own_calls, (std::vector<std::string>{"gameStarted"}));
   EXPECT_EQ(phone_a_.starts.front().prospect,
             (game_boundary::HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}));
-  EXPECT_EQ(phone_b_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_b_.own_calls, (std::vector<std::string>{"gameStarted"}));
   EXPECT_EQ(phone_b_.starts.front().prospect,
             (game_boundary::HandoverProspectView{PLAYER_B, StepId{0}, HandoverProspect::NONE}));
 }
 
-/// @brief A device learns its player's prospect when the Round Authority's answer changes, not after every step
-TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
+/// @brief A phone learns its player's prospect when the Round Authority's answer changes, not after every step
+TEST_F(HostCompositionTest, TellsPhoneItsPlayersProspectWhenItChanges) {
   // Given: the game started and A's order transmitted in step 1 arrived
   startGame();
   host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1));
@@ -406,7 +406,7 @@ TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
   // When: steps 1 to 3 run, and the order executes from step 2 on
   runSteps(3);
 
-  // Then: A's device learns that a successor chosen from step 2 on would hand over; B's device, whose prospect stayed,
+  // Then: A's phone learns that a successor chosen from step 2 on would hand over; B's phone, whose prospect stayed,
   // nothing
   EXPECT_EQ(phone_a_.prospects,
             (std::vector<game_boundary::HandoverProspectView>{{PLAYER_A, StepId{2}, HandoverProspect::CHOOSE_NOW}}));
@@ -415,21 +415,21 @@ TEST_F(HostCompositionTest, TellsDeviceItsPlayersProspectWhenItChanges) {
 
 /// @subsection food views
 
-/// @brief Each device learns the food by id with the start, so no further message follows it
-TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodWithStart) {
+/// @brief Each phone learns the food by id with the start, so no further message follows it
+TEST_F(HostCompositionTest, TellsEveryPhoneTheFoodWithStart) {
   // When: the host starts the game, with food at (27,27)
   startGame();
 
-  // Then: each device learns of the start only, with the food at (27,27) holding 0
-  EXPECT_EQ(phone_a_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  // Then: each phone learns of the start only, with the food at (27,27) holding 0
+  EXPECT_EQ(phone_a_.own_calls, (std::vector<std::string>{"gameStarted"}));
   EXPECT_EQ(phone_a_.starts.front().food_view, (game_boundary::FoodView{{{FoodId{0}, Point{27, 27}}}}));
-  EXPECT_EQ(phone_b_.device_calls, (std::vector<std::string>{"gameStarted"}));
+  EXPECT_EQ(phone_b_.own_calls, (std::vector<std::string>{"gameStarted"}));
   EXPECT_EQ(phone_b_.starts.front().food_view, (game_boundary::FoodView{{{FoodId{0}, Point{27, 27}}}}));
 }
 
 /// @brief A food view names no step, so a call that runs several steps tells the food of each step that changed it,
 /// as the Domain Application reports it
-TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodOfEachStepThatChangedIt) {
+TEST_F(HostCompositionTest, TellsEveryPhoneTheFoodOfEachStepThatChangedIt) {
   // Given: the game started and A's order to the food at (27,27), transmitted in step 1, arrived
   startGame();
   host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{27, 27}, 1));
@@ -437,7 +437,7 @@ TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodOfEachStepThatChangedIt) {
   // When: the host time reaches step 40 at once
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{40}));
 
-  // Then: each device learns the food after step 26, which added food holding 1, and after step 37, in which A took
+  // Then: each phone learns the food after step 26, which added food holding 1, and after step 37, in which A took
   // the food holding 0
   const std::vector<game_boundary::FoodView> food_views{{{{FoodId{0}, Point{27, 27}}, {FoodId{1}, Point{26, 16}}}},
                                                         {{{FoodId{1}, Point{26, 16}}}}};
@@ -446,14 +446,14 @@ TEST_F(HostCompositionTest, TellsEveryDeviceTheFoodOfEachStepThatChangedIt) {
 }
 
 /// @brief A food view holds until a later one, so food that did not change is not told again
-TEST_F(HostCompositionTest, TellsNoDeviceAFoodViewWhileItsFoodStays) {
+TEST_F(HostCompositionTest, TellsNoPhoneAFoodViewWhileItsFoodStays) {
   // Given: the game started
   startGame();
 
   // When: steps 1 to 20 run, in which the food stays
   runSteps(20);
 
-  // Then: no device is told a food view
+  // Then: no phone is told a food view
   EXPECT_TRUE(phone_a_.food_views.empty());
   EXPECT_TRUE(phone_b_.food_views.empty());
 }
@@ -464,7 +464,7 @@ TEST_F(HostCompositionTest, ShowsForwardedSelection) {
   // Given: the game started
   startGame();
 
-  // When: A's device forwards its submission record
+  // When: A's phone forwards its submission record
   host_.forward(makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 3));
 
   // Then: the views show it as A's selection, with its route
@@ -479,7 +479,7 @@ TEST_F(HostCompositionTest, ShowsReceivedSubmissionRecordOnSharedScreen) {
   startGame();
   shared_screen_.clear();
 
-  // When: A's device forwards its submission record
+  // When: A's phone forwards its submission record
   const OrderSubmitted submitted = makeOrderSubmitted(PLAYER_A, 1, Point{12, 8}, 3);
   host_.forward(submitted);
 
@@ -488,7 +488,7 @@ TEST_F(HostCompositionTest, ShowsReceivedSubmissionRecordOnSharedScreen) {
   EXPECT_EQ(shared_screen_.submitted, (std::vector<OrderSubmitted>{submitted}));
 }
 
-/// @brief The selection view is a projection: it shows what the devices' Order Selection Authorities hold
+/// @brief The selection view is a projection: it shows what the phones' Order Selection Authorities hold
 TEST_F(HostCompositionTest, ShowsSelectionsAsOrderSelectionAuthorityHoldsThem) {
   // Given: the game started
   startGame();
@@ -543,7 +543,7 @@ TEST_F(HostCompositionTest, RecordsRoundNotStartedReceiptOfSubmissionBeforeStart
   EXPECT_TRUE(shared_screen_.calls.empty());
 }
 
-/// @brief A device that has not heard of the conclusion yet may still accept a submission; the host shows none
+/// @brief A phone that has not heard of the conclusion yet may still accept a submission; the host shows none
 TEST_F(HostCompositionTest, ShowsNoSubmissionArrivingAfterConclusion) {
   // Given: the game concluded
   startGame();

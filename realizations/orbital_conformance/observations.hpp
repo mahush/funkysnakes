@@ -21,7 +21,7 @@ namespace orbital {
 namespace conformance {
 
 /**
- * Observations of Orbital runs: what the players' devices and the host of a realization reported, or what the Domain
+ * Observations of Orbital runs: what the players' phones and the host of a realization reported, or what the Domain
  * Application reported for the same players, in one form, so two runs are compared regardless of where they come from
  *
  * Platform code without meaning. The text form spells out one fact per line.
@@ -61,9 +61,9 @@ struct ShownSelectionView {
 };
 
 /**
- * @brief What one player's device reported; of the Domain Application, what it reported for that player
+ * @brief What one player's phone reported; of the Domain Application, what it reported for that player
  */
-struct DeviceObservations {
+struct PhoneObservations {
   std::vector<game_boundary::StartRejected> start_rejections;  // The player's rejected starts, in order
   std::vector<game_boundary::SubmissionOutcome> outcomes;      // One per tap, in the order of the player's taps
   std::vector<OrderRecord> records;  // Submission and transmission records, in the order the side was told them
@@ -101,15 +101,15 @@ struct SharedScreenObservations {
 };
 
 /**
- * @brief What a run reported: at the players' end, by device, and at the shared screen's end
+ * @brief What a run reported: at the players' end, by phone, and at the shared screen's end
  */
 struct Observations {
-  std::map<PlayerId, DeviceObservations> devices;
+  std::map<PlayerId, PhoneObservations> phones;
   SharedScreenObservations shared_screen;
 };
 
 /**
- * @brief Observations before anything was reported: an empty device record for each of the players
+ * @brief Observations before anything was reported: an empty phone record for each of the players
  */
 Observations makeObservations(const std::vector<PlayerId>& players);
 
@@ -149,7 +149,7 @@ class ObservationsRecorder : public game_boundary::PlayersEndOutbound {
 
  private:
   // What this player's side received so far
-  DeviceObservations& side() { return observations_.devices[player_]; }
+  PhoneObservations& side() { return observations_.phones[player_]; }
 
   Observations& observations_;
   const PlayerId player_;
@@ -223,7 +223,7 @@ std::string describe(const platform::phone_fact_reception_authority::SupersededT
 std::string describe(const platform::phone_fact_reception_authority::DiscardedTransmission& discarded);
 
 /**
- * @brief The observations as a readable timeline: the devices' records, the steps shown in which anything happened and
+ * @brief The observations as a readable timeline: the phones' records, the steps shown in which anything happened and
  *        the conclusion
  */
 std::vector<std::string> describeTimeline(const Observations& observations);

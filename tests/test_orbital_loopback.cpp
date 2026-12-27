@@ -38,7 +38,7 @@ RandomIntGeneratorFn makeFixedRandom() {
   return [](int /* min */, int max) { return max; };
 }
 
-// The host's side of a device's link, wired directly: a start reaches the host at T0
+// The host's side of a phone's link, wired directly: a start reaches the host at T0
 struct DirectLink : placement_link::PhoneToHost {
   void forward(const Start& start) override { host->start(start, T0); }
   void forward(const OrderSubmitted& submitted) override { host->forward(submitted); }
@@ -47,19 +47,19 @@ struct DirectLink : placement_link::PhoneToHost {
   HostComposition* host{nullptr};
 };
 
-// The host's end of a link that hands what the host tells a device straight to it
+// The host's end of a link that hands what the host tells a phone straight to it
 struct DirectDownlink : placement_link::HostToPhone {
-  explicit DirectDownlink(PhoneComposition& device_composition) : device{device_composition} {}
+  explicit DirectDownlink(PhoneComposition& phone_composition) : phone{phone_composition} {}
 
-  void gameStarted(const placement_link::GameStarted& started) override { device.gameStarted(started); }
-  void startRejected(const game_boundary::StartRejected& rejected) override { device.startRejected(rejected); }
+  void gameStarted(const placement_link::GameStarted& started) override { phone.gameStarted(started); }
+  void startRejected(const game_boundary::StartRejected& rejected) override { phone.startRejected(rejected); }
   void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
-    device.handoverProspectUpdated(view);
+    phone.handoverProspectUpdated(view);
   }
-  void foodViewUpdated(const game_boundary::FoodView& view) override { device.foodViewUpdated(view); }
-  void concluded(const round_authority::RoundConcluded& concluded) override { device.concluded(concluded); }
+  void foodViewUpdated(const game_boundary::FoodView& view) override { phone.foodViewUpdated(view); }
+  void concluded(const round_authority::RoundConcluded& concluded) override { phone.concluded(concluded); }
 
-  PhoneComposition& device;
+  PhoneComposition& phone;
 };
 
 // The comparable content of the views: snakes (head, tail, direction, alive), food, executing targets and routes, step;
@@ -114,14 +114,14 @@ struct WholeGame {
   std::vector<round_authority::HandoverGranted> reference_handovers;  // As reported with the steps, in order
   std::vector<round_authority::HandoverGranted> host_handovers;       // Shown with the steps
   std::map<PlayerId, std::vector<round_authority::RoundConcluded>> reference_conclusions;  // What each player learned
-  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> device_conclusions;     // What each device learned
+  std::map<PlayerId, std::vector<round_authority::RoundConcluded>> phone_conclusions;      // What each phone learned
   RecordingSharedScreen reference_shared_screen;  // What the reference showed on the shared screen
   RecordingSharedScreen host_shared_screen;       // What the host showed on the shared screen
 };
 
 /**
- * @brief Run a whole game in a Domain Application and in a host with two devices wired directly, both with the same
- *        randomness and the same submissions, each device transmitting at its opportunities on time
+ * @brief Run a whole game in a Domain Application and in a host with two phones wired directly, both with the same
+ *        randomness and the same submissions, each phone transmitting at its opportunities on time
  */
 WholeGame playWholeGame(SubmissionsByStep submissions) {
   namespace app = orbital_game_domain_application;
@@ -169,7 +169,7 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
     game.host_handovers.insert(game.host_handovers.end(), step.handovers.begin(), step.handovers.end());
   }
   game.reference_conclusions = {{PLAYER_A, reference_player_a.conclusions}, {PLAYER_B, reference_player_b.conclusions}};
-  game.device_conclusions = {{PLAYER_A, player_a.conclusions}, {PLAYER_B, player_b.conclusions}};
+  game.phone_conclusions = {{PLAYER_A, player_a.conclusions}, {PLAYER_B, player_b.conclusions}};
   return game;
 }
 
@@ -179,9 +179,9 @@ WholeGame playWholeGame(SubmissionsByStep submissions) {
 ///
 /// @subsection whole game
 ///
-/// Whole games of the host and two devices beside the Domain Application
+/// Whole games of the host and two phones beside the Domain Application
 
-/// @brief With the devices wired directly, the views the host shows equal the reference's after every step
+/// @brief With the phones wired directly, the views the host shows equal the reference's after every step
 TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
   // When: the reference and the host run the whole game, the same players submitting in the same steps
   WholeGame game = playWholeGame({
@@ -194,17 +194,17 @@ TEST(OrbitalLoopback, ShowsViewsOfDomainApplicationAfterEveryStep) {
       {599, {{PLAYER_A, Point{5, 5}}}},
   });
 
-  // Then: the views agree after every step, and each device learned the reference's conclusion once
+  // Then: the views agree after every step, and each phone learned the reference's conclusion once
   EXPECT_EQ(game.host_views, game.reference_views);
   for (const PlayerId& player : {PlayerId{PLAYER_A}, PlayerId{PLAYER_B}}) {
     ASSERT_EQ(game.reference_conclusions.at(player).size(), 1U) << player;
-    ASSERT_EQ(game.device_conclusions.at(player).size(), 1U) << player;
-    EXPECT_EQ(game.device_conclusions.at(player).front().result, game.reference_conclusions.at(player).front().result)
+    ASSERT_EQ(game.phone_conclusions.at(player).size(), 1U) << player;
+    EXPECT_EQ(game.phone_conclusions.at(player).front().result, game.reference_conclusions.at(player).front().result)
         << player;
   }
 }
 
-/// @brief With the devices wired directly, records reach the host before the next step, so its shared screen shows
+/// @brief With the phones wired directly, records reach the host before the next step, so its shared screen shows
 ///        the records and steps the reference's shows
 TEST(OrbitalLoopback, ShowsRecordsAndStepsOfDomainApplicationOnSharedScreen) {
   // When: the reference and the host run the whole game, the same players submitting in the same steps
