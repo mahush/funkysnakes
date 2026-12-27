@@ -99,8 +99,8 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
   if (auto score = views.game.players.find(player); score != views.game.players.end()) {
     panel.banked = score->second.banked;
     panel.held = score->second.held;
-    panel.chain = score->second.chain;
-    panel.next_handover = score->second.next_handover;
+    panel.chain = score->second.chain_length;
+    panel.next_handover = score->second.next_handover_bonus;
   }
   panel.alive = snake_authority::alive(views.arena.snakes.at(player));
   if (auto executing = views.arena.executing.find(player); executing != views.arena.executing.end()) {

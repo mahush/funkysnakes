@@ -161,8 +161,8 @@ class PrintingSharedScreen : public game_boundary::SharedScreenEndOutbound {
     step_interval_ = views.step_interval;
     if (stepped_) {
       const round_authority::PlayerScore& score = views.game.players.at(PLAYER_A);
-      std::cout << "            A: banked " << score.banked << ", held " << score.held << ", chain " << score.chain
-                << " (next handover +" << score.next_handover << ")\n";
+      std::cout << "            A: banked " << score.banked << ", held " << score.held << ", chain "
+                << score.chain_length << " (next handover +" << score.next_handover_bonus << ")\n";
       stepped_ = false;
     }
   }

@@ -350,8 +350,8 @@ Lines roundLines(const game_boundary::Views& views) {
   Lines lines;
   for (const auto& [player, score] : views.game.players) {
     lines.push_back(player + ": banked " + std::to_string(score.banked) + ", held " + std::to_string(score.held) +
-                    ", chain " + std::to_string(score.chain) + ", next handover " +
-                    std::to_string(score.next_handover));
+                    ", chain " + std::to_string(score.chain_length) + ", next handover " +
+                    std::to_string(score.next_handover_bonus));
   }
   lines.push_back("remaining steps " + std::to_string(views.game.remaining_steps));
   if (views.game.result) {

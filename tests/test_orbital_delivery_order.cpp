@@ -62,7 +62,7 @@ TEST(OrbitalDeliveryOrder, ReachesCanonicalScoreWhenTransmissionReachesGameAutho
   const round_authority::PlayerScore& canonical_score = shared_screen.views->game.players.at(PLAYER_A);
   const round_authority::PlayerScore late_score = round_authority::view(game).players.at(PLAYER_A);
   EXPECT_EQ(late_score.banked, canonical_score.banked);
-  EXPECT_EQ(late_score.chain, canonical_score.chain);
+  EXPECT_EQ(late_score.chain_length, canonical_score.chain_length);
   EXPECT_EQ(canonical_score.banked, 20 + 10);
 }
 
