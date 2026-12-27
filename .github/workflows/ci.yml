@@ -145,3 +145,18 @@ jobs:
 
     - name: Build
       run: npm run build
+
+  # The glossary keeps its format, and the scripts that check, query and extend it work
+  glossary:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Run Tests
+      run: |
+        python3 -m unittest discover .claude/skills/glossary
+        python3 -m unittest discover .claude/skills/glossary-bootstrap
+
+    - name: Check Glossary
+      run: python3 .claude/skills/glossary/check_glossary.py
