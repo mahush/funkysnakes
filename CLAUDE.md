@@ -100,8 +100,8 @@ tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          #
 ## Skills
 
 Conventions live in skills that are loaded on demand. Before implementing or reviewing code, load every skill that
-matches the work; several usually apply. Apart from `esa-explore`, which serves exploration, don't load them for pure
-exploration or unrelated work.
+matches the work; several usually apply. For pure exploration, load only `esa-explore` and `glossary`; for unrelated
+work, none.
 
 | Skill | Load before |
 |---|---|
@@ -109,6 +109,7 @@ exploration or unrelated work.
 | `functional-programming` | writing, changing or reviewing any code |
 | `unit-tests` | writing, changing or reviewing tests in `tests/` |
 | `actor-patterns` | actors and messages of the classic snake (`include/snake`, `src/`) |
+| `glossary` | understanding a project term or concept, naming a new one, or changing `GLOSSARY.md` |
 | `esa-explore` | answering how, when or why the game behaves as it does, or where a behavior is decided, before any broad search |
 | `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
