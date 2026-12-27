@@ -124,11 +124,11 @@ struct StepReport {
 };
 
 /**
- * @brief Current views of the three Authorities, the game's steps and the orbital link condition
+ * @brief Current views of the three Authorities, the game's steps and the uplink's opportunities
  *
  * An order shows in one place at a time: selected (Order Selection Authority), transmitted and waiting
- * for its step, or executing (Arena Authority's active orders). The link condition is what the
- * Transmission Schedule Policy decides: every transmission opportunity of the game. The step interval
+ * for its step, or executing (Arena Authority's active orders). The opportunities are what the
+ * Transmission Schedule Policy decides: all of the game's. The step interval
  * and the last step are the Pacing Policy's. A combined presentation is a projection of these views; it
  * owns no meaning of its own and does not ask the Authorities or Policies itself. The order of the
  * listed transmitted orders across players carries no meaning.

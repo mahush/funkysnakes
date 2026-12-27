@@ -210,7 +210,7 @@ void runHistory(const std::string& title, const std::vector<PlannedSubmission>& 
 int main() {
   std::cout << "Orbital Orders - Domain Application traces\n"
                "Steps every 200 ms. A submission selects an order; a new submission replaces a\n"
-               "selection not yet sent. The orbital link offers transmission opportunities at 0.2 s,\n"
+               "selection not yet sent. The uplink offers transmission opportunities at 0.2 s,\n"
                "then 4 s apart, shrinking to 0.6 s by the end of the game; there the selection is\n"
                "sent and activates at the next step. A sent order cannot be recalled.\n"
                "Food +10 during an order is held until the order completes, and is lost if a\n"

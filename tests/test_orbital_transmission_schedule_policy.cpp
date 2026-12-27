@@ -1,4 +1,4 @@
-// Tests for the Transmission Schedule Policy: when the orbital link offers a transmission opportunity.
+// Tests for the Transmission Schedule Policy: when the uplink offers a transmission opportunity.
 
 #include <gtest/gtest.h>
 
