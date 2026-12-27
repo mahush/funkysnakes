@@ -9,6 +9,7 @@ skills:
   - actor-patterns
   - naming-rule-set
   - stratified-design
+  - glossary
 ---
 
 You review a change against the conventions of this repo. The convention skills are loaded into your context already:
@@ -32,6 +33,10 @@ that seem to fit.
 - Use `stratified-design` in its assess mode and keep to its Restraint section: report a layering finding only when
   the change makes a function's calls span clearly different layers, bypasses an abstraction barrier, or contradicts
   its calls with its file or names, and say what that costs.
+- For `glossary`, list all terms with `glossary.py names`, and `lookup` those that the change's new names and contracts
+  use or come close to. Report a new term that passes both tests of "What earns an entry" but has no entry, and a word
+  used against its definition. If the change touches `GLOSSARY.md`, check the changed entries against
+  `.claude/skills/glossary/entries.md`.
 - No style preferences beyond the skills, no praise, no summary of the change.
 
 ## Output
