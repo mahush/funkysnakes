@@ -32,6 +32,7 @@ A comment stays, as short as possible, when it is:
   other statements go through the table;
 - the contract of a function or a realization, as far as no code states it: admitted input ("every step exactly once,
   in step order"), a guarantee to callers, a declared correspondence;
+- a section banner (`// ==== ... ====`) that divides a file, such as Construction, Transitions and Queries;
 - a warning at a line that a reader would otherwise "fix" wrongly, such as an external constraint, with a link to its
   home or source;
 - replaceable only by an abstraction that isn't worth its cost;
