@@ -16,7 +16,6 @@ namespace round_authority {
 
 namespace {
 
-// An ended order's held points are banked or dropped as the Scoring Policy decides for its end reason
 Scores settleOrder(Scores scores, const PlayerId& player, OrderNumber order, EndReason reason) {
   std::optional<int> held;
   std::tie(scores.held, held) = containers::takeEntry(std::move(scores.held), player, order);
@@ -32,8 +31,6 @@ Scores settleOrder(Scores scores, const PlayerId& player, OrderNumber order, End
   return scores;
 }
 
-// Score a step's events in order: food collected during an order is held before a later ending of
-// that order in the same step settles it
 Scores scoreEvents(Scores scores, const ArenaEvents& events) {
   for (const ArenaEvent& event : events) {
     if (const auto* ended = std::get_if<OrderEnded>(&event)) {
@@ -47,7 +44,6 @@ Scores scoreEvents(Scores scores, const ArenaEvents& events) {
   return scores;
 }
 
-// Conclusion ends the round: every order still holding points ends with it
 Scores settleAtConclusion(Scores scores) {
   for (const auto& [player, order] : containers::nestedKeysOf(scores.held)) {
     scores = settleOrder(std::move(scores), player, order, EndReason::ROUND_ENDED);
@@ -55,12 +51,10 @@ Scores settleAtConclusion(Scores scores) {
   return scores;
 }
 
-// The round is over with the Pacing Policy's last step or when no snake is alive any more
 bool roundIsOver(StepId now, const std::set<PlayerId>& alive) {
   return now >= pacing_policy::LAST_STEP || alive.empty();
 }
 
-// Highest banked score wins; equal highest scores draw
 Result decideResult(const PerPlayerScores& banked) {
   std::optional<PlayerId> leader;
   bool tied = false;

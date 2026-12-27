@@ -1,9 +1,5 @@
 #pragma once
 
-// Mechanics of the Orbital Round Authority: plumbing that makes no gameplay decision.
-// Private to the Authority's implementation; scoring triggers, settlement and conclusion stay in round_authority.cpp,
-// which takes generic container operations from snake/container_utils.hpp.
-
 #include <utility>
 #include <variant>
 #include <vector>
