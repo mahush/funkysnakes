@@ -35,7 +35,7 @@ enum class GamePhase {
 };
 
 /**
- * @brief Why a start is refused in the given phase
+ * @brief Why a start is rejected in the given phase
  *
  * @param phase Phase of the game
  * @return Empty before a game has started; ALREADY_STARTED once one has
@@ -48,7 +48,7 @@ constexpr std::optional<StartRejectionReason> startRejectionIn(GamePhase phase) 
 }
 
 /**
- * @brief Why a submission is refused in the given phase
+ * @brief Why a submission is rejected in the given phase
  *
  * @param phase Phase of the game
  * @return Empty while the game is running; NOT_STARTED before the start; CONCLUDED after the conclusion

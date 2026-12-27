@@ -298,25 +298,25 @@ test("records the start, the round and each tap ordered, with its time since the
   });
 });
 
-test("records no starter when the host refused the page's start", () => {
+test("records no starter when the host rejected the page's start", () => {
   // Given: Player A pressed start
   const { session, phone } = makeSession();
   session.start(1);
 
-  // When: the phone reports that the host refused it, as the game already started
+  // When: the phone reports that the host rejected it, as the game already started
   phone.reportToPlayer(START_REJECTED);
 
   // Then: the recorded inputs name no starter
   assert.equal(session.recordedInputs().starter, null);
 });
 
-test("records the starter when only a later start of the page was refused", () => {
+test("records the starter when only a later start of the page was rejected", () => {
   // Given: Player A pressed start twice
   const { session, phone } = makeSession();
   session.start(1);
   session.start(1);
 
-  // When: the phone reports that the host refused one of them
+  // When: the phone reports that the host rejected one of them
   phone.reportToPlayer(START_REJECTED);
 
   // Then: Player A is the starter

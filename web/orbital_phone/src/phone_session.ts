@@ -61,8 +61,8 @@ export class PhoneSession {
   #anchor: HostClockAnchor | undefined;
   #foodView: FoodView = { food: [] };
   #recordedInputs: RecordedInputs = NO_INPUTS;  // Without the starter, which follows from the starts
-  // Starts of this page that the host did not refuse: each start either starts the game or is refused
-  #startsNotRefused = 0;
+  // Starts of this page that the host did not reject: each start either starts the game or is rejected
+  #startsNotRejected = 0;
   #stopCalls: StopFn | undefined;  // Of the calls to transmit, once the game started
   #closed = false;
 
@@ -111,7 +111,7 @@ export class PhoneSession {
     if (this.#closed) {
       return;
     }
-    this.#startsNotRefused += 1;
+    this.#startsNotRejected += 1;
     this.#phone.start(round);
   }
 
@@ -168,7 +168,7 @@ export class PhoneSession {
    * @brief What the player did so far, as recorded before the phone took it
    */
   recordedInputs(): RecordedInputs {
-    return this.#startsNotRefused > 0 ? recordStart(this.#recordedInputs, this.#player) : this.#recordedInputs;
+    return this.#startsNotRejected > 0 ? recordStart(this.#recordedInputs, this.#player) : this.#recordedInputs;
   }
 
   /**
@@ -193,7 +193,7 @@ export class PhoneSession {
   #report(text: string): void {
     this.#foodView = decodeFoodView(text) ?? this.#foodView;
     if (decodeStartRejected(text) !== undefined) {
-      this.#startsNotRefused -= 1;
+      this.#startsNotRejected -= 1;
     }
     this.#platform.showToPlayer(text);
   }

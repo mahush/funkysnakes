@@ -28,7 +28,7 @@ TEST_P(OrbitalAdmissionPolicyStarted, RejectsStartOnceAGameStarted) {
   // When: a start is asked for once a game has started
   std::optional<StartRejectionReason> rejection = admission_policy::startRejectionIn(GetParam());
 
-  // Then: it is refused because a game already started
+  // Then: it is rejected because a game already started
   EXPECT_EQ(rejection, StartRejectionReason::ALREADY_STARTED);
 }
 
@@ -50,7 +50,7 @@ TEST(OrbitalAdmissionPolicy, RejectsSubmissionBeforeStartAsNotStarted) {
   // When: a submission is asked for before a game has started
   std::optional<SubmissionRejectionReason> rejection = admission_policy::submissionRejectionIn(GamePhase::NOT_STARTED);
 
-  // Then: it is refused because no game has started
+  // Then: it is rejected because no game has started
   EXPECT_EQ(rejection, SubmissionRejectionReason::NOT_STARTED);
 }
 
@@ -58,7 +58,7 @@ TEST(OrbitalAdmissionPolicy, RejectsSubmissionAfterConclusionAsConcluded) {
   // When: a submission is asked for after the game concluded
   std::optional<SubmissionRejectionReason> rejection = admission_policy::submissionRejectionIn(GamePhase::CONCLUDED);
 
-  // Then: it is refused because the game has concluded
+  // Then: it is rejected because the game has concluded
   EXPECT_EQ(rejection, SubmissionRejectionReason::CONCLUDED);
 }
 

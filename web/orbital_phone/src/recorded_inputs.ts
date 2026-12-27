@@ -20,7 +20,7 @@ export interface RecordedTap {
 
 export interface RecordedInputs {
   readonly round: number | null;    // Of the game that started; null before
-  readonly starter: string | null;  // The player of this page if a start of it was not refused; null otherwise
+  readonly starter: string | null;  // The player of this page if a start of it was not rejected; null otherwise
   readonly taps: readonly RecordedTap[];
 }
 

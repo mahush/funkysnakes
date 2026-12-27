@@ -106,7 +106,7 @@ struct OrderActivated {
 };
 
 /**
- * @brief Why the Arena Authority refused to activate an order
+ * @brief Why the Arena Authority rejected an order
  */
 enum class RejectionReason {
   SNAKE_DEAD,        // The player's snake is no longer alive

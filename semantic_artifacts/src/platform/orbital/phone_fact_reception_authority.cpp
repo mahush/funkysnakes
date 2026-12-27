@@ -24,12 +24,12 @@ Order orderOf(const OrderTransmitted& transmitted) {
 }
 
 // A fact takes effect only while the round runs
-std::optional<Refusal> refusalIfAny(bool started, bool concluded) {
+std::optional<Rejection> rejectionIfAny(bool started, bool concluded) {
   if (!started) {
-    return Refusal::ROUND_NOT_STARTED;
+    return Rejection::ROUND_NOT_STARTED;
   }
   if (concluded) {
-    return Refusal::ROUND_CONCLUDED;
+    return Rejection::ROUND_CONCLUDED;
   }
   return std::nullopt;
 }
@@ -43,12 +43,12 @@ State startRound(State state) {
   return state;
 }
 
-std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted) {
-  const std::optional<Refusal> refusal = refusalIfAny(state.started_, state.concluded_);
-  if (!refusal) {
+std::tuple<State, std::optional<Rejection>> receive(State state, const OrderTransmitted& transmitted) {
+  const std::optional<Rejection> rejection = rejectionIfAny(state.started_, state.concluded_);
+  if (!rejection) {
     state.waiting_.push_back(transmitted);
   }
-  return {std::move(state), refusal};
+  return {std::move(state), rejection};
 }
 
 std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>>
@@ -89,8 +89,8 @@ std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state) {
   return {std::move(state), std::move(discarded)};
 }
 
-std::optional<Refusal> receive(const State& state, const OrderSubmitted& /* submitted */) {
-  return refusalIfAny(state.started_, state.concluded_);
+std::optional<Rejection> receive(const State& state, const OrderSubmitted& /* submitted */) {
+  return rejectionIfAny(state.started_, state.concluded_);
 }
 
 std::vector<OrderTransmitted> waiting(const State& state) { return state.waiting_; }

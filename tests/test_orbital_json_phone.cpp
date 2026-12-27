@@ -85,11 +85,11 @@ TEST_F(JsonPhoneTest, ReportsHostMessagesOfStartedGame) {
                 R"({"type":"roundConcluded","round":1,"result":{"winner":"Player B"}})"}));
 }
 
-TEST_F(JsonPhoneTest, ReportsRefusedStart) {
-  // When: the host refuses the player's start
+TEST_F(JsonPhoneTest, ReportsRejectedStart) {
+  // When: the host rejects the player's start
   phone_.receive(R"({"type":"startRejected","player":"Player A","reason":"alreadyStarted"})");
 
-  // Then: the player's side gets the refusal
+  // Then: the player's side gets the rejection
   EXPECT_EQ(to_player_,
             (std::vector<std::string>{R"({"type":"startRejected","player":"Player A","reason":"alreadyStarted"})"}));
 }

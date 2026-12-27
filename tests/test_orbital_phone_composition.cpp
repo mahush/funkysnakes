@@ -352,8 +352,8 @@ TEST_F(PhoneCompositionTest, ForwardsStartToHost) {
 
 /// @section PhoneComposition::startRejected
 
-TEST_F(PhoneCompositionTest, ReportsRefusedStartToPlayersSide) {
-  // When: the host tells the device that its player's start was refused
+TEST_F(PhoneCompositionTest, ReportsRejectedStartToPlayersSide) {
+  // When: the host tells the device that its player's start was rejected
   phone_.startRejected(game_boundary::StartRejected{PLAYER_A, game_boundary::StartRejectionReason::ALREADY_STARTED});
 
   // Then: the player's side learns of it

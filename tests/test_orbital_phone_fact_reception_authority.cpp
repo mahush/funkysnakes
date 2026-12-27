@@ -13,7 +13,7 @@ namespace platform {
 
 using phone_fact_reception_authority::DiscardedTransmission;
 using phone_fact_reception_authority::LateTransmission;
-using phone_fact_reception_authority::Refusal;
+using phone_fact_reception_authority::Rejection;
 using phone_fact_reception_authority::State;
 using phone_fact_reception_authority::SupersededTransmission;
 
@@ -59,10 +59,10 @@ TEST(PhoneFactReceptionAuthority, KeepsReceivedTransmissionWaiting) {
 
   // When: a transmission of player A arrives
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
-  auto [state, refusal] = phone_fact_reception_authority::receive(std::move(started), fourth);
+  auto [state, rejection] = phone_fact_reception_authority::receive(std::move(started), fourth);
 
   // Then: it is received and waits
-  EXPECT_EQ(refusal, std::nullopt);
+  EXPECT_EQ(rejection, std::nullopt);
   EXPECT_EQ(phone_fact_reception_authority::waiting(state), std::vector<OrderTransmitted>{fourth});
 }
 
@@ -74,34 +74,34 @@ TEST(PhoneFactReceptionAuthority, ReceivesSameOrderNumberOfBothPlayers) {
 
   // When: order 4 of player B arrives
   const OrderTransmitted of_b = makeTransmission(PLAYER_B, OrderNumber{4}, StepId{21});
-  auto [next_state, refusal] = phone_fact_reception_authority::receive(state, of_b);
+  auto [next_state, rejection] = phone_fact_reception_authority::receive(state, of_b);
 
   // Then: both wait
-  EXPECT_EQ(refusal, std::nullopt);
+  EXPECT_EQ(rejection, std::nullopt);
   EXPECT_EQ(phone_fact_reception_authority::waiting(next_state), (std::vector<OrderTransmitted>{of_a, of_b}));
 }
 
-TEST(PhoneFactReceptionAuthority, RefusesTransmissionBeforeStart) {
+TEST(PhoneFactReceptionAuthority, RejectsTransmissionBeforeStart) {
   // When: a transmission arrives before the round started
-  auto [state, refusal] = phone_fact_reception_authority::receive(
+  auto [state, rejection] = phone_fact_reception_authority::receive(
       phone_fact_reception_authority::initial(), makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21}));
 
-  // Then: it is refused and does not wait
-  EXPECT_EQ(refusal, Refusal::ROUND_NOT_STARTED);
+  // Then: it is rejected and does not wait
+  EXPECT_EQ(rejection, Rejection::ROUND_NOT_STARTED);
   EXPECT_TRUE(phone_fact_reception_authority::waiting(state).empty());
 }
 
-TEST(PhoneFactReceptionAuthority, RefusesTransmissionAfterConclusion) {
+TEST(PhoneFactReceptionAuthority, RejectsTransmissionAfterConclusion) {
   // Given: the round concluded
   auto [state, discarded] = phone_fact_reception_authority::conclude(
       phone_fact_reception_authority::startRound(phone_fact_reception_authority::initial()));
 
   // When: a transmission arrives
-  auto [next_state, refusal] =
+  auto [next_state, rejection] =
       phone_fact_reception_authority::receive(state, makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21}));
 
-  // Then: it is refused and does not wait
-  EXPECT_EQ(refusal, Refusal::ROUND_CONCLUDED);
+  // Then: it is rejected and does not wait
+  EXPECT_EQ(rejection, Rejection::ROUND_CONCLUDED);
   EXPECT_TRUE(phone_fact_reception_authority::waiting(next_state).empty());
 }
 
@@ -114,12 +114,12 @@ TEST(PhoneFactReceptionAuthority, KeepsConclusionOnRepeatedStart) {
       phone_fact_reception_authority::startRound(phone_fact_reception_authority::initial()));
 
   // When: the reception is started again and a transmission arrives
-  auto [state, refusal] =
+  auto [state, rejection] =
       phone_fact_reception_authority::receive(phone_fact_reception_authority::startRound(std::move(concluded)),
                                               makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21}));
 
-  // Then: it is still refused as after the conclusion
-  EXPECT_EQ(refusal, Refusal::ROUND_CONCLUDED);
+  // Then: it is still rejected as after the conclusion
+  EXPECT_EQ(rejection, Rejection::ROUND_CONCLUDED);
   EXPECT_TRUE(phone_fact_reception_authority::waiting(state).empty());
 }
 
@@ -130,35 +130,35 @@ TEST(PhoneFactReceptionAuthority, ReceivesSubmissionRecordWhileRoundRuns) {
   State state = phone_fact_reception_authority::startRound(phone_fact_reception_authority::initial());
 
   // When: a submission record arrives
-  std::optional<Refusal> refusal = phone_fact_reception_authority::receive(
+  std::optional<Rejection> rejection = phone_fact_reception_authority::receive(
       state, OrderSubmitted{RoundId{1}, OrderNumber{4}, PLAYER_A, Point{4, 7}, StepId{20}, std::nullopt});
 
   // Then: it takes effect
-  EXPECT_EQ(refusal, std::nullopt);
+  EXPECT_EQ(rejection, std::nullopt);
 }
 
-TEST(PhoneFactReceptionAuthority, RefusesSubmissionRecordBeforeStart) {
+TEST(PhoneFactReceptionAuthority, RejectsSubmissionRecordBeforeStart) {
   // When: a submission record arrives before the round started
-  std::optional<Refusal> refusal = phone_fact_reception_authority::receive(
+  std::optional<Rejection> rejection = phone_fact_reception_authority::receive(
       phone_fact_reception_authority::initial(),
       OrderSubmitted{RoundId{1}, OrderNumber{4}, PLAYER_A, Point{4, 7}, StepId{20}, std::nullopt});
 
   // Then: it takes no effect
-  EXPECT_EQ(refusal, Refusal::ROUND_NOT_STARTED);
+  EXPECT_EQ(rejection, Rejection::ROUND_NOT_STARTED);
 }
 
 /// @brief A phone that learns of the conclusion late may still forward a submission record
-TEST(PhoneFactReceptionAuthority, RefusesSubmissionRecordAfterConclusion) {
+TEST(PhoneFactReceptionAuthority, RejectsSubmissionRecordAfterConclusion) {
   // Given: the round concluded
   auto [state, discarded] = phone_fact_reception_authority::conclude(
       phone_fact_reception_authority::startRound(phone_fact_reception_authority::initial()));
 
   // When: a submission record arrives
-  std::optional<Refusal> refusal = phone_fact_reception_authority::receive(
+  std::optional<Rejection> rejection = phone_fact_reception_authority::receive(
       state, OrderSubmitted{RoundId{1}, OrderNumber{4}, PLAYER_A, Point{4, 7}, StepId{20}, std::nullopt});
 
   // Then: it takes no effect
-  EXPECT_EQ(refusal, Refusal::ROUND_CONCLUDED);
+  EXPECT_EQ(rejection, Rejection::ROUND_CONCLUDED);
 }
 
 /// @section phone_fact_reception_authority::takeOrdersForStep

@@ -29,7 +29,7 @@ struct StepObservations {
  * @brief Everything one interaction or execution input caused, in order of occurrence
  */
 struct Observations {
-  std::optional<game_boundary::StartRejected> start_rejected;  // For a refused start
+  std::optional<game_boundary::StartRejected> start_rejected;  // For a rejected start
   std::optional<game_boundary::SubmissionOutcome> submission;  // For Submit
   std::optional<OrderSubmitted> submitted;  // For an accepted Submit: the Order Selection Authority's submission record
   std::vector<StepObservations> steps;      // Every step that ran, oldest first

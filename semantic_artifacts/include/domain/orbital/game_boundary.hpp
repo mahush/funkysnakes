@@ -66,14 +66,14 @@ struct Submit {
 // ============================================================================
 
 /**
- * @brief Why a start was refused
+ * @brief Why a start was rejected
  */
 enum class StartRejectionReason {
   ALREADY_STARTED  // A game has already started; a new game needs a new Domain Application
 };
 
 /**
- * @brief A player's start was refused; the game that already started is unchanged
+ * @brief A player's start was rejected; the game that already started is unchanged
  */
 struct StartRejected {
   PlayerId player;
@@ -92,7 +92,7 @@ struct SubmissionAccepted {
 };
 
 /**
- * @brief Why a submission was refused
+ * @brief Why a submission was rejected
  */
 enum class SubmissionRejectionReason {
   NOT_STARTED,  // No game has started yet
@@ -100,7 +100,7 @@ enum class SubmissionRejectionReason {
 };
 
 /**
- * @brief A player's submission was refused
+ * @brief A player's submission was rejected
  */
 struct SubmissionRejected {
   PlayerId player;
@@ -206,7 +206,7 @@ struct FoodView {
  * @brief The players' end, inbound: what the game offers the players
  *
  * Implemented by the game. Whether an interaction is admitted is the Admission Policy's answer; a
- * refused one is reported through PlayersEndOutbound like any other outcome.
+ * rejected one is reported through PlayersEndOutbound like any other outcome.
  */
 class PlayersEndInbound {
  public:
@@ -233,7 +233,7 @@ class PlayersEndInbound {
  * @brief The players' end, outbound: what a player learns from the game
  *
  * Implemented by a player's side, which learns the facts that name its player, the conclusion, the player's views and
- * the food view. For each interaction or execution input, the game calls these in order of occurrence: a refused
+ * the food view. For each interaction or execution input, the game calls these in order of occurrence: a rejected
  * start, the submission outcome, the submission record, the orders transmitted at the end of every step that ran
  * (oldest first), the conclusion, the changed views of the selection (oldest first), a changed handover prospect and
  * finally the changed food views (oldest first). Steps, the orders that ended with the round and the views of the
@@ -244,14 +244,14 @@ class PlayersEndOutbound {
   virtual ~PlayersEndOutbound() = default;
 
   /**
-   * @brief The player's start was refused
+   * @brief The player's start was rejected
    *
    * @param rejected Why
    */
   virtual void startRejected(const StartRejected& rejected) = 0;
 
   /**
-   * @brief Outcome of a submission: selected as an order, or refused
+   * @brief Outcome of a submission: selected as an order, or rejected
    *
    * @param outcome The outcome
    */

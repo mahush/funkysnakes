@@ -39,16 +39,16 @@ test("decodes no food view of a report of another type", () => {
   assert.equal(view, undefined);
 });
 
-test("decodes the player and reason of a refused start", () => {
-  // When: the phone's report of Player A's start, refused as the game already started, is decoded
+test("decodes the player and reason of a rejected start", () => {
+  // When: the phone's report of Player A's start, rejected as the game already started, is decoded
   const rejected = decodeStartRejected('{"type":"startRejected","player":"Player A","reason":"alreadyStarted"}');
 
   // Then: it gives the player and the reason
   assert.deepEqual(rejected, { player: "Player A", reason: "alreadyStarted" });
 });
 
-test("decodes no refused start of a report of another type", () => {
-  // When: a food view is decoded as a refused start
+test("decodes no rejected start of a report of another type", () => {
+  // When: a food view is decoded as a rejected start
   const rejected = decodeStartRejected('{"type":"foodView","food":[]}');
 
   // Then: it gives nothing

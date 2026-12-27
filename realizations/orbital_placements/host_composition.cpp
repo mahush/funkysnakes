@@ -245,16 +245,16 @@ std::tuple<State, Observations> ranDueSteps(const RandomIntGeneratorFn& random_i
 
 // Show the forwarded selection, as far as the Phone Fact Reception Authority receives it
 std::tuple<State, Observations> selected(State state, const OrderSubmitted& submitted) {
-  const std::optional<reception::Refusal> refusal = reception::receive(state.reception, submitted);
-  state.record.submission_receipts.push_back(SubmissionReceipt{submitted, refusal});
-  if (!refusal) {
+  const std::optional<reception::Rejection> rejection = reception::receive(state.reception, submitted);
+  state.record.submission_receipts.push_back(SubmissionReceipt{submitted, rejection});
+  if (!rejection) {
     state.selections.selections[submitted.player] = order_selection_authority::Selection{
         Order{submitted.round, submitted.order, submitted.player, submitted.target},
         submitted.submitted_at,
         submitted.replaced};
   }
   Observations observations;
-  if (!refusal) {
+  if (!rejection) {
     observations.submitted = submitted;
   }
   observations = withViews(std::move(observations), state);
@@ -263,16 +263,16 @@ std::tuple<State, Observations> selected(State state, const OrderSubmitted& subm
 
 // Receive the forwarded transmission; once received, it ends showing the player's selection and is learned
 std::tuple<State, Observations> received(State state, const OrderTransmitted& transmitted) {
-  auto [reception_state, refusal] = reception::receive(std::move(state.reception), transmitted);
+  auto [reception_state, rejection] = reception::receive(std::move(state.reception), transmitted);
   state.reception = std::move(reception_state);
   std::vector<round_authority::HandoverGranted> handovers;
-  if (!refusal) {
+  if (!rejection) {
     state.selections.selections.erase(transmitted.player);
     std::tie(state.game, handovers) = round_authority::observeTransmission(std::move(*state.game), transmitted);
   }
-  state.record.receipts.push_back(TransmissionReceipt{transmitted, refusal, std::move(handovers)});
+  state.record.receipts.push_back(TransmissionReceipt{transmitted, rejection, std::move(handovers)});
   Observations observations;
-  if (!refusal) {
+  if (!rejection) {
     observations.transmitted = transmitted;
   }
   observations = withViews(std::move(observations), state);

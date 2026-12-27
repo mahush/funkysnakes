@@ -37,7 +37,7 @@ export function decodeFoodView(text: string): FoodView | undefined {
 }
 
 /**
- * A start the host refused, as the phone reports it to the player who started
+ * A start the host rejected, as the phone reports it to the player who started
  */
 export interface StartRejected {
   readonly player: string;
@@ -45,9 +45,9 @@ export interface StartRejected {
 }
 
 /**
- * @brief The refused start a text of the phone reports
+ * @brief The rejected start a text of the phone reports
  *
- * @return Nothing for a text that is no refused start
+ * @return Nothing for a text that is no rejected start
  */
 export function decodeStartRejected(text: string): StartRejected | undefined {
   const report = JSON.parse(text);

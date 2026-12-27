@@ -267,7 +267,7 @@ Comparison compareDevices(const Observations& reference,
     const DeviceObservations realization_device =
         realization.devices.count(player) != 0 ? realization.devices.at(player) : DeviceObservations{};
     comparison.divergences = appended(std::move(comparison.divergences),
-                                      compareLines("start refusals, " + player,
+                                      compareLines("start rejections, " + player,
                                                    describedAll(reference_device.start_rejections),
                                                    describedAll(realization_device.start_rejections)));
     comparison =

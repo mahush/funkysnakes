@@ -64,7 +64,7 @@ struct ShownSelectionView {
  * @brief What one player's device reported; of the Domain Application, what it reported for that player
  */
 struct DeviceObservations {
-  std::vector<game_boundary::StartRejected> start_rejections;  // The player's refused starts, in order
+  std::vector<game_boundary::StartRejected> start_rejections;  // The player's rejected starts, in order
   std::vector<game_boundary::SubmissionOutcome> outcomes;      // One per tap, in the order of the player's taps
   std::vector<OrderRecord> records;  // Submission and transmission records, in the order the side was told them
   std::vector<round_authority::RoundConcluded> conclusions;

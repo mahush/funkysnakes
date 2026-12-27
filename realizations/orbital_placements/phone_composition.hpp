@@ -24,9 +24,9 @@ namespace placements {
  *
  * Platform code without meaning, free of clocks and transport: whoever runs the device supplies the times, on the
  * host's game clock, and delivers the messages. Of the Domain System Boundary it reports what the realization places on
- * the device: its player's refused starts, submission outcomes, submission records, transmission records, the
+ * the device: its player's rejected starts, submission outcomes, submission records, transmission records, the
  * conclusion, the player's views and the food view; the rest is the host's.
- * - The player's start is forwarded to the host, which decides whether it is admitted; a refused start, which the host
+ * - The player's start is forwarded to the host, which decides whether it is admitted; a rejected start, which the host
  *   tells the device, is reported.
  * - A submission is admitted as the Admission Policy decides for the phase the host reported, gets the step its time
  *   falls in (Pacing Policy) and becomes the player's selection; its outcome and OrderSubmitted are reported, and the
@@ -76,7 +76,7 @@ class PhoneComposition {
   void start(const game_boundary::Start& start);
 
   /**
-   * @brief The host refused the player's start; reported to the player's side
+   * @brief The host rejected the player's start; reported to the player's side
    */
   void startRejected(const game_boundary::StartRejected& rejected);
 
