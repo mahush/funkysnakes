@@ -1,6 +1,6 @@
 ---
 name: glossary
-description: "The project's own vocabulary in GLOSSARY.md: what earns an entry. Load when the meaning of a project word is unclear, before naming a new concept, and before adding or changing an entry."
+description: "The project's own vocabulary in GLOSSARY.md: how to query it and what earns an entry. Load to understand a project term or concept, before naming a new one, and before adding or changing an entry."
 ---
 
 # Glossary
@@ -8,6 +8,18 @@ description: "The project's own vocabulary in GLOSSARY.md: what earns an entry. 
 `GLOSSARY.md` at the repository root is the single source for what this project's own words mean. Use them in that
 sense in code, comments, commits and answers. What the product does, when and under which conditions is decided by the
 semantic artifacts; `esa-explore` finds the one that decides.
+
+## Query
+
+From the repository root:
+
+```bash
+python3 .claude/skills/glossary/glossary.py lookup <term> ...           # the entries of these terms
+python3 .claude/skills/glossary/glossary.py names [Domain | Technical]  # all terms
+```
+
+**Before naming a new concept,** pick the terms that come close from `names`, look them up, and use the one whose
+definition covers it. If none does and the concept [earns an entry](#what-earns-an-entry), propose one to the developer.
 
 **Before writing or reviewing an entry,** read [entries.md](entries.md): how to define it, the format, and how to add it.
 

@@ -28,5 +28,6 @@ _Avoid_: reservation, which only claims a book
 
 ## Write
 
-After editing the file, run `python3 .claude/skills/glossary/check_glossary.py`; after changing the script,
-`python3 -m unittest discover .claude/skills/glossary`.
+Once the developer approved an entry, add it with `python3 .claude/skills/glossary/glossary.py add` (see `add --help`),
+which keeps the format. After editing the file by hand, run `python3 .claude/skills/glossary/check_glossary.py`; after
+changing a script, `python3 -m unittest discover .claude/skills/glossary`.
