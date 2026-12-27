@@ -200,8 +200,8 @@ TEST(OrbitalRoundAuthority, ShowsPlayerOutsideRoundWithoutChain) {
   // Then: C's points are shown, without a chain or a next handover bonus
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PlayerId{"Player C"});
   EXPECT_EQ(score.banked, 5);
-  EXPECT_EQ(score.chain, 0);
-  EXPECT_EQ(score.next_handover, 0);
+  EXPECT_EQ(score.chain_length, 0);
+  EXPECT_EQ(score.next_handover_bonus, 0);
 }
 
 TEST(OrbitalRoundAuthority, CountsDownRemainingSteps) {
@@ -335,8 +335,8 @@ TEST(OrbitalRoundAuthority, AwardsBaseBonusWhenSuccessorCompletes) {
   // Then: A banks the base handover bonus and the chain has one handover
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 10);
-  EXPECT_EQ(score.chain, 1);
-  EXPECT_EQ(score.next_handover, 20);
+  EXPECT_EQ(score.chain_length, 1);
+  EXPECT_EQ(score.next_handover_bonus, 20);
 }
 
 /// @brief The handover is decided when the successor takes over; its bonus is held until the successor completes
@@ -346,7 +346,7 @@ TEST(OrbitalRoundAuthority, HoldsBonusWhenSuccessorTakesOver) {
 
   // Then: the chain has one handover, and its bonus is held, not yet banked
   round_authority::PlayerScore score = round_authority::view(state).players.at(PLAYER_A);
-  EXPECT_EQ(score.chain, 1);
+  EXPECT_EQ(score.chain_length, 1);
   EXPECT_EQ(score.held, 10);
   EXPECT_EQ(score.banked, 0);
 }
@@ -374,7 +374,7 @@ TEST(OrbitalRoundAuthority, BreaksChainAtConclusion) {
   // Then: the earned bonus counts, and no chain is left
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 10);
-  EXPECT_EQ(score.chain, 0);
+  EXPECT_EQ(score.chain_length, 0);
 }
 
 /// @brief A handover bonus counts only when its order completes, which the end of the round prevents
@@ -390,7 +390,7 @@ TEST(OrbitalRoundAuthority, DropsHeldHandoverBonusAtConclusion) {
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.held, 0);
   EXPECT_EQ(score.banked, 0);
-  EXPECT_EQ(score.chain, 0);
+  EXPECT_EQ(score.chain_length, 0);
 }
 
 /// @subsection handovers reported
@@ -485,7 +485,7 @@ TEST(OrbitalRoundAuthority, BanksHandoverWhenSuccessorTransmissionIsLearnedLate)
   // Then: the handover bonus is banked as if the transmission had been known in time
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 10);
-  EXPECT_EQ(score.chain, 1);
+  EXPECT_EQ(score.chain_length, 1);
 }
 
 TEST(OrbitalRoundAuthority, IgnoresTransmissionOfAnotherRound) {
@@ -540,7 +540,7 @@ TEST(OrbitalRoundAuthority, WithdrawsHandoverBonusWhenLateTransmissionRevealsOrd
   // Then: 2's predecessor was 3, which was not executing when 2 was submitted, so the bonus banked before is withdrawn
   round_authority::PlayerScore score = round_authority::view(observed).players.at(PLAYER_A);
   EXPECT_EQ(score.banked, 0);
-  EXPECT_EQ(score.chain, 0);
+  EXPECT_EQ(score.chain_length, 0);
 }
 
 }  // namespace orbital

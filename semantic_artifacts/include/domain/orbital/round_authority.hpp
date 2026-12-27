@@ -190,9 +190,9 @@ bool isRunning(const State& state);
  */
 struct PlayerScore {
   int banked;
-  int held;           // Points of the executing order that count only if it completes
-  int chain;          // Consecutive handovers of the current chain
-  int next_handover;  // Bonus the next handover of the chain would earn
+  int held;  // Points of the executing order that count only if it completes
+  int chain_length;
+  int next_handover_bonus;
 };
 
 /**

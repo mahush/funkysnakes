@@ -79,7 +79,7 @@ auto makeComparableViews(const Views& views) {
   }
   std::map<PlayerId, std::tuple<int, int, int, int>> points;
   for (const auto& [player, score] : views.game.players) {
-    points[player] = {score.banked, score.held, score.chain, score.next_handover};
+    points[player] = {score.banked, score.held, score.chain_length, score.next_handover_bonus};
   }
   // Across players the order of the transmitted orders carries no meaning
   std::vector<OrderTransmitted> transmitted = views.transmitted;

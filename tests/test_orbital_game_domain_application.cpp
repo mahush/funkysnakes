@@ -387,7 +387,7 @@ TEST_F(OrbitalGameDomainApplication, BanksPointsOfOrderThatCompletes) {
   EXPECT_EQ(endingOf(PLAYER_A, f), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 20);
   EXPECT_EQ(scoreOf(PLAYER_A).held, 0);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 0);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 0);
 }
 
 /// @brief The defining history: F collects +20 while G is on its way, and G activates first
@@ -447,8 +447,8 @@ TEST_F(OrbitalGameDomainApplication, AwardsHandoverBonusWhenSuccessorSubmittedBe
   EXPECT_EQ(endingOf(PLAYER_A, f), EndReason::COMPLETED);
   EXPECT_EQ(endingOf(PLAYER_A, g), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 20 + 10);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 1);
-  EXPECT_EQ(scoreOf(PLAYER_A).next_handover, 20);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 1);
+  EXPECT_EQ(scoreOf(PLAYER_A).next_handover_bonus, 20);
 }
 
 /// @brief Front ends learn of a handover from the step that counted it instead of inferring it from the views
@@ -481,7 +481,7 @@ TEST_F(OrbitalGameDomainApplication, HoldsHandoverBonusWhileSuccessorExecutes) {
 
   // Then: G executes, the chain has one handover and its bonus is held, not yet banked
   EXPECT_EQ(executingOrderOf(PLAYER_A), g);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 1);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 1);
   EXPECT_EQ(scoreOf(PLAYER_A).held, 10);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 0);
 }
@@ -502,7 +502,7 @@ TEST_F(OrbitalGameDomainApplication, DoublesHandoverBonusForConsecutiveHandover)
   // Then: both handovers count, the second worth twice the first
   EXPECT_EQ(endingOf(PLAYER_A, h), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10 + 20);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 2);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 2);
 }
 
 /// @brief The handover window reaches past G's arrival: a successor chosen before the next opportunity still follows G
@@ -523,7 +523,7 @@ TEST_F(OrbitalGameDomainApplication, AwardsHandoverToSuccessorSubmittedAfterComp
   EXPECT_EQ(endingOf(PLAYER_A, g), EndReason::COMPLETED);
   EXPECT_EQ(endingOf(PLAYER_A, h), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10 + 20);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 2);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 2);
 }
 
 /// @brief Submitting too late: the opportunity after G's arrival has passed before the successor exists
@@ -544,7 +544,7 @@ TEST_F(OrbitalGameDomainApplication, BreaksChainWhenSuccessorMissesOpportunityAf
   EXPECT_EQ(endingOf(PLAYER_A, g), EndReason::COMPLETED);
   EXPECT_EQ(endingOf(PLAYER_A, h), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 0);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 0);
 }
 
 /// @brief Submitting too early: an opportunity before G's arrival sends H, which then interrupts G and costs its
@@ -566,7 +566,7 @@ TEST_F(OrbitalGameDomainApplication, BreaksChainWhenSuccessorActivatesFirst) {
   EXPECT_EQ(endingOf(PLAYER_A, g), EndReason::INTERRUPTED);
   EXPECT_EQ(executingOrderOf(PLAYER_A), h);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 20);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 0);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 0);
 }
 
 /// @brief Changing one's mind about the successor before it is sent costs its handover, not the predecessor's points
@@ -588,7 +588,7 @@ TEST_F(OrbitalGameDomainApplication, DeniesHandoverButBanksPointsWhenSelectedSuc
   EXPECT_FALSE(isTransmitted(PLAYER_A, g));
   EXPECT_EQ(endingOf(PLAYER_A, replacement), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 20);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 0);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 0);
 }
 
 /// @brief A rejected order never executed, so the successor that follows it still hands over from F
@@ -610,7 +610,7 @@ TEST_F(OrbitalGameDomainApplication, AwardsHandoverPastRejectedOrder) {
             (ActivationOutcome{OrderRejected{g, PLAYER_A, RejectionReason::TARGET_OFF_BOARD}}));
   EXPECT_EQ(endingOf(PLAYER_A, h), EndReason::COMPLETED);
   EXPECT_EQ(scoreOf(PLAYER_A).banked, 10);
-  EXPECT_EQ(scoreOf(PLAYER_A).chain, 1);
+  EXPECT_EQ(scoreOf(PLAYER_A).chain_length, 1);
 }
 
 /// @subsection transmission and activation
