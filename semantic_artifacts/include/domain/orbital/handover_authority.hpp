@@ -92,8 +92,8 @@ struct Chain {
 };
 
 struct View;
-enum class HandoverProspect;
-struct ProspectContext;
+enum class HandoverOutlook;
+struct OutlookContext;
 
 /**
  * @brief Handover chains owned by the Orbital Handover Authority
@@ -122,7 +122,7 @@ class State {
 
   // Queries
   friend View view(const State& state);
-  friend HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
+  friend HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 };
 
 // ============================================================================
@@ -184,7 +184,7 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
  *
  * Every chain breaks, and the handover bonus held for orders still executing is settled as the Scoring Policy
  * decides for orders the end of the round ends. Ended chains stay ended: later steps and transmissions change
- * nothing, and no handover is in prospect.
+ * nothing, and no handover is to be expected.
  *
  * @param state Current chains
  * @return Tuple of (ended chains, handover bonus banked with the end per player)
@@ -222,16 +222,16 @@ View view(const State& state);
 /**
  * @brief What choosing a successor would earn a player now
  */
-enum class HandoverProspect {
+enum class HandoverOutlook {
   NONE,            // No handover window is open, or nothing chosen now could hand over
   CHOOSE_NOW,      // A successor chosen now would hand over
   SUCCESSOR_READY  // The selected successor hands over if it takes over as expected
 };
 
 /**
- * @brief What the other owners know about a player's orders, as the handover prospect needs it
+ * @brief What the other owners know about a player's orders, as the handover outlook needs it
  */
-struct ProspectContext {
+struct OutlookContext {
   StepId now;                                 // Current step, not before the last observed step
   std::optional<StepId> expected_completion;  // Step at which the executing order is expected to complete
   std::optional<StepId> selected_at;          // Submission step of the selected, not yet transmitted order
@@ -257,7 +257,7 @@ struct ProspectContext {
  *         chosen now could hand over; CHOOSE_NOW in the handover window without a selection; SUCCESSOR_READY for a
  *         qualifying selection
  */
-HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
+HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 
 }  // namespace handover_authority
 }  // namespace orbital

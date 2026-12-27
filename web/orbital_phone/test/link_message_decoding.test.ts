@@ -8,7 +8,7 @@ import { decodeFoodView, decodeGameStarted, decodeStartRejected } from "../src/l
 test("decodes the round and t0 of a start of a game", () => {
   // When: the host's start of round 1 at t0 5200 is decoded, in the codec's form
   const started = decodeGameStarted(
-    '{"type":"gameStarted","round":1,"t0Ms":5200,"prospect":null,"foodView":{"food":[]}}',
+    '{"type":"gameStarted","round":1,"t0Ms":5200,"outlook":null,"foodView":{"food":[]}}',
   );
 
   // Then: it gives the round and t0

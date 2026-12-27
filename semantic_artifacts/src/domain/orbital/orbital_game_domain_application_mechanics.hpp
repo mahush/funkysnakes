@@ -38,7 +38,7 @@ struct Observations {
   std::optional<game_boundary::Views> views;  // Views after the interaction, once started
   // Each player's view of the selection after every step that ran and after the input, once started, oldest first
   std::vector<game_boundary::SelectionView> selection_views;
-  std::vector<game_boundary::HandoverProspectView> prospect_views;  // Each player's prospect, once started
+  std::vector<game_boundary::HandoverOutlookView> outlook_views;  // Each player's outlook, once started
   // The food view after every step that ran and after the input, once started, oldest first
   std::vector<game_boundary::FoodView> food_views;
 };

@@ -211,13 +211,13 @@ std::string describe(const round_authority::RoundConcluded& concluded) {
          (concluded.result.winner ? "winner " + *concluded.result.winner : std::string{"draw"});
 }
 
-std::string describe(round_authority::HandoverProspect prospect) {
-  switch (prospect) {
-    case round_authority::HandoverProspect::NONE:
+std::string describe(round_authority::HandoverOutlook outlook) {
+  switch (outlook) {
+    case round_authority::HandoverOutlook::NONE:
       return "none";
-    case round_authority::HandoverProspect::CHOOSE_NOW:
+    case round_authority::HandoverOutlook::CHOOSE_NOW:
       return "choose now";
-    case round_authority::HandoverProspect::SUCCESSOR_READY:
+    case round_authority::HandoverOutlook::SUCCESSOR_READY:
       return "successor ready";
   }
   return "?";
@@ -236,8 +236,8 @@ std::string describe(const game_boundary::SelectionView& view) {
          std::to_string(view.step_interval.count()) + "ms";
 }
 
-std::string describe(const game_boundary::HandoverProspectView& view) {
-  return "handover prospect of " + view.player + " from step " + stepText(view.step) + ": " + describe(view.prospect);
+std::string describe(const game_boundary::HandoverOutlookView& view) {
+  return "handover outlook of " + view.player + " from step " + stepText(view.step) + ": " + describe(view.outlook);
 }
 
 std::string describe(const game_boundary::FoodView& view) {

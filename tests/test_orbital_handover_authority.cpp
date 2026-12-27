@@ -1,4 +1,4 @@
-// Tests for the Orbital Handover Authority: the players' handover chains, their bonus and the handover prospect.
+// Tests for the Orbital Handover Authority: the players' handover chains, their bonus and the handover outlook.
 
 #include <gtest/gtest.h>
 
@@ -14,7 +14,7 @@ namespace orbital {
 namespace {
 
 using handover_authority::HandoverGranted;
-using handover_authority::HandoverProspect;
+using handover_authority::HandoverOutlook;
 using handover_authority::ObservedStep;
 using handover_authority::PlayerChain;
 using handover_authority::State;
@@ -607,7 +607,7 @@ TEST(OrbitalHandoverAuthority, IgnoresTransmissionAfterEnd) {
   EXPECT_TRUE(banked.empty());
 }
 
-/// @section handover_authority::handoverProspect
+/// @section handover_authority::handoverOutlook
 
 namespace {
 
@@ -624,32 +624,32 @@ State withOrderCompleted() { return step(withOrderExecuting(), 15, {}, {makeComp
 
 /// @brief A successor chosen now is sent at the first opportunity at or after the expected completion
 TEST(OrbitalHandoverAuthority, PromptsHandoverBeforeExpectedCompletion) {
-  // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried in step 5 while 1 is expected to complete at step 15
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
 
   // Then: A is prompted to choose now
-  EXPECT_EQ(prospect, HandoverProspect::CHOOSE_NOW);
+  EXPECT_EQ(outlook, HandoverOutlook::CHOOSE_NOW);
 }
 
 /// @brief After the arrival a successor still hands over until the opportunity that would send it
 TEST(OrbitalHandoverAuthority, KeepsHandoverPromptAfterCompletionUntilOpportunity) {
-  // When: the prospect is queried in step 17, after 1 completed and before the opportunity at step 21
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried in step 17, after 1 completed and before the opportunity at step 21
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderCompleted(), PLAYER_A, {StepId{17}, std::nullopt, std::nullopt, false, false});
 
   // Then: A is still prompted
-  EXPECT_EQ(prospect, HandoverProspect::CHOOSE_NOW);
+  EXPECT_EQ(outlook, HandoverOutlook::CHOOSE_NOW);
 }
 
 /// @brief A completion stays open only until the opportunity after it; a choice made later cannot hand over
 TEST(OrbitalHandoverAuthority, ClosesHandoverPromptAtOpportunityAfterCompletion) {
-  // When: the prospect is queried in step 30, after the opportunity at step 21
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried in step 30, after the opportunity at step 21
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderCompleted(), PLAYER_A, {StepId{30}, std::nullopt, std::nullopt, false, false});
 
   // Then: A is not prompted
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 TEST(OrbitalHandoverAuthority, OffersNoHandoverAfterInterruption) {
@@ -657,74 +657,74 @@ TEST(OrbitalHandoverAuthority, OffersNoHandoverAfterInterruption) {
   State state = step(
       withOrderExecuting(), 22, {}, {OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::INTERRUPTED, OrderNumber{2}}});
 
-  // When: the prospect is queried in step 23
-  HandoverProspect prospect =
-      handover_authority::handoverProspect(state, PLAYER_A, {StepId{23}, std::nullopt, std::nullopt, false, false});
+  // When: the outlook is queried in step 23
+  HandoverOutlook outlook =
+      handover_authority::handoverOutlook(state, PLAYER_A, {StepId{23}, std::nullopt, std::nullopt, false, false});
 
   // Then: A is not prompted
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 /// @brief A successor chosen in the handover window is shown as ready, so the player knows not to change it
 TEST(OrbitalHandoverAuthority, ShowsSuccessorReadyForQualifyingSelection) {
-  // When: the prospect is queried in step 5 with a selection submitted then
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried in step 5 with a selection submitted then
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{5}, false, false});
 
   // Then: the successor is ready
-  EXPECT_EQ(prospect, HandoverProspect::SUCCESSOR_READY);
+  EXPECT_EQ(outlook, HandoverOutlook::SUCCESSOR_READY);
 }
 
 /// @brief Changing one's mind costs the handover, as for a counted handover
 TEST(OrbitalHandoverAuthority, PromisesNoHandoverForReplacingSelection) {
-  // When: the prospect is queried with a selection that replaced another
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried with a selection that replaced another
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{5}, true, false});
 
   // Then: no handover is promised
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 /// @brief The predecessor's observed activation counts, not an estimate of it
 TEST(OrbitalHandoverAuthority, PromisesNoHandoverForSelectionBeforePredecessorActivated) {
-  // When: the prospect is queried with a selection submitted in step 1, before 1 activated in step 2
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried with a selection submitted in step 1, before 1 activated in step 2
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, StepId{1}, false, false});
 
   // Then: no handover is promised
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 /// @brief A transmitted order takes over next; whatever is chosen now follows that order
 TEST(OrbitalHandoverAuthority, PromisesNoHandoverWhileTransmittedOrderWaits) {
-  // When: the prospect is queried while a transmitted order waits for activation
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried while a transmitted order waits for activation
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, true});
 
   // Then: no handover is promised
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 /// @brief The last opportunity of the round is in step 599; a choice made after it is never transmitted
 TEST(OrbitalHandoverAuthority, PromisesNoHandoverWhoseTransmissionFallsAfterRoundEnd) {
-  // When: the prospect is queried in step 599 while the executing order is expected to complete in step 600
-  HandoverProspect prospect = handover_authority::handoverProspect(
+  // When: the outlook is queried in step 599 while the executing order is expected to complete in step 600
+  HandoverOutlook outlook = handover_authority::handoverOutlook(
       withOrderExecuting(), PLAYER_A, {StepId{599}, StepId{600}, std::nullopt, false, false});
 
   // Then: no handover is promised
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 TEST(OrbitalHandoverAuthority, OffersNoHandoverAfterEnd) {
   // Given: A's order 1 executes, and the chains ended
   State state = std::get<0>(handover_authority::endChains(withOrderExecuting()));
 
-  // When: the prospect is queried in step 5 while 1 is expected to complete at step 15
-  HandoverProspect prospect =
-      handover_authority::handoverProspect(state, PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
+  // When: the outlook is queried in step 5 while 1 is expected to complete at step 15
+  HandoverOutlook outlook =
+      handover_authority::handoverOutlook(state, PLAYER_A, {StepId{5}, StepId{15}, std::nullopt, false, false});
 
   // Then: A is not prompted
-  EXPECT_EQ(prospect, HandoverProspect::NONE);
+  EXPECT_EQ(outlook, HandoverOutlook::NONE);
 }
 
 }  // namespace orbital

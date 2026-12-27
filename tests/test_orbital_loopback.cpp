@@ -53,8 +53,8 @@ struct DirectDownlink : placement_link::HostToPhone {
 
   void gameStarted(const placement_link::GameStarted& started) override { phone.gameStarted(started); }
   void startRejected(const game_boundary::StartRejected& rejected) override { phone.startRejected(rejected); }
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
-    phone.handoverProspectUpdated(view);
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override {
+    phone.handoverOutlookUpdated(view);
   }
   void foodViewUpdated(const game_boundary::FoodView& view) override { phone.foodViewUpdated(view); }
   void concluded(const round_authority::RoundConcluded& concluded) override { phone.concluded(concluded); }
@@ -64,7 +64,7 @@ struct DirectDownlink : placement_link::HostToPhone {
 
 // The comparable content of the views: snakes (head, tail, direction, alive), food, executing targets and routes, step;
 // selections and transmitted orders; points, handover chains and remaining steps; expected completions, routes and
-// prospects
+// outlooks
 auto makeComparableViews(const Views& views) {
   std::map<PlayerId, std::tuple<Point, std::vector<Point>, Direction, bool>> snakes;
   for (const auto& [player, snake] : views.arena.snakes) {
@@ -97,7 +97,7 @@ auto makeComparableViews(const Views& views) {
                          views.expected_completions,
                          views.selected_routes,
                          views.transmitted_routes,
-                         views.handover_prospects);
+                         views.handover_outlooks);
 }
 
 using ComparableViews = decltype(makeComparableViews(std::declval<Views>()));
@@ -232,7 +232,7 @@ TEST(OrbitalLoopback, ShowsRecordsAndStepsOfDomainApplicationOnSharedScreen) {
   EXPECT_EQ(host.conclusions.front().result, reference.conclusions.front().result);
 }
 
-/// @brief Handover scoring and prospects depend on the host's wiring of selections, waiting transmissions and steps
+/// @brief Handover scoring and outlooks depend on the host's wiring of selections, waiting transmissions and steps
 TEST(OrbitalLoopback, CountsHandoverChainAsDomainApplicationDoes) {
   // When: both run the whole game; A's order 1 completes in step 25, its successor 2, submitted in step 23, is
   //       transmitted in step 40 and completes in step 46, and its successor 3, submitted in step 45, is transmitted

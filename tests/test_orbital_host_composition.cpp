@@ -30,7 +30,7 @@ using platform::phone_fact_reception_authority::DiscardedTransmission;
 using platform::phone_fact_reception_authority::LateTransmission;
 using platform::phone_fact_reception_authority::Rejection;
 using platform::phone_fact_reception_authority::SupersededTransmission;
-using round_authority::HandoverProspect;
+using round_authority::HandoverOutlook;
 using std::chrono::milliseconds;
 
 namespace {
@@ -67,10 +67,10 @@ struct RecordingPhone : placement_link::HostToPhone {
     start_rejections.push_back(rejected);
   }
 
-  // Kept out of the calls shared with the shared screen, which the prospects follow
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view) override {
-    own_calls.push_back("handoverProspectUpdated");
-    prospects.push_back(view);
+  // Kept out of the calls shared with the shared screen, which the outlooks follow
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view) override {
+    own_calls.push_back("handoverOutlookUpdated");
+    outlooks.push_back(view);
   }
 
   // Kept out of the calls shared with the shared screen, which the food views follow
@@ -91,8 +91,8 @@ struct RecordingPhone : placement_link::HostToPhone {
   std::vector<GameStarted> starts;
   std::vector<game_boundary::StartRejected> start_rejections;
   std::vector<round_authority::RoundConcluded> conclusions;
-  std::vector<game_boundary::HandoverProspectView> prospects;  // The prospects told, in order
-  std::vector<game_boundary::FoodView> food_views;             // The food views told, in order
+  std::vector<game_boundary::HandoverOutlookView> outlooks;  // The outlooks told, in order
+  std::vector<game_boundary::FoodView> food_views;           // The food views told, in order
 };
 
 // A shared screen that forwards a submission record to the host as soon as it shows the first step
@@ -371,10 +371,10 @@ TEST(HostComposition, TakesInputFromWithinReportAfterIt) {
   EXPECT_EQ(shared_screen.views->selections.selections.count(PLAYER_A), 1U);
 }
 
-/// @subsection handover prospects
+/// @subsection handover outlooks
 
-/// @brief Before the game a phone has no prospect to show
-TEST_F(HostCompositionTest, TellsNoPhoneAProspectBeforeGameStarted) {
+/// @brief Before the game a phone has no outlook to show
+TEST_F(HostCompositionTest, TellsNoPhoneAnOutlookBeforeGameStarted) {
   // When: the host time reaches the time of step 1 before the game started
   host_.runDueSteps(T0 + pacing_policy::timeOfStep(StepId{1}));
 
@@ -383,22 +383,22 @@ TEST_F(HostCompositionTest, TellsNoPhoneAProspectBeforeGameStarted) {
   EXPECT_TRUE(phone_b_.own_calls.empty());
 }
 
-/// @brief Each phone learns its player's prospect with the start, so no further message follows it
-TEST_F(HostCompositionTest, TellsEachPhoneItsPlayersProspectWithStart) {
+/// @brief Each phone learns its player's outlook with the start, so no further message follows it
+TEST_F(HostCompositionTest, TellsEachPhoneItsPlayersOutlookWithStart) {
   // When: the host starts the game
   startGame();
 
-  // Then: each phone learns of the start only, with its player having no handover prospect from step 0 on
+  // Then: each phone learns of the start only, with its player having no handover outlook from step 0 on
   EXPECT_EQ(phone_a_.own_calls, (std::vector<std::string>{"gameStarted"}));
-  EXPECT_EQ(phone_a_.starts.front().prospect,
-            (game_boundary::HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}));
+  EXPECT_EQ(phone_a_.starts.front().outlook,
+            (game_boundary::HandoverOutlookView{PLAYER_A, StepId{0}, HandoverOutlook::NONE}));
   EXPECT_EQ(phone_b_.own_calls, (std::vector<std::string>{"gameStarted"}));
-  EXPECT_EQ(phone_b_.starts.front().prospect,
-            (game_boundary::HandoverProspectView{PLAYER_B, StepId{0}, HandoverProspect::NONE}));
+  EXPECT_EQ(phone_b_.starts.front().outlook,
+            (game_boundary::HandoverOutlookView{PLAYER_B, StepId{0}, HandoverOutlook::NONE}));
 }
 
-/// @brief A phone learns its player's prospect when the Round Authority's answer changes, not after every step
-TEST_F(HostCompositionTest, TellsPhoneItsPlayersProspectWhenItChanges) {
+/// @brief A phone learns its player's outlook when the Round Authority's answer changes, not after every step
+TEST_F(HostCompositionTest, TellsPhoneItsPlayersOutlookWhenItChanges) {
   // Given: the game started and A's order transmitted in step 1 arrived
   startGame();
   host_.forward(makeOrderTransmitted(PLAYER_A, 1, Point{12, 8}, 1));
@@ -406,11 +406,11 @@ TEST_F(HostCompositionTest, TellsPhoneItsPlayersProspectWhenItChanges) {
   // When: steps 1 to 3 run, and the order executes from step 2 on
   runSteps(3);
 
-  // Then: A's phone learns that a successor chosen from step 2 on would hand over; B's phone, whose prospect stayed,
+  // Then: A's phone learns that a successor chosen from step 2 on would hand over; B's phone, whose outlook stayed,
   // nothing
-  EXPECT_EQ(phone_a_.prospects,
-            (std::vector<game_boundary::HandoverProspectView>{{PLAYER_A, StepId{2}, HandoverProspect::CHOOSE_NOW}}));
-  EXPECT_TRUE(phone_b_.prospects.empty());
+  EXPECT_EQ(phone_a_.outlooks,
+            (std::vector<game_boundary::HandoverOutlookView>{{PLAYER_A, StepId{2}, HandoverOutlook::CHOOSE_NOW}}));
+  EXPECT_TRUE(phone_b_.outlooks.empty());
 }
 
 /// @subsection food views

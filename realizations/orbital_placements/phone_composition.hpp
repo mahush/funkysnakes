@@ -40,13 +40,13 @@ namespace placements {
  *   Selection Authority) or the opportunity that sends a selection made then (Transmission Schedule Policy) changes,
  *   until the conclusion: from step 0 with the start, from each opportunity's step on that takes place, from the
  *   submission's step on, and with the conclusion from the latest step the phone's clock readings reached.
- * - The player's handover prospect is reported as the host tells it (Round Authority), with the start and on each
+ * - The player's handover outlook is reported as the host tells it (Round Authority), with the start and on each
  *   change, once the game started.
  * - The food view is reported as the host tells it (Arena Authority), with the start and on each change, once the game
  *   started.
  *
  * It takes the host's messages as the Link Delivery Guarantee delivers them, in the order the host sent them: the start
- * before the prospects, the food views and the conclusion that follow it.
+ * before the outlooks, the food views and the conclusion that follow it.
  *
  * Every call reports and forwards what it caused before the next call takes effect. A call made while the phone is
  * reporting or forwarding, from within a callback of the player's side or of the host, is the next input: it takes
@@ -81,11 +81,11 @@ class PhoneComposition {
   void startRejected(const game_boundary::StartRejected& rejected);
 
   /**
-   * @brief The host told the player's changed handover prospect; reports it once the game started
+   * @brief The host told the player's changed handover outlook; reports it once the game started
    *
-   * @param view The prospect and the step from which it holds
+   * @param view The outlook and the step from which it holds
    */
-  void handoverProspectUpdated(const game_boundary::HandoverProspectView& view);
+  void handoverOutlookUpdated(const game_boundary::HandoverOutlookView& view);
 
   /**
    * @brief The host told the changed food view; reports it once the game started
@@ -139,7 +139,7 @@ class PhoneComposition {
                              round_authority::RoundConcluded,
                              DueOpportunitiesAt,
                              SubmitAt,
-                             game_boundary::HandoverProspectView,
+                             game_boundary::HandoverOutlookView,
                              game_boundary::FoodView>;
 
   // Let the input take effect, report and forward it, after every earlier input
@@ -151,7 +151,7 @@ class PhoneComposition {
   void takeDueOpportunities(std::chrono::milliseconds host_time);
   void takeSubmission(Point target, std::chrono::milliseconds host_time);
 
-  void takeProspect(const game_boundary::HandoverProspectView& view);
+  void takeOutlook(const game_boundary::HandoverOutlookView& view);
   void takeFoodView(const game_boundary::FoodView& view);
 
   // The view of the player's selection from a step on, as the phone's Order Selection Authority shows it now

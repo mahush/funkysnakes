@@ -10,7 +10,7 @@ const GAME_STARTED = JSON.stringify({
   type: "gameStarted",
   round: 1,
   t0Ms: 5000,
-  prospect: null,
+  outlook: null,
   foodView: { food: [] },
 });
 const FOOD_VIEW = JSON.stringify({ type: "foodView", food: [{ id: 3, position: { x: 12, y: 8 } }] });

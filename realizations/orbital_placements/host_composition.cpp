@@ -33,8 +33,8 @@ struct Observations {
   std::optional<round_authority::RoundConcluded> concluded;
   std::optional<game_boundary::Views> views;           // Views after the input, once started
   std::optional<placement_link::GameStarted> started;  // For the phones, after the report
-  // Each player's handover prospect from the last step on, once started
-  std::map<PlayerId, game_boundary::HandoverProspectView> prospects;
+  // Each player's handover outlook from the last step on, once started
+  std::map<PlayerId, game_boundary::HandoverOutlookView> outlooks;
   // The food view after every step that ran and after the input, once started, oldest first
   std::vector<game_boundary::FoodView> food_views;
 };
@@ -99,13 +99,13 @@ std::map<PlayerId, StepId> completionsOf(const arena_authority::State& arena) {
 
 // What choosing a successor would earn each player now, as the Round Authority answers from the executing order
 // (Arena Authority), the shown selection and the waiting transmissions (Phone Fact Reception Authority)
-std::map<PlayerId, round_authority::HandoverProspect> prospectsOf(const State& state,
-                                                                  const std::set<PlayerId>& players,
-                                                                  const std::map<PlayerId, StepId>& completions,
-                                                                  const std::vector<OrderTransmitted>& waiting) {
-  std::map<PlayerId, round_authority::HandoverProspect> prospects;
+std::map<PlayerId, round_authority::HandoverOutlook> outlooksOf(const State& state,
+                                                                const std::set<PlayerId>& players,
+                                                                const std::map<PlayerId, StepId>& completions,
+                                                                const std::vector<OrderTransmitted>& waiting) {
+  std::map<PlayerId, round_authority::HandoverOutlook> outlooks;
   for (const PlayerId& player : players) {
-    round_authority::ProspectContext context{
+    round_authority::OutlookContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
     if (auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
@@ -117,9 +117,9 @@ std::map<PlayerId, round_authority::HandoverProspect> prospectsOf(const State& s
     for (const OrderTransmitted& sent : waiting) {
       context.transmission_pending = context.transmission_pending || sent.player == player;
     }
-    prospects[player] = round_authority::handoverProspect(*state.game, player, context);
+    outlooks[player] = round_authority::handoverOutlook(*state.game, player, context);
   }
-  return prospects;
+  return outlooks;
 }
 
 Observations withViews(Observations observations, const State& state) {
@@ -128,15 +128,15 @@ Observations withViews(Observations observations, const State& state) {
   }
   std::vector<OrderTransmitted> waiting = reception::waiting(state.reception);
   std::map<PlayerId, StepId> completions = completionsOf(*state.arena);
-  std::map<PlayerId, round_authority::HandoverProspect> prospects =
-      prospectsOf(state, arena_authority::alivePlayers(*state.arena), completions, waiting);
+  std::map<PlayerId, round_authority::HandoverOutlook> outlooks =
+      outlooksOf(state, arena_authority::alivePlayers(*state.arena), completions, waiting);
   std::set<PlayerId> players;
   for (const auto& [player, score] : round_authority::view(*state.game).players) {
     players.insert(player);
   }
   const StepId step = arena_authority::lastCompletedStep(*state.arena);
-  for (const auto& [player, prospect] : prospectsOf(state, players, completions, waiting)) {
-    observations.prospects[player] = game_boundary::HandoverProspectView{player, step, prospect};
+  for (const auto& [player, outlook] : outlooksOf(state, players, completions, waiting)) {
+    observations.outlooks[player] = game_boundary::HandoverOutlookView{player, step, outlook};
   }
   observations.food_views.push_back(game_boundary::FoodView{arena_authority::identifiedFood(*state.arena)});
   std::map<PlayerId, std::vector<Direction>> selected_routes = routesNowTo(*state.arena, targetsOf(state.selections));
@@ -151,7 +151,7 @@ Observations withViews(Observations observations, const State& state) {
                                             std::move(completions),
                                             std::move(selected_routes),
                                             std::move(transmitted_routes),
-                                            std::move(prospects)};
+                                            std::move(outlooks)};
   return observations;
 }
 
@@ -279,25 +279,25 @@ std::tuple<State, Observations> received(State state, const OrderTransmitted& tr
   return {std::move(state), std::move(observations)};
 }
 
-// Tell each phone its player's handover prospect, once the game started, if it differs from what the phone was told
+// Tell each phone its player's handover outlook, once the game started, if it differs from what the phone was told
 // last, the start telling the first; return what each phone was told last
-std::map<PlayerId, round_authority::HandoverProspect> toldProspects(
+std::map<PlayerId, round_authority::HandoverOutlook> toldOutlooks(
     const Observations& observations,
     const placement_link::HostToPhoneByPlayer& phones,
-    std::map<PlayerId, round_authority::HandoverProspect> told) {
+    std::map<PlayerId, round_authority::HandoverOutlook> told) {
   for (const auto& [player, phone] : phones) {
-    auto view = observations.prospects.find(player);
-    if (view == observations.prospects.end()) {
+    auto view = observations.outlooks.find(player);
+    if (view == observations.outlooks.end()) {
       continue;
     }
     if (observations.started) {
-      told[player] = view->second.prospect;  // Told with the start
+      told[player] = view->second.outlook;  // Told with the start
       continue;
     }
     auto last = told.find(player);
-    if (last == told.end() || last->second != view->second.prospect) {
-      phone.get().handoverProspectUpdated(view->second);
-      told[player] = view->second.prospect;
+    if (last == told.end() || last->second != view->second.outlook) {
+      phone.get().handoverOutlookUpdated(view->second);
+      told[player] = view->second.outlook;
     }
   }
   return told;
@@ -353,8 +353,8 @@ void deliver(const Observations& observations,
   for (const auto& [player, phone] : phones) {
     if (observations.started) {
       placement_link::GameStarted started = *observations.started;
-      if (auto prospect = observations.prospects.find(player); prospect != observations.prospects.end()) {
-        started.prospect = prospect->second;
+      if (auto outlook = observations.outlooks.find(player); outlook != observations.outlooks.end()) {
+        started.outlook = outlook->second;
       }
       started.food_view = observations.food_views.back();
       phone.get().gameStarted(started);
@@ -414,7 +414,7 @@ void HostComposition::take(Input input) {
         next);
     state_ = std::move(state);
     deliver(observations, shared_screen_, phones_);
-    told_prospects_ = toldProspects(observations, phones_, std::move(told_prospects_));
+    told_outlooks_ = toldOutlooks(observations, phones_, std::move(told_outlooks_));
     told_food_views_ = toldFoodViews(observations, phones_, std::move(told_food_views_));
   }
   reporting_ = false;

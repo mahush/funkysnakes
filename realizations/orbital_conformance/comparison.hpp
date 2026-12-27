@@ -42,8 +42,8 @@ namespace conformance {
  *   opportunity and the step interval equal; the selection equal if the view's step is settled. A phone's views
  *   after it learned the conclusion are set aside: it learns the conclusion late and labels its view of the
  *   conclusion with the latest step its clock reached.
- * - Handover prospects: the view holding at the end of each step before C that either run told one from, the last
- *   told from that step or earlier: its player and prospect equal if the step is settled. A prospect names the
+ * - Handover outlooks: the view holding at the end of each step before C that either run told one from, the last
+ *   told from that step or earlier: its player and outlook equal if the step is settled. An outlook names the
  *   step from which it holds, so when it reached the phone does not matter.
  * - Food views: one to one in order, as many in both runs, each equal; none is set aside. They depend on no
  *   selection, and the steps that change them are the same in both runs.
@@ -63,7 +63,7 @@ namespace conformance {
  *   concerning that player, in order. Orders ended with the round, per player, and the conclusion equal.
  * - Views at each step's checkpoint (the views after the step and every input before the next): the world (board,
  *   snakes, food with its ids, executing orders and their expected completions, step), the round view and the waiting
- *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover prospects)
+ *   transmissions made up to the step. Views that depend on selections (selections, their routes, handover outlooks)
  *   are compared only at a settled step.
  */
 

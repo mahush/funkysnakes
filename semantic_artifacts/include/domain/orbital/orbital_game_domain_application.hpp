@@ -184,8 +184,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // Report each view of a selection whose selection or opportunity differs from the one last reported to its player
   void reportChangedSelectionViews(const std::vector<game_boundary::SelectionView>& views);
 
-  // Report each prospect that differs from the one last reported to its player
-  void reportChangedProspects(const std::vector<game_boundary::HandoverProspectView>& views);
+  // Report each outlook that differs from the one last reported to its player
+  void reportChangedOutlooks(const std::vector<game_boundary::HandoverOutlookView>& views);
 
   // Report each food view that differs from the one last reported to a player, to every player, oldest first
   void reportChangedFoodViews(const std::vector<game_boundary::FoodView>& views);
@@ -198,8 +198,8 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
   // View of the selection last reported to each player; a report that failed leaves it as it was, so the next input
   // reports again
   std::map<PlayerId, game_boundary::SelectionView> reported_selection_views_;
-  // Prospect last reported to each player; a report that failed leaves it as it was, so the next input reports again
-  std::map<PlayerId, round_authority::HandoverProspect> reported_prospects_;
+  // Outlook last reported to each player; a report that failed leaves it as it was, so the next input reports again
+  std::map<PlayerId, round_authority::HandoverOutlook> reported_outlooks_;
   // Food view last reported to each player; a report that failed leaves it as it was, so the next input reports again
   std::map<PlayerId, game_boundary::FoodView> reported_food_views_;
 };

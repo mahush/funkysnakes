@@ -15,14 +15,14 @@ namespace orbital {
 namespace placements {
 
 using game_boundary::FoodView;
-using game_boundary::HandoverProspectView;
+using game_boundary::HandoverOutlookView;
 using game_boundary::SelectionView;
 using game_boundary::SubmissionAccepted;
 using game_boundary::SubmissionRejected;
 using game_boundary::SubmissionRejectionReason;
 using placement_link::GameStarted;
 using placement_link::PhoneToHost;
-using round_authority::HandoverProspect;
+using round_authority::HandoverOutlook;
 using std::chrono::milliseconds;
 
 namespace {
@@ -377,42 +377,41 @@ TEST_F(PhoneCompositionTest, PlaysOnlyFirstGameStarted) {
       (std::vector<Forwarded>{OrderSubmitted{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}, StepId{0}, std::nullopt}}));
 }
 
-/// @brief The host tells the first prospect with the start, so the phone shows one from the start on
-TEST_F(PhoneCompositionTest, ReportsProspectToldWithStart) {
-  // When: the host starts the game with the player's prospect from step 0 on
-  phone_.gameStarted(GameStarted{ROUND, T0, HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE}, {}});
+/// @brief The host tells the first outlook with the start, so the phone shows one from the start on
+TEST_F(PhoneCompositionTest, ReportsOutlookToldWithStart) {
+  // When: the host starts the game with the player's outlook from step 0 on
+  phone_.gameStarted(GameStarted{ROUND, T0, HandoverOutlookView{PLAYER_A, StepId{0}, HandoverOutlook::NONE}, {}});
 
-  // Then: the player's side is shown the first view of the selection, that prospect and the food view
+  // Then: the player's side is shown the first view of the selection, that outlook and the food view
   ASSERT_EQ(players_.calls,
-            (std::vector<std::string>{"selectionViewUpdated", "handoverProspectUpdated", "foodViewUpdated"}));
-  EXPECT_EQ(players_.prospect_views,
-            (std::vector<HandoverProspectView>{{PLAYER_A, StepId{0}, HandoverProspect::NONE}}));
+            (std::vector<std::string>{"selectionViewUpdated", "handoverOutlookUpdated", "foodViewUpdated"}));
+  EXPECT_EQ(players_.outlook_views, (std::vector<HandoverOutlookView>{{PLAYER_A, StepId{0}, HandoverOutlook::NONE}}));
 }
 
-/// @section PhoneComposition::handoverProspectUpdated
+/// @section PhoneComposition::handoverOutlookUpdated
 
-/// @brief Before the game the phone has no prospect to show, as at the Domain Application's players' end
-TEST_F(PhoneCompositionTest, ReportsNoProspectBeforeGameStarted) {
-  // When: the host tells a prospect before the phone learned of the start
-  phone_.handoverProspectUpdated(HandoverProspectView{PLAYER_A, StepId{0}, HandoverProspect::NONE});
+/// @brief Before the game the phone has no outlook to show, as at the Domain Application's players' end
+TEST_F(PhoneCompositionTest, ReportsNoOutlookBeforeGameStarted) {
+  // When: the host tells an outlook before the phone learned of the start
+  phone_.handoverOutlookUpdated(HandoverOutlookView{PLAYER_A, StepId{0}, HandoverOutlook::NONE});
 
   // Then: nothing is reported
   EXPECT_TRUE(players_.calls.empty());
 }
 
-/// @brief The prospect is the host's answer, from the step it names on, whenever it arrives
-TEST_F(PhoneCompositionTest, ReportsToldProspectWithStepItHoldsFrom) {
+/// @brief The outlook is the host's answer, from the step it names on, whenever it arrives
+TEST_F(PhoneCompositionTest, ReportsToldOutlookWithStepItHoldsFrom) {
   // Given: the game started, and only what follows is observed
   startGame();
   players_.clear();
 
   // When: the host tells that a successor chosen from step 6 on hands over
-  phone_.handoverProspectUpdated(HandoverProspectView{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW});
+  phone_.handoverOutlookUpdated(HandoverOutlookView{PLAYER_A, StepId{6}, HandoverOutlook::CHOOSE_NOW});
 
-  // Then: the player's side is shown that prospect from step 6 on
-  ASSERT_EQ(players_.calls, (std::vector<std::string>{"handoverProspectUpdated"}));
-  EXPECT_EQ(players_.prospect_views,
-            (std::vector<HandoverProspectView>{{PLAYER_A, StepId{6}, HandoverProspect::CHOOSE_NOW}}));
+  // Then: the player's side is shown that outlook from step 6 on
+  ASSERT_EQ(players_.calls, (std::vector<std::string>{"handoverOutlookUpdated"}));
+  EXPECT_EQ(players_.outlook_views,
+            (std::vector<HandoverOutlookView>{{PLAYER_A, StepId{6}, HandoverOutlook::CHOOSE_NOW}}));
 }
 
 /// @section PhoneComposition::foodViewUpdated

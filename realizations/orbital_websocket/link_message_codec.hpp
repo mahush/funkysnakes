@@ -25,10 +25,10 @@ namespace websocket {
  *   {"type":"orderTransmitted","round":1,"order":2,"player":"Player A","target":{"x":12,"y":8},"submittedAt":7,
  *    "transmittedAt":10,"replaced":1}
  *
- *   {"type":"gameStarted","round":1,"t0Ms":5200,"prospect":{"player":"Player A","step":0,"prospect":"none"},
+ *   {"type":"gameStarted","round":1,"t0Ms":5200,"outlook":{"player":"Player A","step":0,"outlook":"none"},
  *    "foodView":{"food":[{"id":3,"position":{"x":12,"y":8}}]}}
  *   {"type":"startRejected","player":"Player A","reason":"alreadyStarted"}
- *   {"type":"handoverProspectView","player":"Player A","step":7,"prospect":"chooseNow"}
+ *   {"type":"handoverOutlookView","player":"Player A","step":7,"outlook":"chooseNow"}
  *   {"type":"foodView","food":[]}
  *   {"type":"roundConcluded","round":1,"result":{"winner":null}}
  *
@@ -61,7 +61,7 @@ using PhoneToHostMessage = std::variant<game_boundary::Start, OrderSubmitted, Or
  */
 using HostToPhoneMessage = std::variant<placements::placement_link::GameStarted,
                                         game_boundary::StartRejected,
-                                        game_boundary::HandoverProspectView,
+                                        game_boundary::HandoverOutlookView,
                                         game_boundary::FoodView,
                                         round_authority::RoundConcluded>;
 

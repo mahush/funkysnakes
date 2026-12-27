@@ -74,8 +74,8 @@ struct Scores {
 };
 
 struct View;
-using HandoverProspect = handover_authority::HandoverProspect;
-using ProspectContext = handover_authority::ProspectContext;
+using HandoverOutlook = handover_authority::HandoverOutlook;
+using OutlookContext = handover_authority::OutlookContext;
 
 /**
  * @brief Round state owned by the Orbital Round Authority
@@ -108,7 +108,7 @@ class State {
   // Queries
   friend bool isRunning(const State& state);
   friend View view(const State& state);
-  friend HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
+  friend HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 };
 
 // ============================================================================
@@ -220,9 +220,9 @@ View view(const State& state);
  * @param state Current round state
  * @param player The player
  * @param context The player's orders and current step as the other owners know them
- * @return The Handover Authority's prospect; NONE after conclusion
+ * @return The Handover Authority's outlook; NONE after conclusion
  */
-HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context);
+HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 
 }  // namespace round_authority
 }  // namespace orbital

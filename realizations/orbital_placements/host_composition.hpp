@@ -85,7 +85,7 @@ struct Record {
  *   transmissions are recorded. After the conclusion's report, every phone learns of it.
  *
  * Every call shows what it caused on the shared screen in order of occurrence, followed by the views once the game
- * started, and then tells each phone its player's handover prospect (Round Authority), from the last step on, where it
+ * started, and then tells each phone its player's handover outlook (Round Authority), from the last step on, where it
  * changed since the start or since the phone was last told, and the food view (Arena Authority) after every step that
  * ran and after the call, oldest first, where it changed since the start or since the phone was last told. A call made
  * while the host is reporting, from within a callback of the shared screen or a phone, is the next input: it takes
@@ -99,7 +99,7 @@ class HostComposition {
  public:
   /**
    * @param shared_screen The shared screen; must outlive the composition, its callbacks must not throw
-   * @param phones The players' phones, told of the start, their player's rejected start and handover prospect, the
+   * @param phones The players' phones, told of the start, their player's rejected start and handover outlook, the
    *               food view and the conclusion; must outlive the composition, their callbacks must not throw
    * @param random_int_fn Random number source the owners draw from
    * @throws std::invalid_argument if the random number source is empty
@@ -191,8 +191,8 @@ class HostComposition {
   const placement_link::HostToPhoneByPlayer phones_;
   const RandomIntGeneratorFn random_int_fn_;
   State state_;
-  // What each phone was told last of its player's handover prospect; a phone not yet told has no entry
-  std::map<PlayerId, round_authority::HandoverProspect> told_prospects_;
+  // What each phone was told last of its player's handover outlook; a phone not yet told has no entry
+  std::map<PlayerId, round_authority::HandoverOutlook> told_outlooks_;
   // What each phone was told last of the food view; a phone not yet told has no entry
   std::map<PlayerId, game_boundary::FoodView> told_food_views_;
   std::deque<Input> waiting_;  // Inputs that arrived during a report, oldest first

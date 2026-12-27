@@ -241,30 +241,30 @@ View view(const State& state) {
   return result;
 }
 
-HandoverProspect handoverProspect(const State& state, const PlayerId& player, const ProspectContext& context) {
+HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context) {
   auto chain = state.chains_.find(player);
   if (state.ended_ || chain == state.chains_.end()) {
-    return HandoverProspect::NONE;
+    return HandoverOutlook::NONE;
   }
   const std::optional<StepId> completion =
       context.expected_completion ? context.expected_completion : chain->second.open_completion;
   if (!completion) {
-    return HandoverProspect::NONE;
+    return HandoverOutlook::NONE;
   }
   // A choice made now hands over only if its submission is sent at the first opportunity after the completion
   const StepId handover_opportunity = transmission_schedule_policy::firstOpportunityAfterCompletion(*completion);
   const bool sent_in_time = transmission_schedule_policy::opportunityOfSubmission(context.now) == handover_opportunity;
   // The round concludes before an opportunity at or after its end could transmit the choice
   if (handover_opportunity >= pacing_policy::LAST_STEP || !sent_in_time || context.transmission_pending) {
-    return HandoverProspect::NONE;
+    return HandoverOutlook::NONE;
   }
   if (!context.selected_at) {
-    return HandoverProspect::CHOOSE_NOW;
+    return HandoverOutlook::CHOOSE_NOW;
   }
   const std::optional<StepId>& activated = chain->second.last_activation;
   const bool qualifies =
       activated && choseAfterActivation(context.selection_replaced, *context.selected_at, *activated);
-  return qualifies ? HandoverProspect::SUCCESSOR_READY : HandoverProspect::NONE;
+  return qualifies ? HandoverOutlook::SUCCESSOR_READY : HandoverOutlook::NONE;
 }
 
 }  // namespace handover_authority
