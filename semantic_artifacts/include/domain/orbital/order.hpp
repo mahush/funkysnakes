@@ -92,16 +92,16 @@ struct OrderTransmitted {
 /**
  * @brief The order became the executing order of its player's snake
  *
- * `replaced` names the player's order that was executing until now and is interrupted by this one.
+ * `interrupted` names the player's order that was executing until now and is interrupted by this one.
  */
 struct OrderActivated {
   OrderNumber order;
   PlayerId player;
-  std::optional<OrderNumber> replaced;
+  std::optional<OrderNumber> interrupted;
   std::vector<Direction> route;
 
   bool operator==(const OrderActivated& other) const noexcept {
-    return order == other.order && player == other.player && replaced == other.replaced && route == other.route;
+    return order == other.order && player == other.player && interrupted == other.interrupted && route == other.route;
   }
 };
 
@@ -138,7 +138,7 @@ using ActivationOutcome = std::variant<OrderActivated, OrderRejected>;
  */
 enum class EndReason {
   COMPLETED,    // The snake was at the target when activated, or moved there and survived the step
-  INTERRUPTED,  // A replacement was activated before the target was reached
+  INTERRUPTED,  // A newer order was activated before the target was reached
   ELIMINATED,   // The snake died before reaching the target
   ROUND_ENDED   // Execution of the round ended before the target was reached
 };
@@ -146,16 +146,17 @@ enum class EndReason {
 /**
  * @brief An executing order stopped executing
  *
- * `replacement` names the player's interrupting order for INTERRUPTED.
+ * `interrupted_by` names the player's newer order for INTERRUPTED.
  */
 struct OrderEnded {
   OrderNumber order;
   PlayerId player;
   EndReason reason;
-  std::optional<OrderNumber> replacement;
+  std::optional<OrderNumber> interrupted_by;
 
   bool operator==(const OrderEnded& other) const noexcept {
-    return order == other.order && player == other.player && reason == other.reason && replacement == other.replacement;
+    return order == other.order && player == other.player && reason == other.reason &&
+           interrupted_by == other.interrupted_by;
   }
 };
 

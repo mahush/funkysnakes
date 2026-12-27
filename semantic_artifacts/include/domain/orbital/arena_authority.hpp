@@ -34,7 +34,7 @@ namespace arena_authority {
  * The Arena Authority reports events; it does not value them.
  *
  * Within the events of one step:
- * - interruption of an executing order precedes collection under its replacement;
+ * - interruption of an executing order precedes collection under the newer one;
  * - collisions precede collection; an order whose snake died ends ELIMINATED right after them,
  *   so a lethal arrival at the target does not complete the order;
  * - collection precedes completion of the order that collected;
@@ -128,7 +128,7 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
 /**
  * @brief Advance the world by one step
  *
- * Released orders (at most one per player) are evaluated first; a valid one replaces whatever its
+ * Released orders (at most one per player) are evaluated first; a valid one interrupts whatever its
  * snake executes. Each is evaluated against its own player's snake only, so the order in which
  * different players' orders are released changes neither the world nor any player's outcome. Then
  * all snakes move and the step's consequences are established.

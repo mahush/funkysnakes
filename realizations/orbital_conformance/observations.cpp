@@ -103,8 +103,8 @@ struct OutcomeText {
 
 struct ActivationText {
   std::string operator()(const OrderActivated& activated) const {
-    return "activated " + orderText(activated.player, activated.order) + " replacing " +
-           optionalOrderText(activated.replaced) + " route " + routeText(activated.route);
+    return "activated " + orderText(activated.player, activated.order) + " interrupting " +
+           optionalOrderText(activated.interrupted) + " route " + routeText(activated.route);
   }
   std::string operator()(const OrderRejected& rejected) const {
     return "rejected " + orderText(rejected.player, rejected.order) + ", " + rejectionText(rejected.reason);
@@ -113,8 +113,8 @@ struct ActivationText {
 
 struct EventText {
   std::string operator()(const OrderEnded& ended) const {
-    return "ended " + orderText(ended.player, ended.order) + ", " + endText(ended.reason) + ", replacement " +
-           optionalOrderText(ended.replacement);
+    return "ended " + orderText(ended.player, ended.order) + ", " + endText(ended.reason) + ", interrupted by " +
+           optionalOrderText(ended.interrupted_by);
   }
   std::string operator()(const FoodCollected& collected) const {
     return "food collected by " + collected.player + " at " + pointText(collected.position) + " during " +

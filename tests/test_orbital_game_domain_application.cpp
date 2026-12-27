@@ -391,7 +391,7 @@ TEST_F(OrbitalGameDomainApplication, BanksPointsOfOrderThatCompletes) {
 }
 
 /// @brief The defining history: F collects +20 while G is on its way, and G activates first
-TEST_F(OrbitalGameDomainApplication, LosesPointsOfOrderInterruptedByReplacement) {
+TEST_F(OrbitalGameDomainApplication, LosesPointsOfInterruptedOrder) {
   // Given: F to (2,5), around the wrapping row 2, collected food at (5,2) and (7,2); G is submitted at 1000 ms
   //        (transmitted at 4200 ms)
   start(makeLanes({Point{5, 2}, Point{7, 2}}));
@@ -410,8 +410,8 @@ TEST_F(OrbitalGameDomainApplication, LosesPointsOfOrderInterruptedByReplacement)
   EXPECT_EQ(snake_authority::length(arena().snakes.at(PLAYER_A)), 5U);
 }
 
-/// @brief Changing one's mind costs nothing until the replacement actually activates
-TEST_F(OrbitalGameDomainApplication, KeepsHeldPointsWhenReplacementIsOnlySubmitted) {
+/// @brief Changing one's mind costs nothing until the newer order actually activates
+TEST_F(OrbitalGameDomainApplication, KeepsHeldPointsWhenNewerOrderIsOnlySubmitted) {
   // Given: F to (10,2) collected food at (5,2) and (7,2)
   start(makeLanes({Point{5, 2}, Point{7, 2}}));
   OrderNumber f = submit(PLAYER_A, Point{10, 2});
@@ -713,8 +713,8 @@ TEST_F(OrbitalGameDomainApplication, ActivatesTransmittedOrderDespiteLaterSubmis
   EXPECT_FALSE(activationOf(PLAYER_A, h).has_value());
 }
 
-/// @brief A refused replacement neither stops the executing order nor costs its points
-TEST_F(OrbitalGameDomainApplication, KeepsExecutingOrderAndItsPointsWhenReplacementIsRejected) {
+/// @brief A rejected newer order neither stops the executing order nor costs its points
+TEST_F(OrbitalGameDomainApplication, KeepsExecutingOrderAndItsPointsWhenNewerOneIsRejected) {
   // Given: F to (2,5) collected food at (5,2), and G with a target outside the board was submitted at 600 ms
   start(makeLanes({Point{5, 2}}));
   OrderNumber f = submit(PLAYER_A, Point{2, 5});

@@ -49,7 +49,7 @@ std::optional<RejectionReason> rejectionOf(
   return std::nullopt;
 }
 
-// A valid order replaces the executing one; a head already at the target completes at once
+// A valid order interrupts the executing one; a head already at the target completes at once
 std::tuple<ActiveOrders, ActivationOutcome, ArenaEvents> tryActivate(ActiveOrders active,
                                                                      bool ended,
                                                                      RoundId round,
@@ -65,14 +65,14 @@ std::tuple<ActiveOrders, ActivationOutcome, ArenaEvents> tryActivate(ActiveOrder
       snake_authority::head(snake), snake_authority::currentDirection(snake), order.target, board);
 
   ArenaEvents events;
-  std::optional<OrderNumber> replaced;
+  std::optional<OrderNumber> interrupted;
   auto executing = active.find(order.player);
   if (executing != active.end()) {
-    replaced = executing->second.id;
+    interrupted = executing->second.id;
     events.push_back(OrderEnded{executing->second.id, order.player, EndReason::INTERRUPTED, order.id});
     active.erase(executing);
   }
-  OrderActivated activated{order.id, order.player, replaced, route};
+  OrderActivated activated{order.id, order.player, interrupted, route};
 
   if (route.empty()) {
     events.push_back(OrderEnded{order.id, order.player, EndReason::COMPLETED, std::nullopt});
