@@ -18,8 +18,9 @@ python3 .claude/skills/glossary/glossary.py lookup <term> ...           # the en
 python3 .claude/skills/glossary/glossary.py names [Domain | Technical]  # all terms
 ```
 
-**Before naming a new concept,** pick the terms that come close from `names`, look them up, and use the one whose
-definition covers it. If none does and the concept [earns an entry](#what-earns-an-entry), propose one to the developer.
+**Before naming a new concept,** describe it to the `glossary-scout` agent and use the entry whose definition covers
+it. If none does and the concept [earns an entry](#what-earns-an-entry), propose one to the developer. Tell a running
+scout which entries were added or changed.
 
 **Before writing or reviewing an entry,** read [entries.md](entries.md): how to define it, the format, and how to add it.
 
