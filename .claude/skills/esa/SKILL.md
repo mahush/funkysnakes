@@ -33,6 +33,20 @@ rather than up front.
 The "Working practice" section holds rules on applying ESA effectively; new ones go there (W<n>, with the case they
 come from).
 
+## Terms
+
+These add to the Rule Set's glossary:
+
+- **Fact:** what is true at one moment, or what has just changed, as its owner established it.
+- **Intent:** what an owner decided should happen outside its own state, returned for others to carry out.
+- **Admitted input:** the calls a contract covers. Beyond them the callee promises nothing.
+- **Nested Authority:** an Authority whose state another Authority holds and drives.
+- **Projection:** a view put together from what owners answer. It decides nothing.
+- **Delegation boundary:** the line below which code is checked only against its guarantees and tests, not reviewed for
+  meaning.
+- **Pinned behavior:** behavior that looks unintended but is kept on purpose, with a test, until someone decides the
+  rule.
+
 ## Orient in the Code
 
 Before planning a change or reviewing one, choose what to read around it with the ESA model (queries in CLAUDE.md, "ESA
