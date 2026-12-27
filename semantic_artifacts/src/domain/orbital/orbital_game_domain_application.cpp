@@ -55,18 +55,18 @@ std::map<PlayerId, std::vector<Direction>> routesTo(const arena_authority::State
 
 // Split the transmitted orders into those taking part in the step, as the Transmission Schedule Policy answers, and
 // those waiting for a later step
-std::tuple<std::vector<Order>, std::vector<OrderTransmitted>> releasedOrders(std::vector<OrderTransmitted> transmitted,
-                                                                             StepId step) {
-  std::vector<Order> released;
+std::tuple<std::vector<Order>, std::vector<OrderTransmitted>> ordersTakingPart(
+    std::vector<OrderTransmitted> transmitted, StepId step) {
+  std::vector<Order> taking_part;
   std::vector<OrderTransmitted> waiting;
   for (OrderTransmitted& sent : transmitted) {
     if (transmission_schedule_policy::takesPartIn(sent.transmitted_at, step)) {
-      released.push_back(mechanics::orderOf(sent));
+      taking_part.push_back(mechanics::orderOf(sent));
     } else {
       waiting.push_back(std::move(sent));
     }
   }
-  return {std::move(released), std::move(waiting)};
+  return {std::move(taking_part), std::move(waiting)};
 }
 
 // Step in which each executing order is expected to complete, as the Arena Authority expects it
@@ -195,9 +195,9 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   state.clock.next_step += pacing_policy::STEP_INTERVAL;
 
   const StepId step = arena_authority::upcomingStep(*state.arena);
-  auto [released, waiting] = releasedOrders(std::move(state.transmitted), step);
+  auto [taking_part, waiting] = ordersTakingPart(std::move(state.transmitted), step);
   state.transmitted = std::move(waiting);
-  auto [arena, activations, events] = arena_authority::tick(random_int_fn, std::move(*state.arena), released);
+  auto [arena, activations, events] = arena_authority::tick(random_int_fn, std::move(*state.arena), taking_part);
   state.arena = std::move(arena);
   auto [game, handovers, concluded] = round_authority::observeStep(
       std::move(*state.game), step, activations, events, arena_authority::alivePlayers(*state.arena));

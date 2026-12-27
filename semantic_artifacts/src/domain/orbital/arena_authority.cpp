@@ -82,17 +82,17 @@ std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(Executin
   return {std::move(executing), std::move(activated), std::move(events)};
 }
 
-// Released orders are tried in the order supplied; each sees the executing orders the previous one left
+// The orders are tried in the order supplied; each sees the executing orders the previous one left
 std::tuple<ExecutingOrders, std::vector<ActivationOutcome>, ArenaEvents> tryActivateEach(
     ExecutingOrders executing,
     bool ended,
     RoundId round,
     const PerPlayerSnakes& snakes,
     const Board& board,
-    const std::vector<Order>& released) {
+    const std::vector<Order>& orders) {
   std::vector<ActivationOutcome> outcomes;
   ArenaEvents events;
-  for (const Order& order : released) {
+  for (const Order& order : orders) {
     auto [next, outcome, activation_events] = tryActivate(std::move(executing), ended, round, snakes, board, order);
     executing = std::move(next);
     outcomes.push_back(std::move(outcome));
@@ -217,9 +217,9 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
 
 std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const RandomIntGeneratorFn& random_int_fn,
                                                                     State state,
-                                                                    const std::vector<Order>& released) {
+                                                                    const std::vector<Order>& orders) {
   auto [executing, outcomes, activation_events] =
-      tryActivateEach(std::move(state.executing_), state.ended_, state.round_, state.snakes_, state.board_, released);
+      tryActivateEach(std::move(state.executing_), state.ended_, state.round_, state.snakes_, state.board_, orders);
   state.executing_ = std::move(executing);
   if (state.ended_) {
     return {std::move(state), std::move(outcomes), std::move(activation_events)};

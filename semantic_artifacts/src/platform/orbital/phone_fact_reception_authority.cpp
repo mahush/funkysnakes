@@ -51,10 +51,10 @@ std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransm
   return {std::move(state), refusal};
 }
 
-std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>> release(
-    State state, StepId step) {
+std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>>
+takeOrdersForStep(State state, StepId step) {
   std::vector<OrderTransmitted> still_waiting;
-  std::map<PlayerId, Order> released;
+  std::map<PlayerId, Order> taken;
   std::vector<LateTransmission> late;
   std::vector<SupersededTransmission> superseded;
   for (const OrderTransmitted& sent : state.waiting_) {
@@ -64,7 +64,7 @@ std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector
     } else if (const auto* newer = std::get_if<Superseded>(&participation)) {
       superseded.push_back(SupersededTransmission{sent, newer->by, step});
     } else {
-      released.emplace(sent.player, orderOf(sent));
+      taken.emplace(sent.player, orderOf(sent));
       if (std::holds_alternative<TakesPartLate>(participation)) {
         late.push_back(LateTransmission{sent, step});
       }
@@ -73,7 +73,7 @@ std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector
   state.waiting_ = std::move(still_waiting);
 
   std::vector<Order> orders;
-  for (const auto& [player, order] : released) {
+  for (const auto& [player, order] : taken) {
     orders.push_back(order);
   }
   return {std::move(state), std::move(orders), std::move(late), std::move(superseded)};
