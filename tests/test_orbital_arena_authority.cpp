@@ -220,7 +220,7 @@ TEST(OrbitalArenaAuthority, CompletesOrderWhenHeadReachesTarget) {
   // Then: the order completed on arrival and no order executes any more
   EXPECT_EQ(headOfA(next), (Point{7, 5}));
   EXPECT_EQ(next_events, (ArenaEvents{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::COMPLETED, std::nullopt}}));
-  EXPECT_TRUE(arena_authority::view(next).active.empty());
+  EXPECT_TRUE(arena_authority::view(next).executing.empty());
 }
 
 TEST(OrbitalArenaAuthority, MovesStraightOnAfterCompletion) {
@@ -335,7 +335,7 @@ TEST(OrbitalArenaAuthority, InterruptsExecutingOrderWithNewerOne) {
   EXPECT_EQ(std::get<OrderActivated>(next_outcomes[0]).interrupted, OrderNumber{1});
   EXPECT_EQ(next_events, (ArenaEvents{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::INTERRUPTED, OrderNumber{2}}}));
   EXPECT_EQ(headOfA(next), (Point{6, 4}));
-  EXPECT_EQ(arena_authority::view(next).active.at(PLAYER_A).id, OrderNumber{2});
+  EXPECT_EQ(arena_authority::view(next).executing.at(PLAYER_A).id, OrderNumber{2});
 }
 
 /// @brief The newer order activates before movement, so food on that step belongs to it
@@ -396,7 +396,7 @@ TEST(OrbitalArenaAuthority, KeepsExecutingOrderWhenNewerOneIsRejected) {
 
   // Then: F still executes and the snake follows it
   EXPECT_TRUE(next_events.empty());
-  EXPECT_EQ(arena_authority::view(next).active.at(PLAYER_A).id, OrderNumber{1});
+  EXPECT_EQ(arena_authority::view(next).executing.at(PLAYER_A).id, OrderNumber{1});
   EXPECT_EQ(headOfA(next), (Point{7, 5}));
 }
 
@@ -442,7 +442,7 @@ TEST(OrbitalArenaAuthority, KeepsOrderOfSnakeInvolvedInNonlethalBite) {
 
   // Then: B's order still executes
   EXPECT_EQ(next_events.front(), (ArenaEvent{Bitten{PLAYER_B, PLAYER_A}}));
-  EXPECT_EQ(arena_authority::view(next).active.at(PLAYER_B).id, OrderNumber{1});
+  EXPECT_EQ(arena_authority::view(next).executing.at(PLAYER_B).id, OrderNumber{1});
 }
 
 TEST(OrbitalArenaAuthority, EndsOrderOfSnakeThatDied) {
@@ -459,7 +459,7 @@ TEST(OrbitalArenaAuthority, EndsOrderOfSnakeThatDied) {
   ASSERT_GE(next_events.size(), 2U);
   EXPECT_EQ(next_events[0], (ArenaEvent{MutualBite{PLAYER_A, PLAYER_B}}));
   EXPECT_EQ(next_events[1], (ArenaEvent{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::ELIMINATED, std::nullopt}}));
-  EXPECT_TRUE(arena_authority::view(next).active.empty());
+  EXPECT_TRUE(arena_authority::view(next).executing.empty());
 }
 
 /// @brief Reaching the target in a lethal collision fails the order instead of completing it
@@ -639,7 +639,7 @@ TEST(OrbitalArenaAuthority, EndsExecutingOrdersWhenRoundEnds) {
 
   // Then: the order ended with the round, no order executes and the world is unchanged
   EXPECT_EQ(end_events, (ArenaEvents{OrderEnded{OrderNumber{1}, PLAYER_A, EndReason::ROUND_ENDED, std::nullopt}}));
-  EXPECT_TRUE(arena_authority::view(ended).active.empty());
+  EXPECT_TRUE(arena_authority::view(ended).executing.empty());
   EXPECT_TRUE(arena_authority::view(ended).ended);
   EXPECT_EQ(headOfA(ended), headOfA(state));
 }

@@ -22,7 +22,7 @@ namespace orbital_view {
  * their orders up to the expected arrival; below them a panel per player and the key help the caller supplies. Each
  * board cell is two columns wide, so that a square board looks square. Colours come from the Gruvbox dark palette: blue
  * borders, a grey uplink, purple and yellow snakes. Cell symbols, in the colour of their player: '●' snake, '⬤' head,
- * '✖' head of a dead snake, '·' selected route (faded), '·' sent route, '•' active route, '◎' target; '◆' food in
+ * '✖' head of a dead snake, '·' selected route (faded), '·' sent route, '•' executing route, '◎' target; '◆' food in
  * green, followed by its id if it has one, e.g. '◆3'.
  */
 

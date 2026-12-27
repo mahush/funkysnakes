@@ -336,9 +336,9 @@ Lines worldLines(const game_boundary::Views& views) {
     food += " " + (item.id ? std::to_string(item.id->value) : std::string{"-"}) + "@" + pointText(item.position);
   }
   lines.push_back(food);
-  for (const auto& [player, active] : arena.active) {
-    lines.push_back("executing " + player + " #" + std::to_string(active.id.value) + " to " + pointText(active.target) +
-                    " route " + routeText(active.remaining_route));
+  for (const auto& [player, order] : arena.executing) {
+    lines.push_back("executing " + player + " #" + std::to_string(order.id.value) + " to " + pointText(order.target) +
+                    " route " + routeText(order.remaining_route));
   }
   for (const auto& [player, step] : views.expected_completions) {
     lines.push_back("expected completion of " + player + " in step " + std::to_string(step.value));

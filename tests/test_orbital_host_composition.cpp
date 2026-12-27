@@ -252,7 +252,7 @@ TEST_F(HostCompositionTest, HandsTransmissionToArenaInItsScheduledStep) {
   ASSERT_EQ(step.activations.size(), 1U);
   EXPECT_TRUE(std::holds_alternative<OrderActivated>(step.activations.front()));
   EXPECT_TRUE(shared_screen_.views->transmitted.empty());
-  EXPECT_EQ(shared_screen_.views->arena.active.count(PLAYER_A), 1U);
+  EXPECT_EQ(shared_screen_.views->arena.executing.count(PLAYER_A), 1U);
   EXPECT_TRUE(host_.record().late.empty());
 }
 

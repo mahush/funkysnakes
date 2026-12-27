@@ -62,10 +62,10 @@ CellGrid buildCells(const Views& views) {
   for (const auto& [player, route] : views.transmitted_routes) {
     putRoute(cells, snake_authority::head(views.arena.snakes.at(player)), route, board, CellRole::SENT_ROUTE, player);
   }
-  for (const auto& [player, active] : views.arena.active) {
+  for (const auto& [player, order] : views.arena.executing) {
     putRoute(cells,
              snake_authority::head(views.arena.snakes.at(player)),
-             active.remaining_route,
+             order.remaining_route,
              board,
              CellRole::ACTIVE_ROUTE,
              player);
@@ -76,8 +76,8 @@ CellGrid buildCells(const Views& views) {
   for (const OrderTransmitted& transmitted : views.transmitted) {
     put(cells, transmitted.target, Cell{CellRole::TARGET, transmitted.player});
   }
-  for (const auto& [player, active] : views.arena.active) {
-    put(cells, active.target, Cell{CellRole::TARGET, player});
+  for (const auto& [player, order] : views.arena.executing) {
+    put(cells, order.target, Cell{CellRole::TARGET, player});
   }
   for (const auto& [player, snake] : views.arena.snakes) {
     for (const Point& segment : snake_authority::tail(snake)) {
@@ -103,8 +103,8 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
     panel.next_handover = score->second.next_handover;
   }
   panel.alive = snake_authority::alive(views.arena.snakes.at(player));
-  if (auto active = views.arena.active.find(player); active != views.arena.active.end()) {
-    panel.executing_target = active->second.target;
+  if (auto executing = views.arena.executing.find(player); executing != views.arena.executing.end()) {
+    panel.executing_target = executing->second.target;
   }
   for (const OrderTransmitted& transmitted : views.transmitted) {
     if (transmitted.player == player) {
