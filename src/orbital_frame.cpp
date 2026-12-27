@@ -172,7 +172,7 @@ Frame build(const Views& views, const std::map<PlayerId, int>& flashing_bonuses)
   frame.uplink = buildUplink(views);
   frame.remaining = views.step_interval * views.game.remaining_steps;
   if (views.game.result) {
-    frame.game_over = GameOver{views.game.result->winner};
+    frame.conclusion = Conclusion{views.game.result->winner};
   }
   for (const auto& [player, snake] : views.arena.snakes) {
     frame.players[player] = buildPanel(views, player);

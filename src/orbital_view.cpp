@@ -150,13 +150,13 @@ std::optional<PlayerId> flashingPlayer(const Frame& frame) {
 std::string targetText(Point target) { return "(" + std::to_string(target.x) + "," + std::to_string(target.y) + ")"; }
 
 std::string statusText(const Frame& frame) {
-  if (!frame.game_over) {
+  if (!frame.conclusion) {
     return clock(frame.remaining) + " left";
   }
-  if (!frame.game_over->winner) {
+  if (!frame.conclusion->winner) {
     return "Game over: draw";
   }
-  return "Game over: " + *frame.game_over->winner + " wins";
+  return "Game over: " + *frame.conclusion->winner + " wins";
 }
 
 ftxui::Element board(const Frame& frame) {

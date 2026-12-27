@@ -437,9 +437,9 @@ TEST_F(OrbitalFrame, ShowsBonusOfFlashingHandover) {
   EXPECT_FALSE(frame.players.at(PLAYER_B).handover_flash.has_value());
 }
 
-/// @subsection game over
+/// @subsection conclusion
 
-TEST_F(OrbitalFrame, ShowsResultOnceGameIsOver) {
+TEST_F(OrbitalFrame, ShowsResultOnceRoundConcluded) {
   // Given: a game started
   start();
 
@@ -447,9 +447,9 @@ TEST_F(OrbitalFrame, ShowsResultOnceGameIsOver) {
   elapse(120000);
   Frame frame = orbital_frame::build(views());
 
-  // Then: the game is over without a winner
-  ASSERT_TRUE(frame.game_over.has_value());
-  EXPECT_EQ(frame.game_over->winner, std::nullopt);
+  // Then: the round concluded without a winner
+  ASSERT_TRUE(frame.conclusion.has_value());
+  EXPECT_EQ(frame.conclusion->winner, std::nullopt);
 }
 
 }  // namespace snake
