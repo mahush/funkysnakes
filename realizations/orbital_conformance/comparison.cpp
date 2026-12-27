@@ -353,7 +353,7 @@ Lines roundLines(const game_boundary::Views& views) {
                     ", chain " + std::to_string(score.chain_length) + ", next handover " +
                     std::to_string(score.next_handover_bonus));
   }
-  lines.push_back("remaining steps " + std::to_string(views.game.remaining_steps));
+  lines.push_back("steps to time limit " + std::to_string(views.game.steps_to_time_limit));
   if (views.game.result) {
     lines.push_back(views.game.result->winner ? "winner " + *views.game.result->winner : std::string{"draw"});
   }

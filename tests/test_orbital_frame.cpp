@@ -272,7 +272,7 @@ TEST_F(OrbitalFrame, MarksLastStepAsNowAfterEarlyConclusion) {
   start();
   Views ended = views();
   ended.arena.step = orbital::StepId{75};
-  ended.game.remaining_steps = 525;
+  ended.game.steps_to_time_limit = 525;
   ended.game.result = orbital::round_authority::Result{std::nullopt};
 
   // When: the frame is built

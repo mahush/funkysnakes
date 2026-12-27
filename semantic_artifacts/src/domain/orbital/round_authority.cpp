@@ -141,7 +141,7 @@ View view(const State& state) {
   for (const auto& [player, player_held] : state.scores_.held) {
     result.players[player].held += containers::sumOfValues(player_held);
   }
-  result.remaining_steps = std::max(0, pacing_policy::LAST_STEP.value - state.now_.value);
+  result.steps_to_time_limit = std::max(0, pacing_policy::LAST_STEP.value - state.now_.value);
   result.result = state.result_;
   return result;
 }
