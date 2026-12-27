@@ -11,12 +11,12 @@ namespace orbital {
 namespace transmission_schedule_policy {
 
 /**
- * Transmission Schedule Policy - decides when the orbital link offers a transmission opportunity
+ * Transmission Schedule Policy - decides when the uplink offers a transmission opportunity
  *
  * Stateless decision on the round's steps. The first opportunity falls on the first arena step; the
  * interval from one opportunity to the next shrinks linearly over the round, from the longest interval
  * at its start to the shortest at its end, taken at the earlier opportunity and rounded to the
- * nearest whole number of steps, so the link grows busier as the round goes on. With 200 ms steps the
+ * nearest whole number of steps, so the uplink grows busier as the round goes on. With 200 ms steps the
  * shortest interval comes out as 3 steps, 0.6 s.
  *
  * An order passes three events: it is submitted (selected, still replaceable), transmitted at an opportunity

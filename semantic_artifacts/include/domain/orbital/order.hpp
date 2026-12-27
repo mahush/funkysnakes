@@ -63,7 +63,7 @@ struct OrderSubmitted {
 };
 
 /**
- * @brief A selected order was transmitted at an opportunity of the orbital link and became irrevocable
+ * @brief A selected order was transmitted at an opportunity of the uplink and became irrevocable
  *
  * It carries the order's target, so the transmitted order is complete without its submission. It keeps its
  * own submission step and names the selected order it replaced, if any. Together with the Arena Authority's

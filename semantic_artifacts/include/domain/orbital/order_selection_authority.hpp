@@ -15,7 +15,7 @@ namespace order_selection_authority {
  * Order Selection Authority - owns what each player has chosen until it is sent
  *
  * Owns the numbering of the players' submissions and each player's selection: the latest submission, until it is
- * transmitted at its opportunity. It does not own when the orbital link offers an opportunity (Transmission Schedule
+ * transmitted at its opportunity. It does not own when the uplink offers an opportunity (Transmission Schedule
  * Policy), what happens to a transmitted order (Arena Authority) or any points (Round Authority).
  *
  * - An order is identified by its player and its number; each player's submissions are numbered from 1.
