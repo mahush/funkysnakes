@@ -187,8 +187,8 @@ struct HandoverProspectView {
  * @brief The food the players can name by id, until a later food view
  *
  * It names no step, unlike SelectionView and HandoverProspectView, because what it tells does not depend on when it
- * is read: a food never moves and keeps its id while it lies on the board. An eaten food's id rests before other
- * food takes it (Food Policy), so for a while an id a player still has in mind names no food rather than another.
+ * is read: a food never moves and keeps its id while it lies on the board. An eaten food's id is blocked before
+ * other food takes it (Food Policy), so for a while an id a player still has in mind names no food rather than another.
  * A presentation, such as looking up a position by id, is a projection of this view; it owns no meaning of its own
  * and does not ask the Arena Authority itself.
  */

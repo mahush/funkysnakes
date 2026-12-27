@@ -1578,7 +1578,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsFoodViewOfEveryStepThatChangedItsFoo
   // When: one input lets 1000 ms pass, in which A collects (5,2) in step 3 and (7,2) in step 5
   elapse(1000);
 
-  // Then: A is shown the food after step 3, with the replenished food holding 5 while 0 rests, and after step 5
+  // Then: A is shown the food after step 3, with the replenished food holding 5 while 0 is blocked, and after step 5
   EXPECT_EQ(player_a_.food_views,
             (std::vector<FoodView>{{{{FoodId{1}, Point{7, 2}},
                                      {FoodId{2}, Point{15, 9}},
@@ -1680,7 +1680,7 @@ TEST_F(OrbitalGameDomainApplication, ViewsFoodWithItsIds) {
   // When: time passes until A has collected the food at (5,2) in step 3 at 600 ms
   elapse(600);
 
-  // Then: the food left keeps its ids, and the food replenished in the far corner holds 5, not the resting 0
+  // Then: the food left keeps its ids, and the food replenished in the far corner holds 5, not the blocked 0
   EXPECT_EQ(arena().food,
             (arena_authority::Foods{{Point{7, 2}, FoodId{1}},
                                     {Point{15, 9}, FoodId{2}},

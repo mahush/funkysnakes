@@ -20,10 +20,11 @@ namespace food_identity_authority {
  * Policy for the number of ids and the reuse gap.
  *
  * Food takes the lowest available id, in the order of the food list; food beyond the available ids has none, and
- * takes one in a later step once an id is available. An id is available while no food holds it and it does not rest:
- * the id of an eaten food rests from the step it was eaten in until the reuse gap later, and is given to no food
- * meanwhile. So an id read while a food held it names that food or none as long as it is used before the reuse gap
- * has passed since the food was eaten; after that the id may name other food. A food keeps its id until it is eaten.
+ * takes one in a later step once an id is available. An id is available while no food holds it and it is not
+ * blocked: the id of an eaten food is blocked from the step it was eaten in until the reuse gap later, and is given
+ * to no food meanwhile. So an id read while a food held it names that food or none as long as it is used before the
+ * reuse gap has passed since the food was eaten; after that the id may name other food. A food keeps its id until it
+ * is eaten.
  * Food never moves and a cell holds at most one food, so a position identifies a food.
  *
  * @esa role Domain Authority
@@ -39,7 +40,7 @@ namespace food_identity_authority {
 class State {
  private:
   std::map<FoodId, Point> identified_;      // Position of the food holding each given id
-  std::map<FoodId, StepId> resting_until_;  // Step from which each resting id may be given again
+  std::map<FoodId, StepId> blocked_until_;  // Step from which each blocked id may be given again
 
   // Construction
   friend State identifyStartFood(const FoodPositions& food);
@@ -72,17 +73,17 @@ State identifyStartFood(const FoodPositions& food);
 /**
  * @brief Follow one step of the food
  *
- * Ids whose rest ends at or before the step stop resting. The ids of the food eaten in the step are freed and rest
- * until the Food Policy's reuse gap after it; then the food without an id takes the lowest available ids in list
- * order.
+ * Ids blocked until the step or an earlier one become available. The ids of the food eaten in the step are freed and
+ * blocked until the Food Policy's reuse gap after it; then the food without an id takes the lowest available ids in
+ * list order.
  *
  * Any admitted step is accepted as given; it is not checked against the steps observed before, so an earlier step
- * ends no rest that a later one would.
+ * unblocks no id that only a later one would.
  *
- * Admitted input: steps up to `INT_MAX - FOOD_ID_REUSE_GAP`, so that the end of a rest is a step; the food after the
- * step holds every food of the step before that was not eaten, in its earlier order, followed by food added in the
- * step. An eaten position without an id frees nothing; a position that holds an id and is neither eaten nor in the food
- * keeps its id.
+ * Admitted input: steps up to `INT_MAX - FOOD_ID_REUSE_GAP`, so that an id is blocked until a valid step; the food
+ * after the step holds every food of the step before that was not eaten, in its earlier order, followed by food added
+ * in the step. An eaten position without an id frees nothing; a position that holds an id and is neither eaten nor in
+ * the food keeps its id.
  *
  * @param state Current ids
  * @param step The step

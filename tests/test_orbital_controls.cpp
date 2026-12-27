@@ -37,7 +37,7 @@ TEST(OrbitalControls, LooksUpPositionOfFoodHoldingId) {
   EXPECT_EQ(position, (Point{20, 2}));
 }
 
-/// @brief An id that rests, or that no food took yet, names no food, so a lookup finds none rather than another food
+/// @brief A blocked id, or one that no food took yet, names no food, so a lookup finds none rather than another food
 TEST(OrbitalControls, LooksUpNoPositionOfIdNoFoodHolds) {
   // When: an id no food holds in the view is looked up
   const std::optional<Point> position = orbital_controls::positionOf(FoodView{{{FoodId{0}, Point{3, 4}}}}, FoodId{3});
