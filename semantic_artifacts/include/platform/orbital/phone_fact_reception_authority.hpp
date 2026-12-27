@@ -19,7 +19,7 @@ namespace phone_fact_reception_authority {
  *
  * Platform Authority: where a phone's facts travel over a link, they can arrive early or late, also before the round
  * started or after it concluded. A fact takes effect only while the round runs; before and after, it is refused,
- * with the reason, and changes nothing. A received transmission waits, and its order is handed over for the step it
+ * with the reason, and changes nothing. A received transmission waits, and its order is taken for the step it
  * takes part in, at most one order per player and step. Whether a transmission waits, takes part, also late, or is
  * superseded is the Transmission Participation Policy's answer. What differs from a transmission taking part in its
  * scheduled step is reported: as a deviation, or as a refusal.
@@ -29,7 +29,7 @@ namespace phone_fact_reception_authority {
  * order.
  *
  * It owns no selection (Order Selection Authority), decides no activation (Arena Authority) and no points (Round
- * Authority), and keeps no outcome of an order it handed over.
+ * Authority), and keeps no outcome of an order taken from it.
  *
  * @esa role Platform Authority
  */
@@ -43,11 +43,11 @@ enum class Refusal {
 };
 
 /**
- * @brief Deviation: an order was handed over after its scheduled step
+ * @brief Deviation: an order was taken for a step after its scheduled one
  */
 struct LateTransmission {
   OrderTransmitted transmitted;
-  StepId step;  // Step it was handed over for
+  StepId step;  // Step it was taken for
 
   bool operator==(const LateTransmission& other) const noexcept {
     return transmitted == other.transmitted && step == other.step;
@@ -55,7 +55,7 @@ struct LateTransmission {
 };
 
 /**
- * @brief Deviation: an order is never handed over, because a newer one of its player took its place
+ * @brief Deviation: an order is never taken, because a newer one of its player took its place
  */
 struct SupersededTransmission {
   OrderTransmitted transmitted;
@@ -68,7 +68,7 @@ struct SupersededTransmission {
 };
 
 /**
- * @brief Deviation: an order is never handed over, because it still waited when the round concluded
+ * @brief Deviation: an order is never taken, because it still waited when the round concluded
  */
 struct DiscardedTransmission {
   OrderTransmitted transmitted;
@@ -86,7 +86,7 @@ class State {
  private:
   State() = default;
 
-  std::vector<OrderTransmitted> waiting_;  // Received, not yet handed over, in order of receipt
+  std::vector<OrderTransmitted> waiting_;  // Received, not yet taken, in order of receipt
   bool started_{false};
   bool concluded_{false};
 
@@ -97,7 +97,7 @@ class State {
   friend State startRound(State state);
   friend std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted);
   friend std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>>
-  release(State state, StepId step);
+  takeOrdersForStep(State state, StepId step);
   friend std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state);
 
   // Queries
@@ -138,7 +138,7 @@ State startRound(State state);
  * start and after the conclusion it changes nothing.
  *
  * Admitted input: transmissions of one round, as the Link Delivery Guarantee delivers them; in any order across players
- * and relative to the released steps.
+ * and relative to the steps whose orders were taken.
  *
  * @param state Current reception state
  * @param transmitted The transmission that arrived
@@ -147,29 +147,30 @@ State startRound(State state);
 std::tuple<State, std::optional<Refusal>> receive(State state, const OrderTransmitted& transmitted);
 
 /**
- * @brief Hand over the orders for a step that is about to run
+ * @brief Take the orders that take part in a step that is about to run
  *
  * Every waiting transmission is treated as the Transmission Participation Policy answers for the step: it keeps
- * waiting, its order is handed over, or it is superseded and dropped. Afterwards only transmissions that are not due
+ * waiting, its order is taken, or it is superseded and dropped. Afterwards only transmissions that are not due
  * yet still wait.
  *
  * Admitted input: every step of the round from the first on, each exactly once, in step order and without gaps.
  *
- * Only the orders are to be handed over, all of them; the late and the superseded transmissions are reported only.
+ * Only the orders are to be tried for activation, all of them; the late and the superseded transmissions are reported
+ * only.
  *
  * @param state Current reception state
  * @param step Step about to run
- * @return Tuple of (updated state, orders to hand over at most one per player ordered by player, those of the orders
- *         handed over after their scheduled step, transmissions superseded and never handed over; both in order of
+ * @return Tuple of (updated state, orders of the step at most one per player ordered by player, those of the orders
+ *         taken after their scheduled step, transmissions superseded and never taken; both in order of
  *         receipt)
  */
-std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>> release(
-    State state, StepId step);
+std::tuple<State, std::vector<Order>, std::vector<LateTransmission>, std::vector<SupersededTransmission>>
+takeOrdersForStep(State state, StepId step);
 
 /**
  * @brief Conclude the round
  *
- * Orders that still wait are discarded; nothing is received or handed over any more.
+ * Orders that still wait are discarded; nothing is received or taken any more.
  *
  * @param state Current reception state
  * @return Tuple of (concluded state, the discarded orders in order of receipt)
@@ -195,7 +196,7 @@ std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state);
 std::optional<Refusal> receive(const State& state, const OrderSubmitted& submitted);
 
 /**
- * @brief The received transmissions that wait to be handed over
+ * @brief The received transmissions whose orders wait to be taken
  *
  * @param state Current reception state
  * @return Waiting transmissions in order of receipt

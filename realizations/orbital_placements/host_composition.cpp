@@ -211,7 +211,7 @@ std::tuple<State, Observations> stepped(const RandomIntGeneratorFn& random_int_f
                                         State state,
                                         Observations observations) {
   const StepId step = arena_authority::upcomingStep(*state.arena);
-  auto [reception_state, orders, late, superseded] = reception::release(std::move(state.reception), step);
+  auto [reception_state, orders, late, superseded] = reception::takeOrdersForStep(std::move(state.reception), step);
   state.reception = std::move(reception_state);
   state.record.late = appended(std::move(state.record.late), std::move(late));
   state.record.superseded = appended(std::move(state.record.superseded), std::move(superseded));

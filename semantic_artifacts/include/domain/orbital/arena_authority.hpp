@@ -22,7 +22,7 @@ namespace arena_authority {
  * Orbital Arena Authority - owns the actual world of an Orbital Orders round
  *
  * Owns the board, the snakes, the food and the executing order of each snake with its route.
- * It decides whether a released order actually activates, and owns the complete sequence of one
+ * It decides whether a transmitted order actually activates, and owns the complete sequence of one
  * step: activation, movement along routes (or straight on), collisions with dropped segments,
  * food collection, order completion and food replenishment. Growth and collision rules are classic's. The nested
  * snake_authority owns the body and life of one snake. The nested food_identity_authority owns which food is known by
@@ -89,7 +89,7 @@ class State {
   // Transitions
   friend std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const RandomIntGeneratorFn& random_int_fn,
                                                                              State state,
-                                                                             const std::vector<Order>& released);
+                                                                             const std::vector<Order>& orders);
   friend std::tuple<State, ArenaEvents> endRound(State state);
 
   // Queries
@@ -128,9 +128,9 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
 /**
  * @brief Advance the world by one step
  *
- * Released orders (at most one per player) are evaluated first; a valid one interrupts whatever its
+ * The step's orders (at most one per player) are evaluated first; a valid one interrupts whatever its
  * snake executes. Each is evaluated against its own player's snake only, so the order in which
- * different players' orders are released changes neither the world nor any player's outcome. Then
+ * different players' orders are supplied changes neither the world nor any player's outcome. Then
  * all snakes move and the step's consequences are established.
  *
  * After the step, the food is identified anew: the ids of the food eaten in it are freed, and food without an id
@@ -143,13 +143,13 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
  *
  * @param random_int_fn Random number source for food placement
  * @param state Current world
- * @param released Orders to try to activate, at most one per player
- * @return Tuple of (world after the step, activation outcomes in the order of released, events of the step in
+ * @param orders Orders to try to activate, at most one per player
+ * @return Tuple of (world after the step, activation outcomes as the orders were supplied, events of the step in
  *         order)
  */
 std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const RandomIntGeneratorFn& random_int_fn,
                                                                     State state,
-                                                                    const std::vector<Order>& released);
+                                                                    const std::vector<Order>& orders);
 
 /**
  * @brief End execution of the round

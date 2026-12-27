@@ -44,9 +44,9 @@ State receiveAnother(State state, const OrderTransmitted& transmitted) {
   return std::get<State>(phone_fact_reception_authority::receive(std::move(state), transmitted));
 }
 
-// Reception after the orders for a step were handed over
-State releaseStep(State state, StepId step) {
-  return std::get<State>(phone_fact_reception_authority::release(std::move(state), step));
+// Reception after the orders for a step were taken
+State afterOrdersTaken(State state, StepId step) {
+  return std::get<State>(phone_fact_reception_authority::takeOrdersForStep(std::move(state), step));
 }
 
 }  // namespace
@@ -161,17 +161,17 @@ TEST(PhoneFactReceptionAuthority, RefusesSubmissionRecordAfterConclusion) {
   EXPECT_EQ(refusal, Refusal::ROUND_CONCLUDED);
 }
 
-/// @section phone_fact_reception_authority::release
+/// @section phone_fact_reception_authority::takeOrdersForStep
 
 TEST(PhoneFactReceptionAuthority, HandsOverOrderForItsScheduledStep) {
   // Given: a transmission of step 21 arrived
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   State state = makeReception({fourth});
 
-  // When: step 22 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{22});
+  // When: the orders for step 22 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{22});
 
-  // Then: the order is handed over without a deviation, and waits no longer
+  // Then: the order is taken without a deviation, and waits no longer
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(fourth)}));
   EXPECT_TRUE(late.empty());
   EXPECT_TRUE(superseded.empty());
@@ -184,8 +184,8 @@ TEST(PhoneFactReceptionAuthority, KeepsEarlyOrderWaiting) {
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   State state = makeReception({fourth});
 
-  // When: step 21 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{21});
+  // When: the orders for step 21 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{21});
 
   // Then: the order keeps waiting
   EXPECT_EQ(orders, std::vector<Order>{});
@@ -197,12 +197,12 @@ TEST(PhoneFactReceptionAuthority, KeepsEarlyOrderWaiting) {
 TEST(PhoneFactReceptionAuthority, HandsOverLateOrderForNextStepAsDeviation) {
   // Given: a transmission of step 21 arrived after step 22 ran
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
-  State state = receiveAnother(releaseStep(makeReception({}), StepId{22}), fourth);
+  State state = receiveAnother(afterOrdersTaken(makeReception({}), StepId{22}), fourth);
 
-  // When: step 23 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{23});
+  // When: the orders for step 23 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{23});
 
-  // Then: the order is handed over and reported as late
+  // Then: the order is taken and reported as late
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(fourth)}));
   EXPECT_EQ(late, (std::vector<LateTransmission>{LateTransmission{fourth, StepId{23}}}));
   EXPECT_TRUE(superseded.empty());
@@ -213,12 +213,12 @@ TEST(PhoneFactReceptionAuthority, SupersedesLateOrderByNewerPunctualOne) {
   // Given: a late transmission of step 21 and a punctual one of step 24 arrived
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   const OrderTransmitted fifth = makeTransmission(PLAYER_A, OrderNumber{5}, StepId{24});
-  State state = receiveAnother(receiveAnother(releaseStep(makeReception({}), StepId{24}), fourth), fifth);
+  State state = receiveAnother(receiveAnother(afterOrdersTaken(makeReception({}), StepId{24}), fourth), fifth);
 
-  // When: step 25 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{25});
+  // When: the orders for step 25 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{25});
 
-  // Then: the newer order is handed over, and the late one is superseded and waits no longer
+  // Then: the newer order is taken, and the late one is superseded and waits no longer
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(fifth)}));
   EXPECT_TRUE(late.empty());
   EXPECT_EQ(superseded,
@@ -231,15 +231,15 @@ TEST(PhoneFactReceptionAuthority, HandsOverNewestOfSeveralLateOrders) {
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   const OrderTransmitted fifth = makeTransmission(PLAYER_A, OrderNumber{5}, StepId{24});
   const OrderTransmitted sixth = makeTransmission(PLAYER_A, OrderNumber{6}, StepId{27});
-  State state = releaseStep(makeReception({}), StepId{28});
+  State state = afterOrdersTaken(makeReception({}), StepId{28});
   state = receiveAnother(std::move(state), fourth);
   state = receiveAnother(std::move(state), fifth);
   state = receiveAnother(std::move(state), sixth);
 
-  // When: step 29 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{29});
+  // When: the orders for step 29 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{29});
 
-  // Then: the newest is handed over as late, and the others are superseded by it
+  // Then: the newest is taken as late, and the others are superseded by it
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(sixth)}));
   EXPECT_EQ(late, (std::vector<LateTransmission>{LateTransmission{sixth, StepId{29}}}));
   EXPECT_EQ(superseded,
@@ -248,15 +248,15 @@ TEST(PhoneFactReceptionAuthority, HandsOverNewestOfSeveralLateOrders) {
 }
 
 TEST(PhoneFactReceptionAuthority, HandsOverNewerOrderAfterOlderOne) {
-  // Given: order 4 was handed over, and order 5 arrived in time
+  // Given: order 4 was taken, and order 5 arrived in time
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   const OrderTransmitted fifth = makeTransmission(PLAYER_A, OrderNumber{5}, StepId{24});
-  State state = receiveAnother(releaseStep(makeReception({fourth}), StepId{22}), fifth);
+  State state = receiveAnother(afterOrdersTaken(makeReception({fourth}), StepId{22}), fifth);
 
-  // When: step 25 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{25});
+  // When: the orders for step 25 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{25});
 
-  // Then: order 5 is handed over without a deviation
+  // Then: order 5 is taken without a deviation
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(fifth)}));
   EXPECT_TRUE(late.empty());
   EXPECT_TRUE(superseded.empty());
@@ -266,12 +266,12 @@ TEST(PhoneFactReceptionAuthority, HandsOverLateOrderBeforeNewerOneIsDue) {
   // Given: a late order and an early newer one arrived
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   const OrderTransmitted fifth = makeTransmission(PLAYER_A, OrderNumber{5}, StepId{24});
-  State state = receiveAnother(receiveAnother(releaseStep(makeReception({}), StepId{22}), fourth), fifth);
+  State state = receiveAnother(receiveAnother(afterOrdersTaken(makeReception({}), StepId{22}), fourth), fifth);
 
-  // When: step 23 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{23});
+  // When: the orders for step 23 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{23});
 
-  // Then: the late order is handed over, and the newer one keeps waiting
+  // Then: the late order is taken, and the newer one keeps waiting
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(fourth)}));
   EXPECT_EQ(late, (std::vector<LateTransmission>{LateTransmission{fourth, StepId{23}}}));
   EXPECT_TRUE(superseded.empty());
@@ -285,24 +285,24 @@ TEST(PhoneFactReceptionAuthority, HandsOverOrdersOfBothPlayers) {
   const OrderTransmitted of_b = makeTransmission(PLAYER_B, OrderNumber{4}, StepId{21});
   State state = makeReception({of_b, of_a});
 
-  // When: their step is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{22});
+  // When: the orders for their step are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{22});
 
-  // Then: both are handed over, ordered by player
+  // Then: both are taken, ordered by player
   EXPECT_EQ(orders, (std::vector<Order>{orderOf(of_a), orderOf(of_b)}));
   EXPECT_TRUE(late.empty());
   EXPECT_TRUE(superseded.empty());
 }
 
 TEST(PhoneFactReceptionAuthority, HandsOverOrderOnce) {
-  // Given: a transmission was handed over for step 22
+  // Given: a transmission was taken for step 22
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
-  State state = releaseStep(makeReception({fourth}), StepId{22});
+  State state = afterOrdersTaken(makeReception({fourth}), StepId{22});
 
-  // When: step 23 is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{23});
+  // When: the orders for step 23 are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{23});
 
-  // Then: nothing is handed over
+  // Then: nothing is taken
   EXPECT_EQ(orders, std::vector<Order>{});
   EXPECT_TRUE(late.empty());
   EXPECT_TRUE(superseded.empty());
@@ -330,10 +330,10 @@ TEST(PhoneFactReceptionAuthority, HandsOverNothingAfterConclusion) {
   const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
   auto [state, discarded] = phone_fact_reception_authority::conclude(makeReception({fourth}));
 
-  // When: its step is released
-  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::release(state, StepId{22});
+  // When: the orders for its step are taken
+  auto [next_state, orders, late, superseded] = phone_fact_reception_authority::takeOrdersForStep(state, StepId{22});
 
-  // Then: nothing is handed over
+  // Then: nothing is taken
   EXPECT_EQ(orders, std::vector<Order>{});
   EXPECT_TRUE(late.empty());
   EXPECT_TRUE(superseded.empty());
