@@ -37,7 +37,7 @@ namespace handover_authority {
  * Whether H hands over is decided when H activates: the handover then counts in the chain, is reported
  * as HandoverGranted and earns the
  * Scoring Policy's bonus for its position in it, held for H like its food points and settled with them when H ends,
- * as the Scoring Policy decides for H's end reason. H's completion opens the handover window for its own successor;
+ * as the Scoring Policy decides for H's end reason. H's completion lets H's own successor hand over in turn;
  * any other ending breaks the chain. An order activating without handing over, an
  * interruption, the player's snake dying (whether or not an order was executing) and the end of the chains
  * break the chain; a rejected order never executed and changes nothing.

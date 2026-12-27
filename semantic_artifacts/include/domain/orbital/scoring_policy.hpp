@@ -30,8 +30,8 @@ namespace scoring_policy {
  * Submitting, replacing or transmitting an order is no arena event and changes no points. A
  * nonlethal bite leaves an order's held points intact.
  *
- * A completion that takes over from a completed predecessor is worth a handover bonus in
- * addition; whether a completion qualifies is the Handover Authority's chain. The
+ * An order that takes over from a completed predecessor earns a handover bonus in addition, held
+ * and settled like its other held points; whether it takes over is the Handover Authority's decision. The
  * first handover of a chain is worth the base bonus, each consecutive one doubles it, up to a cap.
  * Base and cap are provisional tuning values.
  *

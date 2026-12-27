@@ -12,8 +12,8 @@ namespace routing_policy {
  * Routing Policy - decides the route a snake takes towards an order's target position
  *
  * Stateless decision taken once, when an order activates. A route is the sequence of moves, one
- * direction per tick, that leads the head from its position to the target. The Arena Authority keeps the
- * route of the executing order and takes one move per tick; it does not interpret the route.
+ * direction per step, that leads the head from its position to the target. The Arena Authority keeps the
+ * route of the executing order and takes one move per step; it does not interpret the route.
  *
  * Current route shape: follow the current heading until aligned with the target, wrapping at the
  * board edge if the target lies behind (this avoids a reversal), then turn once towards the target
@@ -33,7 +33,7 @@ namespace routing_policy {
  * @param heading Current heading of the snake
  * @param target Target position of the order (on the board)
  * @param board Board dimensions (for wrapping)
- * @return Moves from head to target, one per tick; empty if the head is already at the target
+ * @return Moves from head to target, one per step; empty if the head is already at the target
  */
 std::vector<Direction> planRoute(Point head, Direction heading, Point target, const Board& board);
 
