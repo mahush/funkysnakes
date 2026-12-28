@@ -23,9 +23,10 @@ tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
 The venv provides the Python bindings. The model loads a system libclang instead of the one bundled with the bindings,
 which is older than the macOS SDK's C++ headers and lacks clang's builtin headers. On macOS it takes the one of the
-Command Line Tools or Xcode; elsewhere the newest LLVM one from `llvm-config --libdir` or `/usr/lib/llvm-*/lib`, a path
-not yet tried on Linux. An LLVM libclang older than the bindings (18) lacks functions they call and is passed over. Set
-`ESA_MODEL_LIBCLANG` to the path of a `libclang` library to choose another one.
+Command Line Tools or Xcode; elsewhere the newest LLVM one from `llvm-config --libdir` or `/usr/lib/llvm-*/lib`. On
+Ubuntu, `libclang1-18` provides it and `libclang-common-18-dev` clang's builtin headers, as in the CI job `esa-model`.
+An LLVM libclang older than the bindings (18) lacks functions they call and is passed over. Set `ESA_MODEL_LIBCLANG` to
+the path of a `libclang` library to choose another one.
 
 ## Use
 

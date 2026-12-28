@@ -164,6 +164,33 @@ jobs:
     - name: Check Format
       run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run -Werror
 
+  # The ESA model extracts the owners, their references, calls and tests, and answers its queries. It reads the compile
+  # database only, so nothing is compiled; the WebSocket configuration puts every realization into it.
+  esa-model:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install libclang
+      run: sudo apt-get update && sudo apt-get install -y libclang1-18 libclang-common-18-dev
+
+    - name: Setup CMake
+      uses: lukka/get-cmake@latest
+      with:
+        cmakeVersion: 3.31.2
+
+    - name: Configure CMake
+      run: cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
+
+    - name: Install the ESA model's dependencies
+      run: |
+        python3 -m venv tools/esa_model/.venv
+        tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
+
+    - name: Run Tests
+      run: tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model
+
   # The glossary keeps its format, and the scripts that check, query and extend it work
   glossary:
     runs-on: ubuntu-24.04
