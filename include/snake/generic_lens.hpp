@@ -70,14 +70,14 @@ struct get_member {
 template <auto... Members>
 struct write_back_helper {
   template <typename TState, typename TTuple, std::size_t... Is>
-  static void apply(TState& state, TTuple&& result, std::index_sequence<Is...>) {
+  static void apply(TState& state, TTuple&& result, std::index_sequence<Is...> /*indices*/) {
     ((state.*(get_member<Is>::template value<Members...>()) = std::move(std::get<Is>(result))), ...);
   }
 };
 
 // Helper: Extract additional outputs (beyond mutated fields)
 template <std::size_t Offset, std::size_t... Is, typename TTuple>
-auto extractAdditional(TTuple&& result, std::index_sequence<Is...>) {
+auto extractAdditional(TTuple&& result, std::index_sequence<Is...> /*indices*/) {
   return std::make_tuple(std::move(std::get<Offset + Is>(result))...);
 }
 
@@ -138,7 +138,7 @@ inline constexpr bool dependent_true = true;
  * @return State transformer compatible with funkypipes
  */
 template <auto... MutableMembers, auto... ReadMembers, typename TOp>
-auto lens(mutate_t<MutableMembers...>, read_t<ReadMembers...>, TOp op_fn) {
+auto lens(mutate_t<MutableMembers...> /*mutate*/, read_t<ReadMembers...> /*read*/, TOp op_fn) {
   // Helper struct to deduce State type from first member pointer
   using FirstMemberPtr = decltype(detail::get_member<0>::template value<MutableMembers...>());
   using TState = typename detail::member_ptr_to_class<FirstMemberPtr>::type;
