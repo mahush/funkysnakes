@@ -69,12 +69,12 @@ class InputActor : public Actor<InputActor> {
                     std::optional<QuitMsg> quit);
 
   // Stage 1: Char stream → Keys (context-free parsing)
-  std::pair<std::optional<Key>, KeyParseState> tryParseKey(char ch, KeyParseState state) const;
+  static std::pair<std::optional<Key>, KeyParseState> tryParseKey(char ch, KeyParseState state);
 
   // Stage 2: Keys → Game messages (game-specific interpretation)
   std::optional<DirectionMsg> tryConvertKeyToDirectionMsg(const Key& key) const;
   std::optional<PauseToggleMsg> tryConvertKeyToPauseToggle(const Key& key) const;
-  std::optional<QuitMsg> tryConvertKeyToQuit(const Key& key) const;
+  static std::optional<QuitMsg> tryConvertKeyToQuit(const Key& key);
 
   std::shared_ptr<StdinReader> stdin_reader_;  // Like a subscription
   PublisherPtr<DirectionMsg> direction_pub_;

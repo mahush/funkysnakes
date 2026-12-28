@@ -155,7 +155,7 @@ class LinkServer::WebSockets {
         })
         .onerror([&server](crow::websocket::connection& connection, const std::string& error) {
           Link& link = linkOf(connection);
-          asio::post(server.io_context_, [&server, &link, error] { server.fail(link, error); });
+          asio::post(server.io_context_, [&link, error] { LinkServer::fail(link, error); });
         })
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
           Link& link = linkOf(connection);
@@ -164,8 +164,8 @@ class LinkServer::WebSockets {
             link.connection = nullptr;
           }
           if (code != crow::websocket::CloseStatusCode::NormalClosure) {
-            asio::post(server.io_context_, [&server, &link, reason, code] {
-              server.fail(link, "the connection was closed with code " + std::to_string(code) + ": " + reason);
+            asio::post(server.io_context_, [&link, reason, code] {
+              LinkServer::fail(link, "the connection was closed with code " + std::to_string(code) + ": " + reason);
             });
           }
         });
@@ -195,8 +195,8 @@ class LinkServer::WebSockets {
           // Read here, as the time the answer waits for the io_context's thread is no part of its way
           const std::chrono::milliseconds arrived_at = server.clock_.at(std::chrono::steady_clock::now());
           ClockConnection& clock_connection = clockConnectionOf(connection);
-          asio::post(server.io_context_, [&server, &clock_connection, text, arrived_at] {
-            server.receiveAnswer(clock_connection, text, arrived_at);
+          asio::post(server.io_context_, [&clock_connection, text, arrived_at] {
+            LinkServer::receiveAnswer(clock_connection, text, arrived_at);
           });
         })
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
