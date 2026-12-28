@@ -72,7 +72,8 @@ void StdinReader::stopReading() {
   }
 
   is_reading_ = false;
-  stdin_.cancel();
+  asio::error_code ignored;
+  stdin_.cancel(ignored);
   disableRawMode();
 
   std::cout << "\n[StdinReader] Stopped reading from stdin\n";
