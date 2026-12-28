@@ -646,7 +646,7 @@ Lines compareOutlooks(const PlayerId& player,
 // Every line with a prefix naming where it was observed
 Lines prefixed(const std::string& prefix, Lines lines) {
   for (std::string& line : lines) {
-    line = prefix + line;
+    line.insert(0, prefix);
   }
   return lines;
 }
