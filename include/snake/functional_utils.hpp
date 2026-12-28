@@ -53,7 +53,7 @@ struct GetArgAt {
  *   process_if_first_even_fn(2, 3);  // returns 5
  *   process_if_first_even_fn(3, 2);  // returns 3 (first arg)
  */
-template <std::size_t ArgIndex = std::size_t(-1), typename TPredicate, typename TFn>
+template <std::size_t ArgIndex = static_cast<std::size_t>(-1), typename TPredicate, typename TFn>
 auto when(TPredicate pred_fn, TFn fn) {
   return [pred_fn = std::move(pred_fn), fn = std::move(fn)](auto&&... args) mutable {
     // Get first argument for return value when predicate is false
@@ -61,7 +61,7 @@ auto when(TPredicate pred_fn, TFn fn) {
 
     // Check the predicate
     bool condition = false;
-    if constexpr (ArgIndex == std::size_t(-1)) {
+    if constexpr (ArgIndex == static_cast<std::size_t>(-1)) {
       // No index specified: pass all args to predicate
       condition = pred_fn(args...);
     } else {
