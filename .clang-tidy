@@ -32,7 +32,7 @@ Checks: >
     readability-*,
     -readability-identifier-length,
     -readability-magic-numbers,
-WarningsAsErrors: '*'
+WarningsAsErrors: '*,-clang-tidy-config'
 HeaderFilterRegex: '.*'
 ExcludeHeaderFilterRegex: '/_deps/'
 CheckOptions:
