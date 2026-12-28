@@ -193,10 +193,12 @@ std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn,
           break;
         case lifecycle::DueWork::LEVEL_PERIOD:
           if (state.clock.running && state.clock.until_level_period <= milliseconds{0}) {
+            // NOLINTNEXTLINE(bugprone-use-after-move): std::tie gave it a new value
             std::tie(state, observations) = runLevelPeriod(std::move(state), std::move(observations));
           }
           break;
         case lifecycle::DueWork::REPOSITION_PERIOD:
+          // NOLINTNEXTLINE(bugprone-use-after-move): std::tie gave it a new value
           if (state.clock.running && state.clock.until_reposition_period <= milliseconds{0}) {
             state = runRepositionPeriod(std::move(state));
           }
