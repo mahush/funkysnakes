@@ -63,10 +63,10 @@ auto when(TPredicate pred_fn, TFn fn) {
     bool condition = false;
     if constexpr (ArgIndex == std::size_t(-1)) {
       // No index specified: pass all args to predicate
-      condition = pred_fn(std::forward<decltype(args)>(args)...);
+      condition = pred_fn(args...);
     } else {
       // Index specified: pass only that arg to predicate
-      condition = pred_fn(impl::GetArgAt<ArgIndex>::get(std::forward<decltype(args)>(args)...));
+      condition = pred_fn(impl::GetArgAt<ArgIndex>::get(args...));
     }
 
     if (condition) {
