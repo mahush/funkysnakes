@@ -79,13 +79,14 @@ void processEvent(const std::shared_ptr<TTimer>& timer, THandlerFn&& handler_fn)
  * @tparam TState State type
  * @tparam TEffectHandler Effect handler type with handle() overloads
  * @tparam TProcessFn Function type (TState, Arg) -> tuple<TState, Effects...>
- * @param process_fn Pure function returning state and effects
+ * @param process_fn Pure function returning state and effects; the decorator keeps a copy, or takes over an rvalue
  * @param effect_handler Interpreter for effects
  * @return State transformer function with automatic effect handling
  */
 template <typename TState, typename TEffectHandler, typename TProcessFn>
 auto with_effect_handling(TProcessFn&& process_fn, TEffectHandler& effect_handler) {
-  return [&process_fn, &effect_handler](TState state_arg, const auto& arg) -> TState {
+  return [process_fn = std::forward<TProcessFn>(process_fn), &effect_handler](TState state_arg,
+                                                                              const auto& arg) mutable -> TState {
     // Call pure process function
     auto result = process_fn(std::move(state_arg), arg);
 
