@@ -3,7 +3,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <array>
 #include <cerrno>
+#include <climits>
 #include <iostream>
 #include <system_error>
 #include <utility>
@@ -29,8 +31,13 @@ int openInputDescriptor() {
     // A pipe or file never shares its description with stdout
     return dup(STDIN_FILENO);
   }
-  const char* terminal_path = ttyname(STDIN_FILENO);
-  const int terminal_fd = (terminal_path != nullptr) ? open(terminal_path, O_RDONLY | O_NOCTTY | O_CLOEXEC) : -1;
+  std::array<char, PATH_MAX> terminal_path{};
+  const int name_error = ttyname_r(STDIN_FILENO, terminal_path.data(), terminal_path.size());
+  if (name_error != 0) {
+    throw std::system_error{name_error, std::generic_category(), "cannot find the stdin terminal for key input"};
+  }
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): POSIX declares open variadic
+  const int terminal_fd = open(terminal_path.data(), O_RDONLY | O_NOCTTY | O_CLOEXEC);
   if (terminal_fd == -1) {
     throw std::system_error{errno, std::generic_category(), "cannot open the stdin terminal anew for key input"};
   }
