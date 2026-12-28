@@ -222,10 +222,12 @@ cmake --build build
 ./build/test_snake
 ctest --test-dir build -j10 --output-on-failure
 
-# Play Orbital Orders games over WebSocket in real time, a host and two test phones on this machine, and compare them
-# with the Domain Application (about 20 s; optional, as it downloads two more libraries)
+# Test the parts of the WebSocket realization over sockets of this machine, then play Orbital Orders games over
+# WebSocket in real time, a host and two test phones on this machine, and compare them with the Domain Application
+# (about 20 s; optional, as it downloads two more libraries)
 cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
-cmake --build build --target test_orbital_real_time
+cmake --build build --target test_orbital_websocket test_orbital_real_time
+./build/test_orbital_websocket
 ./build/test_orbital_real_time
 
 # Build the Orbital Orders phone as a WebAssembly module for the browser (optional, needs Emscripten)

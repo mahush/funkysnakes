@@ -58,8 +58,9 @@ jobs:
         ./build/test_snake
         ./build/test_orbital_conformance
 
-  # Orbital games in real time over WebSocket. One job per compiler family is enough, as the other jobs cover the rest of
-  # the code, and it builds and runs this test only, so that nothing else makes the games late.
+  # The parts of the WebSocket realization, then Orbital games in real time over WebSocket. One job per compiler family is
+  # enough, as the other jobs cover the rest of the code, and it builds and runs these tests only, one after the other,
+  # so that nothing else makes the games late.
   real-time:
     runs-on: ubuntu-24.04
     strategy:
@@ -92,9 +93,12 @@ jobs:
           -DSNAKE_BUILD_WEBSOCKET=ON
 
     - name: Build
-      run: cmake --build build --target test_orbital_real_time orbital_host
+      run: cmake --build build --target test_orbital_websocket test_orbital_real_time orbital_host
 
-    - name: Run Tests
+    - name: Run the tests of the WebSocket parts
+      run: ./build/test_orbital_websocket
+
+    - name: Run the conformance runs in real time
       run: ./build/test_orbital_real_time
 
   # The phone as WebAssembly for the browser, with the same tests as the native phone and those of its JavaScript

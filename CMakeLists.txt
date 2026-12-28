@@ -201,7 +201,7 @@ if(NOT EMSCRIPTEN)
 endif()
 
 # Optional: the WebSocket realization, which needs two more libraries, and its test in real time
-option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders and its real-time test" OFF)
+option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders with its tests" OFF)
 if(SNAKE_BUILD_WEBSOCKET)
   # Only the headers of Crow are used, as its own CMake project looks for an installed Asio. The empty SOURCE_SUBDIR
   # keeps CMake from adding that project.
@@ -411,19 +411,24 @@ elseif(SNAKE_BUILD_TESTS)
       PRIVATE orbital_test_phone orbital_websocket_host snake_compile_options
     )
 
-    # Tests of the WebSocket realization run in real time, over sockets of this machine
-    add_executable(test_orbital_real_time
+    # Tests of the parts of the WebSocket realization, over sockets of this machine; they wait up to deadlines a
+    # working part never comes near, so a busy machine slows them without failing them
+    add_executable(test_orbital_websocket
       tests/test_orbital_link_client.cpp
-      tests/test_orbital_real_time_runs.cpp
       tests/test_orbital_test_phone.cpp
       tests/test_orbital_websocket_host.cpp
     )
-    target_include_directories(test_orbital_real_time PRIVATE ${PROJECT_SOURCE_DIR}/tests)
-    target_link_libraries(test_orbital_real_time PRIVATE
-      orbital_real_time_run orbital_test_phone orbital_websocket_host ixwebsocket
+    target_include_directories(test_orbital_websocket PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(test_orbital_websocket PRIVATE
+      orbital_test_phone orbital_websocket_host ixwebsocket
       gtest_main
       snake_compile_options
     )
+    gtest_discover_tests(test_orbital_websocket)
+
+    # Conformance runs of the WebSocket realization in real time, over sockets of this machine
+    add_executable(test_orbital_real_time tests/test_orbital_real_time_runs.cpp)
+    target_link_libraries(test_orbital_real_time PRIVATE orbital_real_time_run gtest_main snake_compile_options)
     # One at a time and beside no other test, as a busy machine makes them late
     gtest_discover_tests(test_orbital_real_time PROPERTIES RUN_SERIAL TRUE)
   endif()
