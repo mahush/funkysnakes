@@ -31,7 +31,7 @@ enum class GameClockState {
  */
 struct GameClockCommandMsg {
   GameId game_id;
-  GameClockState state;
+  GameClockState state{};
   std::optional<int> interval_ms;  // Step interval to start with (START only)
 };
 
@@ -40,7 +40,7 @@ struct GameClockCommandMsg {
  */
 struct TickRateChangeMsg {
   GameId game_id;
-  int interval_ms;  // New tick interval in milliseconds
+  int interval_ms{};  // New tick interval in milliseconds
 };
 
 /**

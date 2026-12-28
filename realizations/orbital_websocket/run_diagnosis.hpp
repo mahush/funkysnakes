@@ -53,8 +53,8 @@ struct TapRecord {
  * @brief What the platform of a run did
  */
 struct RunDiagnosis {
-  std::chrono::milliseconds t0;            // Host game clock when the game started
-  StepId last_step;                        // The last step of the run
+  std::chrono::milliseconds t0{};          // Host game clock when the game started
+  StepId last_step{};                      // The last step of the run
   std::vector<std::string> link_failures;  // Why links failed
   std::vector<LinkTraffic> links;
   TimerRecord host_timer;

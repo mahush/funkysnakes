@@ -33,7 +33,7 @@ struct Result {
 };
 
 struct RoundConcluded {
-  RoundId round;
+  RoundId round{};
   Result result;
 };
 
@@ -50,7 +50,7 @@ using OutlookContext = handover_authority::OutlookContext;
 
 class State {
  private:
-  RoundId round_;
+  RoundId round_{};
   StepId now_{0};
   Scores scores_;
   std::optional<Result> result_;
@@ -113,7 +113,7 @@ struct PlayerScore {
 
 struct View {
   std::map<PlayerId, PlayerScore> players;
-  int steps_to_time_limit;
+  int steps_to_time_limit{};
   std::optional<Result> result;
 };
 
