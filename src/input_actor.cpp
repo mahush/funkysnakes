@@ -180,6 +180,8 @@ std::optional<DirectionMsg> InputActor::tryConvertKeyToDirectionMsg(const Key& k
               direction = Direction::RIGHT;
               matched = true;
               break;
+            default:
+              break;
           }
         } else if constexpr (std::is_same_v<T, SpecialKey>) {
           // Arrow keys map to Player B
