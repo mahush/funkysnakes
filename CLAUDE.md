@@ -68,9 +68,13 @@ cmake -S . -B build
 # Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 19.1.7, as other versions differ
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
 
-# Lint (uses .clang-tidy)
-clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I include -I semantic_artifacts/include
+# Lint with the clang-tidy of LLVM 22 (uses .clang-tidy), on what tools/build compiled
+tools/lint                   # Every tracked source of src/, semantic_artifacts/ and realizations/
+tools/lint src/logger.cpp    # Only the given files
 ```
+
+Lint the files a change touches before committing it. `tools/lint` prints one line per finding and a count per
+check; the whole clang-tidy output is in `build/last-lint.log`.
 
 ### ESA model
 ```bash

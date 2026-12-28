@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Lints the sources of build/ with clang-tidy, printing only the findings and a summary per check.
+# The whole clang-tidy output goes to build/last-lint.log.
+set -uo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: tools/lint [file...]
+
+Runs clang-tidy, in parallel, on the given files, or without any on every tracked .cpp file in src/,
+semantic_artifacts/ and realizations/. It lints only files that build/compile_commands.json compiles and names
+the ones it skips; run tools/build first, with -DSNAKE_BUILD_WEBSOCKET=ON to lint the WebSocket realization too.
+
+Uses the clang-tidy of LLVM 22: $CLANG_TIDY if set, else clang-tidy-22 on PATH, else Homebrew's llvm@22.
+EOF
+}
+
+required_major_version=22
+repo_dir=$(cd "$(dirname "$0")/.." && pwd)
+build_dir="$repo_dir/build"
+compile_commands="$build_dir/compile_commands.json"
+log_file="$build_dir/last-lint.log"
+listed_findings=40
+jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
+
+files=()
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help) usage; exit 0 ;;
+    -*) echo "unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    *) files+=("$arg") ;;
+  esac
+done
+
+# The commit the lint is from, +dirty if tracked files differ from it; untracked files don't count
+source_stamp() {
+  local commit
+  commit=$(git -C "$repo_dir" rev-parse --short HEAD)
+  if git -C "$repo_dir" diff --quiet HEAD; then echo "$commit"; else echo "$commit+dirty"; fi
+}
+
+find_clang_tidy() {
+  if [ -n "${CLANG_TIDY:-}" ]; then
+    echo "$CLANG_TIDY"
+  elif command -v "clang-tidy-$required_major_version" >/dev/null; then
+    command -v "clang-tidy-$required_major_version"
+  elif command -v brew >/dev/null && [ -x "$(brew --prefix "llvm@$required_major_version")/bin/clang-tidy" ]; then
+    echo "$(brew --prefix "llvm@$required_major_version")/bin/clang-tidy"
+  else
+    return 1
+  fi
+}
+
+major_version_of() {
+  "$1" --version | sed -n 's/.*LLVM version \([0-9]*\).*/\1/p'
+}
+
+# A clang-tidy of LLVM finds no standard headers on macOS without the SDK of the build compiler, Apple's.
+# SDKROOT and DEVELOPER_DIR are dropped, as environments such as Nix point them to an SDK of their own.
+sysroot_args() {
+  if [ "$(uname)" = Darwin ]; then
+    echo "--extra-arg=-isysroot"
+    echo "--extra-arg=$(env -u SDKROOT -u DEVELOPER_DIR /usr/bin/xcrun --show-sdk-path)"
+  fi
+}
+
+is_compiled() {
+  grep -q -F "\"file\": \"$repo_dir/$1\"" "$compile_commands"
+}
+
+clang_tidy=$(find_clang_tidy) || {
+  echo "lint FAILED: no clang-tidy $required_major_version; brew install llvm@$required_major_version, or set CLANG_TIDY" >&2
+  exit 1
+}
+if [ "$(major_version_of "$clang_tidy")" != "$required_major_version" ]; then
+  echo "lint FAILED: $clang_tidy is not of LLVM $required_major_version, whose checks .clang-tidy keeps" >&2
+  exit 1
+fi
+if [ ! -f "$compile_commands" ]; then
+  echo "lint FAILED: no build/compile_commands.json; run tools/build first" >&2
+  exit 1
+fi
+
+if [ ${#files[@]} -eq 0 ]; then
+  while IFS= read -r file; do files+=("$file"); done < <(
+    git -C "$repo_dir" ls-files 'src/*.cpp' 'semantic_artifacts/*.cpp' 'realizations/*.cpp')
+fi
+compiled=()
+skipped=()
+for file in "${files[@]}"; do
+  if is_compiled "$file"; then compiled+=("$file"); else skipped+=("$file"); fi
+done
+[ ${#skipped[@]} -gt 0 ] && echo "skipped, as build/ does not compile them: ${skipped[*]}" >&2
+if [ ${#compiled[@]} -eq 0 ]; then
+  echo "lint FAILED: none of the files is compiled in build/" >&2
+  exit 1
+fi
+
+extra_args=()
+while IFS= read -r arg; do extra_args+=("$arg"); done < <(sysroot_args)
+
+mkdir -p "$build_dir"
+(cd "$repo_dir" && printf '%s\n' "${compiled[@]}" |
+  xargs -P "$jobs" -n 1 "$clang_tidy" --quiet -p "$build_dir" ${extra_args[@]+"${extra_args[@]}"}) >"$log_file" 2>&1
+tidy_status=$?
+
+# A header's finding repeats for every file that includes it
+findings=$(grep -E '^/[^ ]+:[0-9]+:[0-9]+: (warning|error): .*\]$' "$log_file" | sed "s|^$repo_dir/||" | sort -u)
+finding_count=$(printf '%s' "$findings" | grep -c '')
+
+if [ "$finding_count" -gt 0 ]; then
+  printf '%s\n' "$findings" | head -n "$listed_findings"
+  [ "$finding_count" -gt "$listed_findings" ] && echo "... and $((finding_count - listed_findings)) more"
+  echo "findings per check:"
+  printf '%s\n' "$findings" | sed -E 's/.*\[([^],]+).*\]$/\1/' | sort | uniq -c | sort -rn
+  echo "lint FAILED $(source_stamp): $finding_count findings in ${#compiled[@]} files; full log: build/last-lint.log"
+  exit 1
+fi
+if [ "$tidy_status" -ne 0 ]; then
+  tail -n "$listed_findings" "$log_file"
+  echo "lint FAILED $(source_stamp): clang-tidy failed without a finding; full log: build/last-lint.log"
+  exit 1
+fi
+echo "lint OK $(source_stamp) ${#compiled[@]} files"
