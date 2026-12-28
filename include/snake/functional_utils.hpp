@@ -60,7 +60,7 @@ auto when(TPredicate pred_fn, TFn fn) {
     auto get_first_fn = [](auto&& first, auto&&...) -> decltype(auto) { return std::forward<decltype(first)>(first); };
 
     // Check the predicate
-    bool condition;
+    bool condition = false;
     if constexpr (ArgIndex == std::size_t(-1)) {
       // No index specified: pass all args to predicate
       condition = pred_fn(std::forward<decltype(args)>(args)...);
