@@ -14,7 +14,6 @@
 
 namespace snake {
 
-using funkyactors::make_cancel_command;
 using funkyactors::make_periodic_command;
 
 RendererActor::RendererActor(ActorContext ctx,
