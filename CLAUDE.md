@@ -80,7 +80,7 @@ clang-tidy src/*.cpp semantic_artifacts/src/{domain,platform}/**/*.cpp -- -I inc
 
 ### ESA model
 ```bash
-# Once, after a CMake configure
+# Once, after a CMake configure with -DSNAKE_BUILD_WEBSOCKET=ON, which puts every realization into the model
 python3 -m venv tools/esa_model/.venv
 tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
