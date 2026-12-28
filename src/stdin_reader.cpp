@@ -115,7 +115,7 @@ void StdinReader::scheduleRead() {
 
 void StdinReader::onCharRead(char ch) {
   // Enqueue character (like Subscription::enqueue)
-  bool was_empty;
+  bool was_empty = false;
   {
     const std::lock_guard<std::mutex> lock(mutex_);
 
