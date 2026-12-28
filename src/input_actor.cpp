@@ -49,7 +49,7 @@ void InputActor::processInputs() {
 // Stage 1: Context-Free Parsing (Char Stream → Keys)
 // ============================================================================
 
-std::pair<std::optional<Key>, InputActor::KeyParseState> InputActor::tryParseKey(char ch, KeyParseState state) const {
+std::pair<std::optional<Key>, InputActor::KeyParseState> InputActor::tryParseKey(char ch, KeyParseState state) {
   // Stage 1: Context-free parsing of char stream into logical keys
   // Arrow keys come as 3-char escape sequences: ESC [ A/B/C/D
 
@@ -226,7 +226,7 @@ std::optional<PauseToggleMsg> InputActor::tryConvertKeyToPauseToggle(const Key& 
       key);
 }
 
-std::optional<QuitMsg> InputActor::tryConvertKeyToQuit(const Key& key) const {
+std::optional<QuitMsg> InputActor::tryConvertKeyToQuit(const Key& key) {
   // Only char 'q'/'Q' quits
   return std::visit(
       [&](auto&& k) -> std::optional<QuitMsg> {

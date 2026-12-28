@@ -150,7 +150,7 @@ class LinkServer {
   void receive(Link& link, const std::string& text);
 
   // The link failed: log why, close its connection
-  void fail(Link& link, const std::string& reason);
+  static void fail(Link& link, const std::string& reason);
 
   // Close the connection of a link that failed, if there is one
   static void closeFailed(Link& link);
@@ -162,7 +162,9 @@ class LinkServer {
   void probe(ClockConnection& clock_connection);
 
   // An answer to a probe arrived on a clock connection when the host game clock read arrived_at
-  void receiveAnswer(ClockConnection& clock_connection, const std::string& text, std::chrono::milliseconds arrived_at);
+  static void receiveAnswer(ClockConnection& clock_connection,
+                            const std::string& text,
+                            std::chrono::milliseconds arrived_at);
 
   asio::io_context& io_context_;
   const GameClock clock_;

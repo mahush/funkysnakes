@@ -211,7 +211,7 @@ class GameEngineEffectHandler {
   void handle(const GameTimerCommand& cmd) { timer_->execute_command(cmd); }
 
   // Handle LogMsg effect: log to file
-  void handle(const LogMsg& log) { Logger::log(log.message); }
+  static void handle(const LogMsg& log) { Logger::log(log.message); }
 
   // Handle optional PlayerAliveStatesMsg effect: publish if present
   void handle(const std::optional<PlayerAliveStatesMsg>& msg) {
