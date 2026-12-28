@@ -65,7 +65,9 @@ PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
                            const FoodPositions& food_positions,
                            const PerPlayerDirection& consumed_directions) {
   for (auto& [player_id, snake] : snakes) {
-    if (!snake_authority::alive(snake)) continue;
+    if (!snake_authority::alive(snake)) {
+      continue;
+    }
 
     auto dir_it = consumed_directions.find(player_id);
     const Direction dir =
@@ -206,7 +208,9 @@ std::tuple<FoodPositions, std::vector<FoodEaten>> handleFoodEating(FoodPositions
                                                                    const PerPlayerSnakes& snakes) {
   std::vector<FoodEaten> events;
   for (const auto& [player_id, snake] : snakes) {
-    if (!snake_authority::alive(snake)) continue;
+    if (!snake_authority::alive(snake)) {
+      continue;
+    }
 
     auto it = std::find(food_positions.begin(), food_positions.end(), snake_authority::head(snake));
 

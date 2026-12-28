@@ -89,14 +89,18 @@ Snake initial(Point head, Direction dir, int length) {
 }
 
 Snake move(Snake s, Direction dir, const Board& board) {
-  if (!s.alive_) return s;
+  if (!s.alive_) {
+    return s;
+  }
   s = grow(std::move(s), dir, board);
   s.tail_.pop_back();
   return s;
 }
 
 Snake grow(Snake s, Direction dir, const Board& board) {
-  if (!s.alive_) return s;
+  if (!s.alive_) {
+    return s;
+  }
 
   const Direction effective = resolveDirection(s, dir);
   const Point new_head = wrapPoint(advancePoint(s.head_, effective), board);
