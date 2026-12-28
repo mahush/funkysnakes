@@ -237,7 +237,13 @@ class LinkServer::WebSockets {
     port_ = app_.port();
   }
 
-  ~WebSockets() { stop(); }
+  ~WebSockets() {
+    try {
+      stop();
+      // NOLINTNEXTLINE(bugprone-empty-catch): a destructor has no caller to report a failed stop to
+    } catch (const std::exception&) {
+    }
+  }
 
   WebSockets(const WebSockets&) = delete;
   WebSockets& operator=(const WebSockets&) = delete;
