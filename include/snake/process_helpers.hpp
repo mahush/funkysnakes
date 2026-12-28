@@ -205,13 +205,13 @@ void applyToState(TState& state, TTransformerFn&& transformer_fn) {
  * - StdinReader → processes characters
  * - Custom input sources
  *
- * @tparam T Item type from the source
- * @tparam THandlerFn Function type (T -> void)
- * @param source Any InputSource<T> implementation
+ * @tparam TItem Item type from the source
+ * @tparam THandlerFn Function type (TItem -> void)
+ * @param source Any InputSource<TItem> implementation
  * @param handler_fn Function to call with each item
  */
-template <typename T, typename HandlerFn>
-void process(const std::shared_ptr<InputSource<T>>& source, HandlerFn&& handler_fn) {
+template <typename TItem, typename THandlerFn>
+void process(const std::shared_ptr<InputSource<TItem>>& source, THandlerFn&& handler_fn) {
   while (auto item = source->tryTake()) {
     handler_fn(*item);
   }
@@ -223,15 +223,15 @@ void process(const std::shared_ptr<InputSource<T>>& source, HandlerFn&& handler_
  * Works with ANY input source. Drains all pending items and applies handler_fn to each,
  * passing state and item, then assigns the result back to state.
  *
- * @tparam T Item type from the source
+ * @tparam TItem Item type from the source
  * @tparam TState State type
- * @tparam TProcessFn Function type (TState, T) -> TState
- * @param source Any InputSource<T> implementation
+ * @tparam TProcessFn Function type (TState, TItem) -> TState
+ * @param source Any InputSource<TItem> implementation
  * @param state State reference to pass and update
  * @param process_fn Function to call with state and each item
  */
-template <typename T, typename TState, typename TProcessFn>
-void processWithState(const std::shared_ptr<InputSource<T>>& source, TState& state, TProcessFn&& process_fn) {
+template <typename TItem, typename TState, typename TProcessFn>
+void processWithState(const std::shared_ptr<InputSource<TItem>>& source, TState& state, TProcessFn&& process_fn) {
   while (auto item = source->tryTake()) {
     state = process_fn(state, *item);
   }
@@ -247,17 +247,17 @@ void processWithState(const std::shared_ptr<InputSource<T>>& source, TState& sta
  *
  * This separates pure business logic (process_fn) from effect interpretation (effect_handler).
  *
- * @tparam T Item type from the source
+ * @tparam TItem Item type from the source
  * @tparam TState State type
  * @tparam TEffectHandler Effect handler type with handle() overloads
- * @tparam TProcessFn Function type (TState, T) -> tuple<TState, Effects...>
- * @param source Any InputSource<T> implementation
+ * @tparam TProcessFn Function type (TState, TItem) -> tuple<TState, Effects...>
+ * @param source Any InputSource<TItem> implementation
  * @param state State reference to pass and update
  * @param process_fn Pure function returning state and effects
  * @param effect_handler Interpreter for effects
  */
-template <typename T, typename TState, typename TEffectHandler, typename TProcessFn>
-void processWithState(const std::shared_ptr<InputSource<T>>& source,
+template <typename TItem, typename TState, typename TEffectHandler, typename TProcessFn>
+void processWithState(const std::shared_ptr<InputSource<TItem>>& source,
                       TState& state,
                       TProcessFn&& process_fn,
                       TEffectHandler& effect_handler) {

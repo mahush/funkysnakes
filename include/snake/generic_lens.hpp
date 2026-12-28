@@ -39,7 +39,7 @@ inline constexpr read_t<Members...> read{};
 namespace detail {
 
 // Helper: Extract class type from member pointer type
-template <typename T>
+template <typename TMemberPtr>
 struct member_ptr_to_class;
 
 template <typename TClass, typename TMember>
@@ -63,27 +63,27 @@ struct get_member {
 // Helper: Write tuple elements back to state members
 template <auto... Members>
 struct write_back_helper {
-  template <typename State, typename Tuple, std::size_t... Is>
-  static void apply(State& state, Tuple&& result, std::index_sequence<Is...>) {
+  template <typename TState, typename TTuple, std::size_t... Is>
+  static void apply(TState& state, TTuple&& result, std::index_sequence<Is...>) {
     ((state.*(get_member<Is>::template value<Members...>()) = std::move(std::get<Is>(result))), ...);
   }
 };
 
 // Helper: Extract additional outputs (beyond mutated fields)
-template <std::size_t Offset, std::size_t... Is, typename Tuple>
-auto extract_additional(Tuple&& result, std::index_sequence<Is...>) {
+template <std::size_t Offset, std::size_t... Is, typename TTuple>
+auto extract_additional(TTuple&& result, std::index_sequence<Is...>) {
   return std::make_tuple(std::move(std::get<Offset + Is>(result))...);
 }
 
 // Helper: Check if a type is a tuple
-template <typename T>
+template <typename TCandidate>
 struct is_tuple : std::false_type {};
 
-template <typename... Ts>
-struct is_tuple<std::tuple<Ts...>> : std::true_type {};
+template <typename... TElements>
+struct is_tuple<std::tuple<TElements...>> : std::true_type {};
 
-template <typename T>
-inline constexpr bool is_tuple_v = is_tuple<std::decay_t<T>>::value;
+template <typename TCandidate>
+inline constexpr bool is_tuple_v = is_tuple<std::decay_t<TCandidate>>::value;
 
 // Helper for dependent static_assert in if constexpr branches
 // (workaround for clang < 17 evaluating static_assert in discarded branches)
