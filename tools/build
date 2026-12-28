@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Builds build/, printing only the result or the first error.
+# The whole build log goes to build/last-build.log.
+set -uo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: tools/build [target...]
+
+Configures build/ if it has no cache yet and builds the given targets, all without any.
+EOF
+}
+
+repo_dir=$(cd "$(dirname "$0")/.." && pwd)
+build_dir="$repo_dir/build"
+log_file="$build_dir/last-build.log"
+excerpt_lines=30
+jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
+
+targets=()
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help) usage; exit 0 ;;
+    -*) echo "unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    *) targets+=("$arg") ;;
+  esac
+done
+
+# The commit the build is from, +dirty if tracked files differ from it; untracked files don't count
+source_stamp() {
+  local commit
+  commit=$(git -C "$repo_dir" rev-parse --short HEAD)
+  if git -C "$repo_dir" diff --quiet HEAD; then echo "$commit"; else echo "$commit+dirty"; fi
+}
+
+cached_source_dir() {
+  sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build_dir/CMakeCache.txt"
+}
+
+configure_if_needed() {
+  if [ -f "$build_dir/CMakeCache.txt" ]; then
+    local cached
+    cached=$(cached_source_dir)
+    if [ "$cached" != "$repo_dir" ]; then
+      echo "build FAILED: build/ was configured for $cached; give this tree a build/ of its own" >&2
+      return 1
+    fi
+    return 0
+  fi
+  echo "configuring build/" >&2
+  if ! cmake -S "$repo_dir" -B "$build_dir" -DCMAKE_RULE_MESSAGES=OFF >>"$log_file" 2>&1; then
+    print_build_failure
+    return 1
+  fi
+}
+
+# Prints the first error with up to excerpt_lines lines of context, ending at make's first failure line
+print_build_failure() {
+  local error_pattern first_error
+  error_pattern='error:|error [A-Z][0-9]+|CMake Error|Undefined symbols|undefined reference'
+  error_pattern+='|ld: (error|symbol|library|framework|cannot)'
+  first_error=$(grep -n -m1 -E "$error_pattern" "$log_file" | cut -d: -f1)
+  if [ -n "$first_error" ]; then
+    awk -v from="$first_error" -v lines="$excerpt_lines" '
+      NR >= from && NR < from + lines { print }
+      NR >= from && /^g?make(\[[0-9]+\])?: \*\*\*/ { if (NR >= from + lines) print; exit }
+    ' "$log_file"
+  else
+    tail -n "$excerpt_lines" "$log_file"
+  fi
+  echo "build FAILED $(source_stamp); full log: build/last-build.log"
+}
+
+build() {
+  mkdir -p "$build_dir"
+  : >"$log_file"
+  configure_if_needed || return 1
+  local target_args=()
+  # Bash before 4.4, such as the 3.2 of macOS, fails on an empty array under set -u unless it is expanded so
+  for target in ${targets[@]+"${targets[@]}"}; do target_args+=(--target "$target"); done
+  if ! cmake --build "$build_dir" --parallel "$jobs" ${target_args[@]+"${target_args[@]}"} >>"$log_file" 2>&1; then
+    print_build_failure
+    return 1
+  fi
+  local warnings warnings_note="" built
+  warnings=$(grep -c 'warning:' "$log_file")
+  [ "$warnings" -gt 0 ] && warnings_note=" ($warnings warnings in build/last-build.log)"
+  built=${targets[*]+"${targets[*]}"}
+  echo "build OK $(source_stamp) ${built:-all}$warnings_note"
+}
+
+build
