@@ -22,11 +22,11 @@ State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand&
   // Lazy initialization: create queue if player doesn't have one yet
   auto [queue_it, inserted] = state.queues.try_emplace(cmd.player, std::deque<Direction>{});
   std::deque<Direction>& player_queue = queue_it->second;
-  Direction new_dir = cmd.direction;
+  const Direction new_dir = cmd.direction;
 
   // Rule 1: Undo rule - if opposite of first queued direction, clear queue
   if (!player_queue.empty()) {
-    Direction first_queued = player_queue.front();
+    const Direction first_queued = player_queue.front();
     if (isOpposite(new_dir, first_queued)) {
       player_queue.clear();
       // Continue to add the new direction below
@@ -34,7 +34,7 @@ State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand&
   }
 
   // Determine effective direction (last queued, or snake's current if queue empty)
-  Direction effective_dir = player_queue.empty() ? snake_authority::currentDirection(snake) : player_queue.back();
+  const Direction effective_dir = player_queue.empty() ? snake_authority::currentDirection(snake) : player_queue.back();
 
   // Rule 2: Reject 180° turn from effective direction
   if (isOpposite(new_dir, effective_dir)) {
@@ -63,7 +63,7 @@ std::tuple<State, PerPlayerDirection> tryConsumeNext(State state) {
   // Consume one direction from each player's queue
   for (auto& [player_id, player_queue] : state.queues) {
     if (!player_queue.empty()) {
-      Direction next = player_queue.front();
+      const Direction next = player_queue.front();
       player_queue.pop_front();
       next_directions[player_id] = next;
     }

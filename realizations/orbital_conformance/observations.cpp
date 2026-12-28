@@ -37,7 +37,7 @@ const char* directionText(Direction direction) {
 
 std::string routeText(const std::vector<Direction>& route) {
   std::string text;
-  for (Direction direction : route) {
+  for (const Direction direction : route) {
     text += directionText(direction);
   }
   return text.empty() ? "-" : text;

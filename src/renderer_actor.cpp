@@ -66,8 +66,8 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   std::cout << "\n\n";
 
   // Calculate separator width based on board width
-  int board_width = state.board.width;
-  int separator_width = board_width;  // Match the board width
+  const int board_width = state.board.width;
+  const int separator_width = board_width;  // Match the board width
 
   // Create separator line with box drawing characters
   std::string separator;
@@ -76,9 +76,9 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   }
 
   // Header box with title
-  std::string title = " SNAKE GAME ";
-  int padding_left = (separator_width - title.length()) / 2;
-  int padding_right = separator_width - title.length() - padding_left;
+  const std::string title = " SNAKE GAME ";
+  const int padding_left = (separator_width - title.length()) / 2;
+  const int padding_right = separator_width - title.length() - padding_left;
   std::string title_padding_left;
   std::string title_padding_right;
   for (int i = 0; i < padding_left; ++i) {
@@ -90,9 +90,9 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   std::cout << "╔" << title_padding_left << title << title_padding_right << "╗\n";
 
   // Create info line with left-aligned game ID and right-aligned level
-  std::string game_text = "Game: " + game_id_;
-  std::string level_text = "Level: " + std::to_string(status_.level);
-  int padding = separator_width - game_text.length() - level_text.length();
+  const std::string game_text = "Game: " + game_id_;
+  const std::string level_text = "Level: " + std::to_string(status_.level);
+  const int padding = separator_width - game_text.length() - level_text.length();
 
   std::cout << "║" << game_text << std::string(padding, ' ') << level_text << "║\n";
   std::cout << "╚" << separator << "╝\n";
@@ -111,7 +111,7 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   for (const auto& [player_id, snake] : state.snakes) {
     if (snake_authority::alive(snake)) {
       // Draw head
-      Point h = snake_authority::head(snake);
+      const Point h = snake_authority::head(snake);
       if (h.y >= 0 && h.y < state.board.height && h.x >= 0 && h.x < state.board.width) {
         board[h.y][h.x] = (player_id == PLAYER_A) ? 'A' : 'B';
       }
@@ -139,17 +139,17 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     // clang-format on
 
     // Calculate starting position to center the text
-    int text_height = game_over_text.size();
-    int text_width = game_over_text[0].length();
-    int start_y = (state.board.height - text_height) / 2;
-    int start_x = (state.board.width - text_width) / 2;
+    const int text_height = game_over_text.size();
+    const int text_width = game_over_text[0].length();
+    const int start_y = (state.board.height - text_height) / 2;
+    const int start_x = (state.board.width - text_width) / 2;
 
     // Add padding for the background box
-    int padding = 2;
-    int box_start_y = start_y - padding;
-    int box_end_y = start_y + text_height + padding - 1;
-    int box_start_x = start_x - padding;
-    int box_end_x = start_x + text_width + padding - 1;
+    const int padding = 2;
+    const int box_start_y = start_y - padding;
+    const int box_end_y = start_y + text_height + padding - 1;
+    const int box_start_x = start_x - padding;
+    const int box_end_x = start_x + text_width + padding - 1;
 
     // First, draw a background box (clear the area)
     for (int y = box_start_y; y <= box_end_y; ++y) {
@@ -164,10 +164,10 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
     // Then overlay the text on top
     for (size_t i = 0; i < game_over_text.size(); ++i) {
-      int y = start_y + i;
+      const int y = start_y + i;
       if (y >= 0 && y < state.board.height) {
         for (size_t j = 0; j < game_over_text[i].length(); ++j) {
-          int x = start_x + j;
+          const int x = start_x + j;
           if (x >= 0 && x < state.board.width && game_over_text[i][j] != ' ') {
             board[y][x] = game_over_text[i][j];
           }
@@ -192,18 +192,18 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     // clang-format on
 
     // Calculate starting position to center the symbol
-    int symbol_height = pause_symbol.size();
-    int symbol_width = pause_symbol[0].length();
-    int start_y = (state.board.height - symbol_height) / 2;
-    int start_x = (state.board.width - symbol_width) / 2;
+    const int symbol_height = pause_symbol.size();
+    const int symbol_width = pause_symbol[0].length();
+    const int start_y = (state.board.height - symbol_height) / 2;
+    const int start_x = (state.board.width - symbol_width) / 2;
 
     // Add padding for the background box (horizontal more than vertical)
-    int padding_horizontal = 3;
-    int padding_vertical = 1;
-    int box_start_y = start_y - padding_vertical;
-    int box_end_y = start_y + symbol_height + padding_vertical - 1;
-    int box_start_x = start_x - padding_horizontal;
-    int box_end_x = start_x + symbol_width + padding_horizontal - 1;
+    const int padding_horizontal = 3;
+    const int padding_vertical = 1;
+    const int box_start_y = start_y - padding_vertical;
+    const int box_end_y = start_y + symbol_height + padding_vertical - 1;
+    const int box_start_x = start_x - padding_horizontal;
+    const int box_end_x = start_x + symbol_width + padding_horizontal - 1;
 
     // First, draw a background box (clear the area)
     for (int y = box_start_y; y <= box_end_y; ++y) {
@@ -218,10 +218,10 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
     // Then overlay the pause symbol on top
     for (size_t i = 0; i < pause_symbol.size(); ++i) {
-      int y = start_y + i;
+      const int y = start_y + i;
       if (y >= 0 && y < state.board.height) {
         for (size_t j = 0; j < pause_symbol[i].length(); ++j) {
-          int x = start_x + j;
+          const int x = start_x + j;
           if (x >= 0 && x < state.board.width && pause_symbol[i][j] != ' ') {
             board[y][x] = pause_symbol[i][j];
           }

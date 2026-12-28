@@ -184,7 +184,7 @@ Lines compareSteps(const SharedScreenObservations& reference, const SharedScreen
   }
   // Each step reported once and in order, which the reports indexed by step no longer show
   Lines divergences = compareLines("step order", stepNumbers(reference), stepNumbers(realization));
-  for (StepId step : steps) {
+  for (const StepId step : steps) {
     const std::string label = "step " + std::to_string(step.value);
     auto in_reference = reference_steps.find(step);
     auto in_realization = realization_steps.find(step);
@@ -313,7 +313,7 @@ const char* directionText(Direction direction) {
 
 std::string routeText(const std::vector<Direction>& route) {
   std::string text;
-  for (Direction direction : route) {
+  for (const Direction direction : route) {
     text += directionText(direction);
   }
   return text.empty() ? "-" : text;
@@ -325,7 +325,7 @@ Lines worldLines(const game_boundary::Views& views) {
               std::to_string(arena.board.width) + "x" + std::to_string(arena.board.height)};
   for (const auto& [player, snake] : arena.snakes) {
     std::string body = pointText(snake_authority::head(snake));
-    for (Point point : snake_authority::tail(snake)) {
+    for (const Point point : snake_authority::tail(snake)) {
       body += pointText(point);
     }
     lines.push_back("snake of " + player + (snake_authority::alive(snake) ? ", alive" : ", dead") + ", heading " +
@@ -474,7 +474,7 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
     steps.insert(step);
   }
   Lines divergences;
-  for (StepId step : steps) {
+  for (const StepId step : steps) {
     const std::string label = "checkpoint " + std::to_string(step.value);
     auto in_reference = reference.checkpoints.find(step);
     auto in_realization = realization.checkpoints.find(step);
@@ -623,7 +623,7 @@ Lines compareOutlooks(const PlayerId& player,
     }
   }
   Lines divergences;
-  for (StepId step : steps) {
+  for (const StepId step : steps) {
     if (concluding.includes(step) || !settled_fn(step)) {
       continue;
     }

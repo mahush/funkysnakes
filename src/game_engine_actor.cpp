@@ -34,7 +34,7 @@ namespace {
  * @return Tuple of (updated state, optional PlayerAliveStatesMsg message)
  */
 std::tuple<GameState, std::optional<PlayerAliveStatesMsg>> tryGeneratePlayerAliveStates(GameState state) {
-  PerPlayerAliveStates current_alive_states = extractAliveStates(state.arena.snakes);
+  const PerPlayerAliveStates current_alive_states = extractAliveStates(state.arena.snakes);
   std::optional<PlayerAliveStatesMsg> msg;
 
   if (current_alive_states != state.previous_alive_states) {
@@ -73,7 +73,7 @@ std::tuple<GameState, RenderableStateMsg, std::optional<PlayerAliveStatesMsg>> h
   state = state_with_updated_alive;
 
   // Project the arena to the boundary's arena view
-  RenderableStateMsg renderable{game_boundary::ArenaView{
+  const RenderableStateMsg renderable{game_boundary::ArenaView{
       state.arena.board,
       state.arena.snakes,
       state.arena.food_positions,
@@ -138,9 +138,9 @@ std::tuple<GameState, GameTimerCommand, LogMsg> handleTickRateChange(GameState s
   state.interval_ms = msg.interval_ms;
 
   // Return periodic command to restart timer with new interval
-  GameTimerCommand timer_cmd = make_periodic_command<GameTimerTag>(std::chrono::milliseconds(state.interval_ms));
+  const GameTimerCommand timer_cmd = make_periodic_command<GameTimerTag>(std::chrono::milliseconds(state.interval_ms));
 
-  LogMsg log_msg = {"[GameEngineActor] Changing tick rate to " + std::to_string(msg.interval_ms) + "ms\n"};
+  const LogMsg log_msg = {"[GameEngineActor] Changing tick rate to " + std::to_string(msg.interval_ms) + "ms\n"};
 
   return std::make_tuple(state, timer_cmd, log_msg);
 }

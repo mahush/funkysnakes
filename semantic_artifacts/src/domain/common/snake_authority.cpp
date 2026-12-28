@@ -56,7 +56,7 @@ Point wrapPoint(Point p, const Board& board) {
 }  // namespace
 
 Point nextHead(const Snake& s, Direction dir, const Board& board) {
-  Direction effective = resolveDirection(s, dir);
+  const Direction effective = resolveDirection(s, dir);
   return wrapPoint(advancePoint(head(s), effective), board);
 }
 
@@ -98,8 +98,8 @@ Snake move(Snake s, Direction dir, const Board& board) {
 Snake grow(Snake s, Direction dir, const Board& board) {
   if (!s.alive_) return s;
 
-  Direction effective = resolveDirection(s, dir);
-  Point new_head = wrapPoint(advancePoint(s.head_, effective), board);
+  const Direction effective = resolveDirection(s, dir);
+  const Point new_head = wrapPoint(advancePoint(s.head_, effective), board);
 
   std::vector<Point> new_tail;
   new_tail.reserve(s.tail_.size() + 1);

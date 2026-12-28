@@ -18,7 +18,7 @@ std::tuple<State, ClockIntent, StepIntervalIntent, CadenceIntent> start(int star
   state.level = starting_level;
   state.over = false;
   state.paused = false;
-  StepIntervalIntent interval{difficulty_policy::stepIntervalMs(state.level)};
+  const StepIntervalIntent interval{difficulty_policy::stepIntervalMs(state.level)};
   return {std::move(state), ClockIntent::START, interval, CadenceIntent::START};
 }
 
@@ -56,7 +56,7 @@ std::tuple<State, std::optional<ConcludeIntent>> observeAliveStates(State state,
   }
 
   // Conclusion: the game is over when no snake is alive
-  bool any_alive =
+  const bool any_alive =
       std::any_of(alive_states.begin(), alive_states.end(), [](const auto& entry) { return entry.second; });
   if (any_alive) {
     return {std::move(state), std::nullopt};

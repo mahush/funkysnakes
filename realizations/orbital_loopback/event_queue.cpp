@@ -55,7 +55,7 @@ void EventQueue::runFirstEventOf(const EventSource& source) {
     throw std::invalid_argument{"only a candidate's first event may happen next"};
   }
   std::deque<Event>& events = sources_.at(source).events;
-  Event event = std::move(events.front());
+  const Event event = std::move(events.front());
   events.pop_front();
   now_ = event.at;
   event.action_fn();

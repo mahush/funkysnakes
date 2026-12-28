@@ -177,12 +177,12 @@ void GameManagerActor::onSummaryResponse(const GameStateSummaryResponseMsg& resp
   if (!pending_conclusion_) {
     return;
   }
-  lifecycle::ConcludeIntent conclusion = *pending_conclusion_;
+  const lifecycle::ConcludeIntent conclusion = *pending_conclusion_;
   pending_conclusion_.reset();
 
   Logger::log("[GameManagerActor] Received game summary, publishing GameOverMsg\n");
 
-  GameOverMsg gameover{game_id_, game_boundary::GameOver{response.scores, lifecycle_.level}};
+  const GameOverMsg gameover{game_id_, game_boundary::GameOver{response.scores, lifecycle_.level}};
   gameover_pub_->publish(gameover);
 
   executeCadenceIntent(conclusion.cadence);
@@ -202,7 +202,7 @@ void GameManagerActor::onRepositionTimer() {
   reposition_timer_->execute_command(make_periodic_command<RepositionTimerTag>(lifecycle::REPOSITION_PERIOD));
 
   if (lifecycle::repositionPeriodElapsed(lifecycle_)) {
-    FoodRepositionTriggerMsg trigger{game_id_};
+    const FoodRepositionTriggerMsg trigger{game_id_};
     reposition_pub_->publish(trigger);
   }
 }

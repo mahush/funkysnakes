@@ -147,7 +147,7 @@ std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
   for (const FoodEaten& eaten : eating_events) {
     const PlayerId& player = eaten.player;
     auto order = executing.find(player);
-    std::optional<OrderNumber> during =
+    const std::optional<OrderNumber> during =
         order != executing.end() ? std::optional<OrderNumber>{order->second.id} : std::nullopt;
     events.push_back(FoodCollected{player, snake_authority::head(snakes.at(player)), during});
   }
@@ -174,7 +174,7 @@ StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 
 // Food no snake can reach would still take an id, so start food off the board is invalid setup
 void requireStartFoodOnBoard(const FoodPositions& food, const Board& board) {
-  for (Point position : food) {
+  for (const Point position : food) {
     if (!isOnBoard(position, board)) {
       throw std::invalid_argument{"start food lies off the board"};
     }
@@ -184,7 +184,7 @@ void requireStartFoodOnBoard(const FoodPositions& food, const Board& board) {
 // A cell holds at most one food, so start food listing a cell twice is invalid setup
 void requireDistinctStartFood(const FoodPositions& food) {
   std::set<std::pair<int, int>> cells;
-  for (Point position : food) {
+  for (const Point position : food) {
     if (!cells.insert({position.x, position.y}).second) {
       throw std::invalid_argument{"start food lists a cell twice"};
     }
@@ -304,7 +304,7 @@ std::map<FoodId, Point> identifiedFood(const State& state) {
 
 View view(const State& state) {
   Foods food;
-  for (Point position : state.food_) {
+  for (const Point position : state.food_) {
     food.push_back(Food{position, food_identity_authority::idAt(state.food_ids_, position)});
   }
   return View{state.board_, state.snakes_, std::move(food), state.executing_, state.step_, state.ended_};

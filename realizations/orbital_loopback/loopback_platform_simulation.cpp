@@ -144,7 +144,7 @@ class Simulation : public LinkTransport {
       events_.add(step_loop, t0 + at + draw(milliseconds{0}, timing_.max_step_lateness), [this] { runHostSteps(); });
     }
     for (const PlayerId& player : playersOfRun()) {
-      for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
+      for (const StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
         const milliseconds at = pacing_policy::timeOfStep(opportunity);
         if (at > inputs_.until) {
           break;

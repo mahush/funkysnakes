@@ -11,7 +11,7 @@ std::mutex log_mutex;
 }  // namespace
 
 void Logger::initialize(const std::string& log_file_path) {
-  std::lock_guard<std::mutex> lock(log_mutex);
+  const std::lock_guard<std::mutex> lock(log_mutex);
   if (log_file.is_open()) {
     log_file.close();
   }
@@ -19,14 +19,14 @@ void Logger::initialize(const std::string& log_file_path) {
 }
 
 void Logger::shutdown() {
-  std::lock_guard<std::mutex> lock(log_mutex);
+  const std::lock_guard<std::mutex> lock(log_mutex);
   if (log_file.is_open()) {
     log_file.close();
   }
 }
 
 void Logger::log(const std::string& message) {
-  std::lock_guard<std::mutex> lock(log_mutex);
+  const std::lock_guard<std::mutex> lock(log_mutex);
   if (log_file.is_open()) {
     log_file << message;
     log_file.flush();
