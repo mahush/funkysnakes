@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
 
   std::cout << "seed " << *seed << ", timing " << timing_name << ", " << (within_contract ? "within" : "outside")
             << " the timing contract\n";
-  constexpr std::size_t ALL = static_cast<std::size_t>(-1);
+  constexpr auto ALL = static_cast<std::size_t>(-1);
   constexpr std::size_t FIRST_DIVERGENCES = 20;  // Later ones mostly follow from the first
   printSection("timeline of the realization", describeTimeline(realization), ALL);
   printSection("host's record", describeHostRecord(diagnosis.host), ALL);

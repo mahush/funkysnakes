@@ -291,7 +291,7 @@ struct Format<FoodView> {
     }
     FoodView view;
     for (const Json& item : food) {
-      const FoodId id = idAt<FoodId>(item, "id");
+      const auto id = idAt<FoodId>(item, "id");
       const bool is_new = view.food.emplace(id, pointAt(item, "position")).second;
       if (!is_new) {
         throw makeUnreadableText("food", "lists an id twice");
