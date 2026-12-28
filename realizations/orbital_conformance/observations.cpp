@@ -273,38 +273,54 @@ std::string describe(const reception::DiscardedTransmission& discarded) {
   return "discarded at the conclusion: " + describe(discarded.transmitted);
 }
 
+namespace {
+
+std::vector<std::string> describePhone(std::vector<std::string> lines,
+                                       const PlayerId& player,
+                                       const PhoneObservations& phone) {
+  lines.push_back("phone of " + player);
+  for (const game_boundary::StartRejected& rejected : phone.start_rejections) {
+    lines.push_back(indented(describe(rejected)));
+  }
+  for (const game_boundary::SubmissionOutcome& outcome : phone.outcomes) {
+    lines.push_back(indented(describe(outcome)));
+  }
+  for (const OrderRecord& record : phone.records) {
+    lines.push_back(indented(describe(record)));
+  }
+  for (const round_authority::RoundConcluded& concluded : phone.conclusions) {
+    lines.push_back(indented(describe(concluded)));
+  }
+  return lines;
+}
+
+std::vector<std::string> describeStep(std::vector<std::string> lines, const game_boundary::StepReport& step) {
+  if (step.activations.empty() && step.events.empty() && step.handovers.empty()) {
+    return lines;
+  }
+  lines.push_back("  step " + stepText(step.step));
+  for (const ActivationOutcome& outcome : step.activations) {
+    lines.push_back(indented(describe(outcome)));
+  }
+  for (const ArenaEvent& event : step.events) {
+    lines.push_back(indented(describe(event)));
+  }
+  for (const round_authority::HandoverGranted& handover : step.handovers) {
+    lines.push_back(indented(describe(handover)));
+  }
+  return lines;
+}
+
+}  // namespace
+
 std::vector<std::string> describeTimeline(const Observations& observations) {
   std::vector<std::string> lines;
   for (const auto& [player, phone] : observations.phones) {
-    lines.push_back("phone of " + player);
-    for (const game_boundary::StartRejected& rejected : phone.start_rejections) {
-      lines.push_back(indented(describe(rejected)));
-    }
-    for (const game_boundary::SubmissionOutcome& outcome : phone.outcomes) {
-      lines.push_back(indented(describe(outcome)));
-    }
-    for (const OrderRecord& record : phone.records) {
-      lines.push_back(indented(describe(record)));
-    }
-    for (const round_authority::RoundConcluded& concluded : phone.conclusions) {
-      lines.push_back(indented(describe(concluded)));
-    }
+    lines = describePhone(std::move(lines), player, phone);
   }
   lines.emplace_back("steps");
   for (const game_boundary::StepReport& step : observations.shared_screen.steps) {
-    if (step.activations.empty() && step.events.empty() && step.handovers.empty()) {
-      continue;
-    }
-    lines.push_back("  step " + stepText(step.step));
-    for (const ActivationOutcome& outcome : step.activations) {
-      lines.push_back(indented(describe(outcome)));
-    }
-    for (const ArenaEvent& event : step.events) {
-      lines.push_back(indented(describe(event)));
-    }
-    for (const round_authority::HandoverGranted& handover : step.handovers) {
-      lines.push_back(indented(describe(handover)));
-    }
+    lines = describeStep(std::move(lines), step);
   }
   for (const ArenaEvents& events : observations.shared_screen.ended_with_round) {
     for (const ArenaEvent& event : events) {
