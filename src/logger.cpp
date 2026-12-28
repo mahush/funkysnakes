@@ -6,30 +6,34 @@
 namespace snake {
 
 namespace {
-std::ofstream log_file;
+std::ofstream& logFile() {
+  static std::ofstream file;
+  return file;
+}
+
 std::mutex log_mutex;
 }  // namespace
 
 void Logger::initialize(const std::string& log_file_path) {
   const std::scoped_lock lock(log_mutex);
-  if (log_file.is_open()) {
-    log_file.close();
+  if (logFile().is_open()) {
+    logFile().close();
   }
-  log_file.open(log_file_path, std::ios::out | std::ios::app);
+  logFile().open(log_file_path, std::ios::out | std::ios::app);
 }
 
 void Logger::shutdown() {
   const std::scoped_lock lock(log_mutex);
-  if (log_file.is_open()) {
-    log_file.close();
+  if (logFile().is_open()) {
+    logFile().close();
   }
 }
 
 void Logger::log(const std::string& message) {
   const std::scoped_lock lock(log_mutex);
-  if (log_file.is_open()) {
-    log_file << message;
-    log_file.flush();
+  if (logFile().is_open()) {
+    logFile() << message;
+    logFile().flush();
   }
 }
 
