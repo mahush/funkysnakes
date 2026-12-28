@@ -36,6 +36,9 @@ ExcludeHeaderFilterRegex: '/_deps/'
 CheckOptions:
   # The functional successor style moves every state it passes on, trivially copyable or not
   - { key: performance-move-const-arg.CheckTriviallyCopyableMove, value: false }
+  # Running out of memory or container size ends the programs anyway, and an exception leaving main ends them as intended
+  - { key: bugprone-exception-escape.IgnoredExceptions, value: "bad_alloc,bad_array_new_length,length_error" }
+  - { key: bugprone-exception-escape.CheckMain, value: false }
   - { key: readability-identifier-naming.ClassCase, value: CamelCase }
   - { key: readability-identifier-naming.EnumCase, value: CamelCase }
   - { key: readability-identifier-naming.TypeAliasCase, value: CamelCase }
