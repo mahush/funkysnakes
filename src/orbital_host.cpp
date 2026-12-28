@@ -100,7 +100,7 @@ constexpr std::chrono::seconds LAST_MESSAGES_TIME{1};
 volatile std::sig_atomic_t interrupted = 0;
 
 // Only the host's own keys: none controls the game
-const orbital_view::KeyHelp KEY_HELP{{std::nullopt, "Esc quit"}};
+orbital_view::KeyHelp makeKeyHelp() { return {{std::nullopt, "Esc quit"}}; }
 
 /**
  * @brief What the command line asks for
@@ -416,16 +416,17 @@ int main(int argc, char** argv) {
   orbital_handover_flashes::HandoverFlashes flashes;
   std::optional<std::chrono::steady_clock::time_point> concluded_at;
   std::chrono::steady_clock::time_point next_log_at = std::chrono::steady_clock::now();
+  const orbital_view::KeyHelp key_help = makeKeyHelp();
   {
     const snake::NulDroppingCout nul_dropping_cout;  // Outlives the screen, which writes on teardown too
     auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
     auto component =
         ftxui::CatchEvent(ftxui::Renderer([&] {
                             if (!views) {
-                              return orbital_view::drawBeforeGame(lines_before_game, KEY_HELP);
+                              return orbital_view::drawBeforeGame(lines_before_game, key_help);
                             }
                             return orbital_view::draw(
-                                orbital_frame::build(*views, orbital_handover_flashes::bonusesOf(flashes)), KEY_HELP);
+                                orbital_frame::build(*views, orbital_handover_flashes::bonusesOf(flashes)), key_help);
                           }),
                           [&](const ftxui::Event& event) {
                             if (event == ftxui::Event::Escape) {
