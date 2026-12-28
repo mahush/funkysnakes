@@ -71,7 +71,7 @@ struct write_back_helper {
 
 // Helper: Extract additional outputs (beyond mutated fields)
 template <std::size_t Offset, std::size_t... Is, typename TTuple>
-auto extract_additional(TTuple&& result, std::index_sequence<Is...>) {
+auto extractAdditional(TTuple&& result, std::index_sequence<Is...>) {
   return std::make_tuple(std::move(std::get<Offset + Is>(result))...);
 }
 
@@ -142,34 +142,34 @@ auto lens(mutate_t<MutableMembers...>, read_t<ReadMembers...>, TOp op_fn) {
                               std::as_const(state.*ReadMembers)...,                      // Readonly fields
                               std::forward<decltype(pipeline_args)>(pipeline_args)...);  // Pipeline args
 
-    constexpr std::size_t num_mutable = sizeof...(MutableMembers);
+    constexpr std::size_t NUM_MUTABLE = sizeof...(MutableMembers);
 
     // Handle different result types
     if constexpr (!detail::is_tuple_v<decltype(result)>) {
       // Single return value - must have single mutable field
       // Note: dependent_true makes this assert dependent on result type (clang < 17 workaround)
-      static_assert(detail::dependent_true<decltype(result)> && num_mutable == 1,
+      static_assert(detail::dependent_true<decltype(result)> && NUM_MUTABLE == 1,
                     "Single return requires exactly one mutable field");
       state.*(detail::get_member<0>::template value<MutableMembers...>()) = std::move(result);
       return state;
 
     } else {
-      constexpr std::size_t result_size = std::tuple_size_v<std::decay_t<decltype(result)>>;
+      constexpr std::size_t RESULT_SIZE = std::tuple_size_v<std::decay_t<decltype(result)>>;
 
-      static_assert(result_size >= num_mutable, "Operation must return at least the mutated fields");
+      static_assert(RESULT_SIZE >= NUM_MUTABLE, "Operation must return at least the mutated fields");
 
       // Write back mutated fields
-      detail::write_back_helper<MutableMembers...>::apply(state, result, std::make_index_sequence<num_mutable>{});
+      detail::write_back_helper<MutableMembers...>::apply(state, result, std::make_index_sequence<NUM_MUTABLE>{});
 
-      if constexpr (result_size == num_mutable) {
+      if constexpr (RESULT_SIZE == NUM_MUTABLE) {
         // Simple case: only mutated fields returned
         return state;
       } else {
         // Extended case: mutated fields + additional outputs
-        auto additional = detail::extract_additional<num_mutable>(
-            std::move(result), std::make_index_sequence<result_size - num_mutable>{});
+        auto additional = detail::extractAdditional<NUM_MUTABLE>(std::move(result),
+                                                                 std::make_index_sequence<RESULT_SIZE - NUM_MUTABLE>{});
 
-        if constexpr (result_size == num_mutable + 1) {
+        if constexpr (RESULT_SIZE == NUM_MUTABLE + 1) {
           // Single additional output - unwrap from tuple
           return std::make_tuple(std::move(state), std::move(std::get<0>(additional)));
         } else {

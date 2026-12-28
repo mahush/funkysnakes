@@ -113,19 +113,19 @@ using Case = std::pair<std::function<bool(const TInput&)>,  // predicate
  *
  * @tparam TOtherwiseFn Type of default function
  * @tparam TCases Variadic case types
- * @param otherwiseFn Default transformation when no cases match
+ * @param otherwise_fn Default transformation when no cases match
  * @param cases Variadic list of predicate-action pairs
  * @return Function that applies conditional logic
  */
 template <typename TOtherwiseFn, typename... TCases>
-auto cond(TOtherwiseFn&& otherwiseFn, TCases&&... cases) {
+auto cond(TOtherwiseFn&& otherwise_fn, TCases&&... cases) {
   return [=](auto&& x) {
-    for (auto&& [predicateFn, action] : {cases...}) {
-      if (predicateFn(x)) {
-        return action(x);
+    for (auto&& [predicate_fn, transformer_fn] : {cases...}) {
+      if (predicate_fn(x)) {
+        return transformer_fn(x);
       }
     }
-    return otherwiseFn(x);
+    return otherwise_fn(x);
   };
 }
 
