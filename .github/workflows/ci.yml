@@ -164,6 +164,33 @@ jobs:
     - name: Check Format
       run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run -Werror
 
+  # The sources pass the checks of .clang-tidy. The version is pinned, as tools/lint requires the one whose checks
+  # .clang-tidy keeps. Linting reads the compile database only; the WebSocket configuration puts every realization
+  # into it.
+  lint:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install clang and clang-tidy
+      run: |
+        wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+        echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm-22.list
+        sudo apt-get update
+        sudo apt-get install -y clang-22 clang-tidy-22
+
+    - name: Setup CMake
+      uses: lukka/get-cmake@latest
+      with:
+        cmakeVersion: 3.31.2
+
+    - name: Configure CMake
+      run: cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON -DCMAKE_CXX_COMPILER=clang++-22
+
+    - name: Lint
+      run: tools/lint
+
   # The ESA model extracts the owners, their references, calls and tests, and answers its queries. It reads the compile
   # database only, so nothing is compiled; the WebSocket configuration puts every realization into it.
   esa-model:

@@ -73,8 +73,8 @@ tools/lint                   # Every tracked source of src/, semantic_artifacts/
 tools/lint src/logger.cpp    # Only the given files
 ```
 
-Lint the files a change touches before committing it. `tools/lint` prints one line per finding and a count per
-check; the whole clang-tidy output is in `build/last-lint.log`.
+Lint the files a change touches before committing it; CI lints the same files. `tools/lint` prints one line per finding
+and a count per check; the whole clang-tidy output is in `build/last-lint.log`.
 
 ### ESA model
 ```bash
@@ -193,4 +193,4 @@ skills already loaded.
 
 Every PR and every push to `main` builds and tests with each compiler listed in `.github/workflows/ci.yml`, with
 warnings as errors. A branch without a PR is not tested. The real-time test has a job of its own there, with the newest
-GCC and Clang; so has the phone page's TypeScript (`phone-page`).
+GCC and Clang; so have the phone page's TypeScript (`phone-page`) and `tools/lint` (`lint`).
