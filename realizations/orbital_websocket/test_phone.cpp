@@ -1,6 +1,7 @@
 #include "orbital_websocket/test_phone.hpp"
 
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace snake {
@@ -28,10 +29,10 @@ class TestPhone::Uplink : public placement_link::PhoneToHost {
 TestPhone::TestPhone(const PlayerId& player,
                      game_boundary::PlayersEndOutbound& players_side,
                      std::uint16_t port,
-                     const GameClock& clock,
+                     GameClock clock,
                      StepId last_step,
                      milliseconds first_message_delay)
-    : player_{player}, clock_{clock}, last_step_{last_step}, uplink_{std::make_unique<Uplink>(*this)} {
+    : player_{player}, clock_{std::move(clock)}, last_step_{last_step}, uplink_{std::make_unique<Uplink>(*this)} {
   composition_ = std::make_unique<placements::PhoneComposition>(player, players_side, *uplink_);
   opportunity_timer_ = std::make_unique<StepTimer>(
       thread_.ioContext(), clock_, [this](milliseconds now) { composition_->transmitAtDueOpportunities(now); });

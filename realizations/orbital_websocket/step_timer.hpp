@@ -48,7 +48,7 @@ class StepTimer {
    * @param clock Host game clock
    * @param fire_fn Called at each firing; may stop the timer
    */
-  StepTimer(asio::io_context& io_context, const GameClock& clock, FireFn fire_fn);
+  StepTimer(asio::io_context& io_context, GameClock clock, FireFn fire_fn);
 
   // Its pending wait refers to it: neither copied nor moved
   StepTimer(const StepTimer&) = delete;

@@ -39,12 +39,12 @@ class WebSocketHost::Downlink : public placement_link::HostToPhone {
 WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_screen,
                              const std::vector<PlayerId>& players,
                              RandomIntGeneratorFn random_int_fn,
-                             const GameClock& clock,
+                             GameClock clock,
                              const ListenEndpoint& endpoint,
                              const std::optional<std::filesystem::path>& page_directory,
                              StepId last_step,
                              milliseconds step_clock_ahead)
-    : clock_{clock}, last_step_{last_step} {
+    : clock_{std::move(clock)}, last_step_{last_step} {
   placement_link::HostToPhoneByPlayer phones;
   for (const PlayerId& player : players) {
     downlinks_[player] = std::make_unique<Downlink>(*this, player);

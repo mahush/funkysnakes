@@ -83,13 +83,13 @@ class LinkClient::WebSocket {
 };
 
 LinkClient::LinkClient(asio::io_context& io_context,
-                       const GameClock& clock,
+                       GameClock clock,
                        std::uint16_t port,
                        const PlayerId& player,
                        ReceiveFn receive_fn,
                        std::chrono::milliseconds first_message_delay)
     : io_context_{io_context},
-      clock_{clock},
+      clock_{std::move(clock)},
       receive_fn_{std::move(receive_fn)},
       web_socket_{std::make_unique<WebSocket>(*this, addressOf(port, player), first_message_delay)} {}
 

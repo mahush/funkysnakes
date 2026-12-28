@@ -48,7 +48,7 @@ class LinkClient {
    *                            message, and what follows it, is held up this long; zero for a working link
    */
   LinkClient(asio::io_context& io_context,
-             const GameClock& clock,
+             GameClock clock,
              std::uint16_t port,
              const PlayerId& player,
              ReceiveFn receive_fn,

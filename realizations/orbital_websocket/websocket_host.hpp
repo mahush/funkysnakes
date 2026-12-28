@@ -54,7 +54,7 @@ class WebSocketHost {
   WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_screen,
                 const std::vector<PlayerId>& players,
                 RandomIntGeneratorFn random_int_fn,
-                const GameClock& clock,
+                GameClock clock,
                 const ListenEndpoint& endpoint,
                 const std::optional<std::filesystem::path>& page_directory,
                 StepId last_step = pacing_policy::LAST_STEP,

@@ -272,12 +272,15 @@ class LinkServer::WebSockets {
 };
 
 LinkServer::LinkServer(asio::io_context& io_context,
-                       const GameClock& clock,
+                       GameClock clock,
                        const ListenEndpoint& endpoint,
                        const std::optional<std::filesystem::path>& page_directory,
                        const std::vector<PlayerId>& players,
                        ReceiveFn receive_fn)
-    : io_context_{io_context}, clock_{clock}, receive_fn_{std::move(receive_fn)}, clock_probe_timer_{io_context} {
+    : io_context_{io_context},
+      clock_{std::move(clock)},
+      receive_fn_{std::move(receive_fn)},
+      clock_probe_timer_{io_context} {
   for (const PlayerId& player : players) {
     links_.emplace(player, std::make_unique<Link>(player));
     clock_connections_.emplace(player, std::make_unique<ClockConnection>());

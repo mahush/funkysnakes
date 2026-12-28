@@ -8,8 +8,8 @@ namespace websocket {
 
 using std::chrono::milliseconds;
 
-StepTimer::StepTimer(asio::io_context& io_context, const GameClock& clock, FireFn fire_fn)
-    : timer_{io_context}, clock_{clock}, fire_fn_{std::move(fire_fn)} {}
+StepTimer::StepTimer(asio::io_context& io_context, GameClock clock, FireFn fire_fn)
+    : timer_{io_context}, clock_{std::move(clock)}, fire_fn_{std::move(fire_fn)} {}
 
 void StepTimer::start(milliseconds t0, StepId last_step) {
   t0_ = t0;
