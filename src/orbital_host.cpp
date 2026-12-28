@@ -153,6 +153,7 @@ std::vector<std::string> lanAddresses() {
                            (interface->ifa_flags & IFF_LOOPBACK) == 0;
     if (reachable) {
       std::array<char, INET_ADDRSTRLEN> text{};
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the sockets API hands IPv4 addresses as sockaddr
       const auto* address = reinterpret_cast<const sockaddr_in*>(interface->ifa_addr);
       if (inet_ntop(AF_INET, &address->sin_addr, text.data(), text.size()) != nullptr) {
         addresses.emplace_back(text.data());
@@ -402,10 +403,10 @@ int main(int argc, char** argv) {
   }
   // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs. The screen takes the first one
   // while it runs and raises it again here once it closed.
-  std::signal(SIGINT, [](int /* signal */) {
+  static_cast<void>(std::signal(SIGINT, [](int /* signal */) {
     interrupted = 1;
-    std::signal(SIGINT, SIG_DFL);
-  });
+    static_cast<void>(std::signal(SIGINT, SIG_DFL));
+  }));
 
   std::vector<std::string> lines_before_game = addressLines(players, host->port(), options->page_directory.has_value());
   lines_before_game.emplace_back("");
