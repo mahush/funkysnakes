@@ -29,7 +29,7 @@ int openInputDescriptor() {
     return dup(STDIN_FILENO);
   }
   const char* terminal_path = ttyname(STDIN_FILENO);
-  int terminal_fd = terminal_path ? open(terminal_path, O_RDONLY | O_NOCTTY | O_CLOEXEC) : -1;
+  const int terminal_fd = terminal_path ? open(terminal_path, O_RDONLY | O_NOCTTY | O_CLOEXEC) : -1;
   if (terminal_fd == -1) {
     throw std::system_error{errno, std::generic_category(), "cannot open the stdin terminal anew for key input"};
   }
@@ -78,7 +78,7 @@ void StdinReader::stopReading() {
 }
 
 std::optional<char> StdinReader::tryTakeChar() {
-  std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::mutex> lock(mutex_);
   if (queue_.empty()) {
     return std::nullopt;
   }
@@ -88,7 +88,7 @@ std::optional<char> StdinReader::tryTakeChar() {
 }
 
 bool StdinReader::hasChars() const {
-  std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::mutex> lock(mutex_);
   return !queue_.empty();
 }
 
@@ -104,7 +104,7 @@ void StdinReader::scheduleRead() {
       return;
     }
 
-    char ch = read_buffer_[0];
+    const char ch = read_buffer_[0];
     onCharRead(ch);
 
     // Schedule next read
@@ -116,7 +116,7 @@ void StdinReader::onCharRead(char ch) {
   // Enqueue character (like Subscription::enqueue)
   bool was_empty;
   {
-    std::lock_guard<std::mutex> lock(mutex_);
+    const std::lock_guard<std::mutex> lock(mutex_);
 
     // If queue is full, drop oldest char
     if (queue_.size() >= MAX_QUEUE_SIZE) {

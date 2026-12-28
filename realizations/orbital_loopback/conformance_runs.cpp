@@ -38,7 +38,7 @@ bool playInPlatformApplicationInEveryOrder(const Inputs& inputs,
   }
   TieBreaker tie_breaker = TieBreaker::following({});
   for (std::size_t run = 0; run < max_runs; ++run) {
-    LoopbackRun played = simulateLoopbackPlatform(inputs, timing, std::move(tie_breaker));
+    const LoopbackRun played = simulateLoopbackPlatform(inputs, timing, std::move(tie_breaker));
     on_run_fn(played.observations);
     std::optional<TieBreaker> next = played.tie_breaker.nextOrder();
     if (!next) {

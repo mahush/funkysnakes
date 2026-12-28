@@ -14,7 +14,7 @@ using std::chrono::milliseconds;
 
 milliseconds transmissionWindow() {
   milliseconds transmission_window = milliseconds::max();
-  for (StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
+  for (const StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
     const StepId scheduled = transmission_schedule_policy::scheduledStepOf(opportunity);
     transmission_window =
         std::min(transmission_window, pacing_policy::timeOfStep(scheduled) - pacing_policy::timeOfStep(opportunity));

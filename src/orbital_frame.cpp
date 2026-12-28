@@ -44,7 +44,7 @@ void putRoute(CellGrid& cells,
               CellRole role,
               const PlayerId& player) {
   Point p = head;
-  for (Direction move : route) {
+  for (const Direction move : route) {
     p = stepOn(p, move, board);
     put(cells, p, Cell{role, player});
   }

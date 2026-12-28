@@ -184,7 +184,7 @@ std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn,
     remaining -= *next;
 
     // Work due at the same instant runs in the order the lifecycle Authority defines
-    for (lifecycle::DueWork work : lifecycle::SAME_INSTANT_ORDER) {
+    for (const lifecycle::DueWork work : lifecycle::SAME_INSTANT_ORDER) {
       switch (work) {
         case lifecycle::DueWork::STEP:
           if (state.clock.running && state.clock.until_step <= milliseconds{0}) {

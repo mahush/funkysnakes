@@ -68,10 +68,11 @@ PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
     if (!snake_authority::alive(snake)) continue;
 
     auto dir_it = consumed_directions.find(player_id);
-    Direction dir = (dir_it != consumed_directions.end()) ? dir_it->second : snake_authority::currentDirection(snake);
+    const Direction dir =
+        (dir_it != consumed_directions.end()) ? dir_it->second : snake_authority::currentDirection(snake);
 
-    Point next_head = snake_authority::nextHead(snake, dir, board);
-    bool is_eating = std::find(food_positions.begin(), food_positions.end(), next_head) != food_positions.end();
+    const Point next_head = snake_authority::nextHead(snake, dir, board);
+    const bool is_eating = std::find(food_positions.begin(), food_positions.end(), next_head) != food_positions.end();
 
     if (is_eating) {
       snake = snake_authority::grow(snake, dir, board);
@@ -179,12 +180,12 @@ std::optional<Point> generateRandomFoodPosition(const Board& board,
   for (int attempt = 0; attempt < 100; ++attempt) {
     Point candidate{random_int_fn(0, board.width - 1), random_int_fn(0, board.height - 1)};
 
-    bool occupied_by_snake = std::any_of(snakes.begin(), snakes.end(), [&candidate](const auto& entry) {
+    const bool occupied_by_snake = std::any_of(snakes.begin(), snakes.end(), [&candidate](const auto& entry) {
       const Snake& snake = entry.second;
       const std::vector<Point>& tail = snake_authority::tail(snake);
       return snake_authority::head(snake) == candidate || std::find(tail.begin(), tail.end(), candidate) != tail.end();
     });
-    bool occupied_by_food = containsPoint(food_positions, candidate);
+    const bool occupied_by_food = containsPoint(food_positions, candidate);
 
     if (!occupied_by_snake && !occupied_by_food) {
       return candidate;
@@ -254,7 +255,7 @@ FoodPositions repositionRandomFood(RandomIntGeneratorFn random_int_fn,
     return food_positions;
   }
 
-  int food_index = random_int_fn(0, food_positions.size() - 1);
+  const int food_index = random_int_fn(0, food_positions.size() - 1);
   std::optional<Point> new_position = generateRandomFoodPosition(board, snakes, food_positions, random_int_fn);
   if (new_position) {
     food_positions[food_index] = *new_position;

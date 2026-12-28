@@ -59,7 +59,7 @@ std::tuple<IdentifiedFood, BlockedUntil> freeIdsOfEatenFood(IdentifiedFood ident
                                                             BlockedUntil blocked_until,
                                                             StepId step,
                                                             const std::vector<Point>& eaten) {
-  for (Point position : eaten) {
+  for (const Point position : eaten) {
     if (std::optional<FoodId> id = containers::keyOf(identified, position)) {
       identified.erase(*id);
       blocked_until[*id] = StepId{step.value + food_policy::FOOD_ID_REUSE_GAP};
