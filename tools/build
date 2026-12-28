@@ -5,13 +5,15 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-usage: tools/build [--test] [--simulated-conformance] [--esa] [target...]
+usage: tools/build [--test] [--simulated-conformance] [--real-time-conformance] [--esa] [target...]
 
 Configures build/ if it has no cache yet, builds the given targets (all without any) together with the
 targets of the chosen suites, and runs the suites only after a successful build.
 
   --test                   run test_snake
   --simulated-conformance  run the conformance runs in simulated time through ctest, in parallel
+  --real-time-conformance  run the conformance runs in real time through ctest, one at a time, on a machine
+                           that is otherwise idle; needs -DSNAKE_BUILD_WEBSOCKET=ON, which a new build/ gets
   --esa                    run the ESA model's unittests
 EOF
 }
@@ -24,12 +26,14 @@ jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
 
 run_test=false
 run_simulated_conformance=false
+run_real_time_conformance=false
 run_esa=false
 targets=()
 for arg in "$@"; do
   case "$arg" in
     --test) run_test=true ;;
     --simulated-conformance) run_simulated_conformance=true ;;
+    --real-time-conformance) run_real_time_conformance=true ;;
     --esa) run_esa=true ;;
     -h | --help) usage; exit 0 ;;
     -*) echo "unknown option: $arg" >&2; usage >&2; exit 2 ;;
@@ -40,6 +44,7 @@ done
 if [ ${#targets[@]} -gt 0 ]; then
   $run_test && targets+=(test_snake)
   $run_simulated_conformance && targets+=(test_orbital_conformance)
+  $run_real_time_conformance && targets+=(test_orbital_real_time)
 fi
 
 # The commit the build is from, +dirty if tracked files differ from it; untracked files don't count
@@ -53,6 +58,11 @@ cached_source_dir() {
   sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build_dir/CMakeCache.txt"
 }
 
+websocket_configured() {
+  # The values CMake takes as true, in any case; cmake keeps the value as it was given
+  grep -q -i -E '^SNAKE_BUILD_WEBSOCKET:BOOL=(ON|TRUE|YES|Y|1)$' "$build_dir/CMakeCache.txt"
+}
+
 configure_if_needed() {
   if [ -f "$build_dir/CMakeCache.txt" ]; then
     local cached
@@ -64,7 +74,9 @@ configure_if_needed() {
     return 0
   fi
   echo "configuring build/" >&2
-  if ! cmake -S "$repo_dir" -B "$build_dir" -DCMAKE_RULE_MESSAGES=OFF >>"$log_file" 2>&1; then
+  local options=(-DCMAKE_RULE_MESSAGES=OFF)
+  $run_real_time_conformance && options+=(-DSNAKE_BUILD_WEBSOCKET=ON)
+  if ! cmake -S "$repo_dir" -B "$build_dir" "${options[@]}" >>"$log_file" 2>&1; then
     print_build_failure
     return 1
   fi
@@ -91,6 +103,11 @@ build() {
   mkdir -p "$build_dir"
   : >"$log_file"
   configure_if_needed || return 1
+  if $run_real_time_conformance && ! websocket_configured; then
+    echo "build FAILED: --real-time-conformance needs build/ configured with -DSNAKE_BUILD_WEBSOCKET=ON:" >&2
+    echo "  cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON" >&2
+    return 1
+  fi
   local target_args=()
   # Bash before 4.4, such as the 3.2 of macOS, fails on an empty array under set -u unless it is expanded so
   for target in ${targets[@]+"${targets[@]}"}; do target_args+=(--target "$target"); done
@@ -110,11 +127,12 @@ run_test_snake() {
   GTEST_BRIEF=1 "$build_dir/test_snake" | grep -v '^Running main() from '
 }
 
-# Prints ctest's output without the line of each passing test; finding no test fails
-run_simulated_conformance_runs() {
+# Prints the output of ctest on the tests of the label without the line of each passing test; finding no test fails
+run_labelled_tests() {
+  local label=$1
   local noise='^ *Start +[0-9]+: |Passed +[0-9.]+ sec$|^Test project |^$'
-  noise+='|^Label Time Summary:|^simulated_conformance += '
-  ctest --test-dir "$build_dir" -L simulated_conformance -j "$jobs" --no-tests=error --output-on-failure 2>&1 |
+  noise+="|^Label Time Summary:|^$label += "
+  ctest --test-dir "$build_dir" -L "$label" -j "$jobs" --no-tests=error --output-on-failure 2>&1 |
     grep -v -E "$noise"
 }
 
@@ -127,10 +145,11 @@ run_esa_model_tests() {
   (cd "$repo_dir" && "$python" -m unittest discover -q tools/esa_model 2>&1)
 }
 
-# Runs one suite and says how it ended
+# Runs one suite, passing it the arguments after its function, and says how it ended
 run_suite() {
   local name=$1 suite_fn=$2
-  if "$suite_fn"; then
+  shift 2
+  if "$suite_fn" "$@"; then
     echo "$name OK"
   else
     echo "$name FAILED"
@@ -141,6 +160,7 @@ run_suite() {
 build || exit 1
 failed=0
 $run_test && { run_suite test_snake run_test_snake || failed=1; }
-$run_simulated_conformance && { run_suite simulated_conformance run_simulated_conformance_runs || failed=1; }
+$run_simulated_conformance && { run_suite simulated_conformance run_labelled_tests simulated_conformance || failed=1; }
+$run_real_time_conformance && { run_suite real_time_conformance run_labelled_tests real_time_conformance || failed=1; }
 $run_esa && { run_suite esa_model run_esa_model_tests || failed=1; }
 exit $failed

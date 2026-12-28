@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tools/build                  # Build everything in parallel
 tools/build orbital_snake    # Build only the given targets
 tools/build --test           # Build, then run test_snake
-tools/build --test --simulated-conformance --esa  # Build, then run all three suites
+tools/build --test --simulated-conformance --esa  # Build, then run the suites that need no WebSocket build
 
 # Configure by hand for other options, then build with tools/build
 cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON
@@ -34,6 +34,7 @@ ctest --test-dir build -j10 --output-on-failure -LE real_time_conformance  # All
 ```bash
 tools/build --test           # test_snake (fast)
 tools/build --simulated-conformance  # The conformance runs in simulated time, through ctest in parallel (slow)
+tools/build --real-time-conformance  # The conformance runs in real time, one at a time (SNAKE_BUILD_WEBSOCKET, idle machine)
 tools/build --esa            # The ESA model's unittests (fast)
 
 # Run specific test, after tools/build test_snake
@@ -53,8 +54,9 @@ GTEST_BRIEF=0 ./build/test_snake
   of this machine (about 3 s); `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and
   compares them with the Domain Application (about 20 s). Both are built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which
   downloads two more libraries. Run them when a change touches `realizations/orbital_websocket/` or
-  `realizations/orbital_placements/` and before such a PR, `test_orbital_real_time` with nothing else running: a busy
-  machine makes the games late, which fails the test. It prints how late they were.
+  `realizations/orbital_placements/` and before such a PR, `test_orbital_real_time` with
+  `tools/build --real-time-conformance` and nothing else running: a busy machine makes the games late, which fails the
+  test. It prints how late they were.
 - `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
   bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
   `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm`.
