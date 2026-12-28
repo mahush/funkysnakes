@@ -33,6 +33,8 @@ WarningsAsErrors: '*'
 HeaderFilterRegex: '.*'
 ExcludeHeaderFilterRegex: '/_deps/'
 CheckOptions:
+  # The functional successor style moves every state it passes on, trivially copyable or not
+  - { key: performance-move-const-arg.CheckTriviallyCopyableMove, value: false }
   - { key: readability-identifier-naming.ClassCase, value: CamelCase }
   - { key: readability-identifier-naming.EnumCase, value: CamelCase }
   - { key: readability-identifier-naming.TypeAliasCase, value: CamelCase }
