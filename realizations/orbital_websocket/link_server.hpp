@@ -87,7 +87,7 @@ class LinkServer {
    * @throws std::runtime_error if the server cannot accept connections
    */
   LinkServer(asio::io_context& io_context,
-             const GameClock& clock,
+             GameClock clock,
              const ListenEndpoint& endpoint,
              const std::optional<std::filesystem::path>& page_directory,
              const std::vector<PlayerId>& players,

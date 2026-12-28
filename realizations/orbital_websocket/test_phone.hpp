@@ -48,7 +48,7 @@ class TestPhone {
   TestPhone(const PlayerId& player,
             game_boundary::PlayersEndOutbound& players_side,
             std::uint16_t port,
-            const GameClock& clock,
+            GameClock clock,
             StepId last_step = pacing_policy::LAST_STEP,
             std::chrono::milliseconds first_message_delay = std::chrono::milliseconds{0});
   ~TestPhone();
