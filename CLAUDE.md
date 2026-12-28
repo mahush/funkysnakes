@@ -23,6 +23,7 @@ the suites only on a binary it just built. The whole log is in `build/last-build
 ```bash
 ./build/snake_actors      # Run main application
 ctest --test-dir build -j10 --output-on-failure  # Run all tests, real-time runs included if built
+ctest --test-dir build -j10 --output-on-failure -LE real_time_conformance  # All tests but the real-time runs
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal

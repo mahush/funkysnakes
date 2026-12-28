@@ -429,8 +429,9 @@ elseif(SNAKE_BUILD_TESTS)
     # Conformance runs of the WebSocket realization in real time, over sockets of this machine
     add_executable(test_orbital_real_time tests/test_orbital_real_time_runs.cpp)
     target_link_libraries(test_orbital_real_time PRIVATE orbital_real_time_run gtest_main snake_compile_options)
-    # One at a time and beside no other test, as a busy machine makes them late
-    gtest_discover_tests(test_orbital_real_time PROPERTIES RUN_SERIAL TRUE)
+    # One at a time and beside no other test, as a busy machine makes them late; labelled, so that
+    # ctest -LE real_time_conformance leaves them out
+    gtest_discover_tests(test_orbital_real_time PROPERTIES RUN_SERIAL TRUE LABELS real_time_conformance)
   endif()
 endif()
 
