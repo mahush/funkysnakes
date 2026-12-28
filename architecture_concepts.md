@@ -61,7 +61,7 @@ Domain code should never directly construct or manipulate module state—only pa
 
 ```cpp
 // Module handles lazy initialization internally
-State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd) {
+State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd) {
   // Lazy init: create queue if player doesn't exist
   auto [queue_it, inserted] = state.queues.try_emplace(cmd.player_id, std::deque<Direction>{});
   // ... rest of logic

@@ -142,8 +142,8 @@ class FunctionFactsTest(unittest.TestCase):
     def test_a_function_passed_without_calling_it_is_told_apart_from_a_call(self):
         caller = "classic_arena_authority::steer"
 
-        self.assertIn("steering_authority::try_add", self.callees(caller, kind="passed"))
-        self.assertNotIn("steering_authority::try_add", self.callees(caller))
+        self.assertIn("steering_authority::tryAdd", self.callees(caller, kind="passed"))
+        self.assertNotIn("steering_authority::tryAdd", self.callees(caller))
 
     def test_a_call_through_a_callback_is_unresolved(self):
         lines = self.unresolved_lines("generateRandomFoodPosition")
