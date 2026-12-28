@@ -12,15 +12,25 @@ Checks: >
     -misc-non-private-member-variables-in-classes,
     -modernize-use-trailing-return-type,
     -readability-identifier-length,
-WarningsAsErrors: true
+WarningsAsErrors: '*'
 CheckOptions:
-  # Enable specific Google style options
-  - { key: readability-identifier-naming.VariableCase, value: snake_case }
-  - { key: readability-identifier-naming.FunctionCase, value: camelBack }
   - { key: readability-identifier-naming.ClassCase, value: CamelCase }
-  - { key: readability-identifier-naming.MemberCase, value: snake_case }
-  - { key: readability-identifier-naming.MemberSuffix, value: '_' }
-  - { key: readability-braces-around-statements.ShortStatementBraces, value: false }
-  - { key: readability-braces-around-statements.ShortCaseBraces, value: false }
-  - { key: readability-braces-around-statements.AllowShortLoopsOnASingleLine, value: true }
-  - { key: readability-braces-around-statements.AllowShortFunctionsOnASingleLine, value: All }
+  - { key: readability-identifier-naming.EnumCase, value: CamelCase }
+  - { key: readability-identifier-naming.TypeAliasCase, value: CamelCase }
+  - { key: readability-identifier-naming.EnumConstantCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.FunctionCase, value: camelBack }
+  # The lenses, views and decorators of the functional-programming skill are snake_case
+  - { key: readability-identifier-naming.FunctionIgnoredRegexp, value: '^(over|view|with)_[a-z0-9_]+$' }
+  - { key: readability-identifier-naming.NamespaceCase, value: lower_case }
+  - { key: readability-identifier-naming.VariableCase, value: lower_case }
+  - { key: readability-identifier-naming.ParameterCase, value: lower_case }
+  - { key: readability-identifier-naming.ConstexprVariableCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.GlobalConstantCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.StaticConstantCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.PublicMemberCase, value: lower_case }
+  - { key: readability-identifier-naming.ProtectedMemberCase, value: lower_case }
+  - { key: readability-identifier-naming.ProtectedMemberSuffix, value: '_' }
+  - { key: readability-identifier-naming.PrivateMemberCase, value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberSuffix, value: '_' }
+  - { key: readability-identifier-naming.TypeTemplateParameterCase, value: CamelCase }
+  - { key: readability-identifier-naming.TypeTemplateParameterPrefix, value: 'T' }
