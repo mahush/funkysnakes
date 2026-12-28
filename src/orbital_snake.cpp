@@ -45,12 +45,14 @@ using orbital::game_boundary::Views;
 constexpr std::chrono::milliseconds FRAME_INTERVAL{50};
 
 // The keys of both players on the shared keyboard, and those of the game
-const orbital_view::KeyHelp KEY_HELP{
-    {snake::PLAYER_A, "1 to 0"},
-    {snake::PLAYER_B, "q to p"},
-    {std::nullopt, "n new"},
-    {std::nullopt, "Esc quit"},
-};
+orbital_view::KeyHelp makeKeyHelp() {
+  return {
+      {snake::PLAYER_A, "1 to 0"},
+      {snake::PLAYER_B, "q to p"},
+      {std::nullopt, "n new"},
+      {std::nullopt, "Esc quit"},
+  };
+}
 
 // One player's side in the terminal: the player watches the shared screen, which shows every outcome in its views, so
 // only the food they can name by id is kept
@@ -147,10 +149,11 @@ int main() {
       screen.Exit();
     }
   };
+  const orbital_view::KeyHelp key_help = makeKeyHelp();
   auto component = ftxui::CatchEvent(
       ftxui::Renderer([&] {
         return orbital_view::draw(
-            orbital_frame::build(shared_screen.views(), orbital_handover_flashes::bonusesOf(flashes)), KEY_HELP);
+            orbital_frame::build(shared_screen.views(), orbital_handover_flashes::bonusesOf(flashes)), key_help);
       }),
       [&](const ftxui::Event& event) {
         if (auto key = tryKey(event)) {
