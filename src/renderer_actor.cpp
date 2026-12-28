@@ -140,8 +140,8 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     // clang-format on
 
     // Calculate starting position to center the text
-    const int text_height = game_over_text.size();
-    const int text_width = game_over_text[0].length();
+    const int text_height = static_cast<int>(game_over_text.size());
+    const int text_width = static_cast<int>(game_over_text[0].length());
     const int start_y = (state.board.height - text_height) / 2;
     const int start_x = (state.board.width - text_width) / 2;
 
@@ -165,10 +165,10 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
     // Then overlay the text on top
     for (size_t i = 0; i < game_over_text.size(); ++i) {
-      const int y = start_y + i;
+      const int y = start_y + static_cast<int>(i);
       if (y >= 0 && y < state.board.height) {
         for (size_t j = 0; j < game_over_text[i].length(); ++j) {
-          const int x = start_x + j;
+          const int x = start_x + static_cast<int>(j);
           if (x >= 0 && x < state.board.width && game_over_text[i][j] != ' ') {
             board[y][x] = game_over_text[i][j];
           }
@@ -193,8 +193,8 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     // clang-format on
 
     // Calculate starting position to center the symbol
-    const int symbol_height = pause_symbol.size();
-    const int symbol_width = pause_symbol[0].length();
+    const int symbol_height = static_cast<int>(pause_symbol.size());
+    const int symbol_width = static_cast<int>(pause_symbol[0].length());
     const int start_y = (state.board.height - symbol_height) / 2;
     const int start_x = (state.board.width - symbol_width) / 2;
 
@@ -219,10 +219,10 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
     // Then overlay the pause symbol on top
     for (size_t i = 0; i < pause_symbol.size(); ++i) {
-      const int y = start_y + i;
+      const int y = start_y + static_cast<int>(i);
       if (y >= 0 && y < state.board.height) {
         for (size_t j = 0; j < pause_symbol[i].length(); ++j) {
-          const int x = start_x + j;
+          const int x = start_x + static_cast<int>(j);
           if (x >= 0 && x < state.board.width && pause_symbol[i][j] != ' ') {
             board[y][x] = pause_symbol[i][j];
           }

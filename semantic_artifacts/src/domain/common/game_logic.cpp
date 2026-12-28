@@ -259,7 +259,7 @@ FoodPositions repositionRandomFood(const RandomIntGeneratorFn& random_int_fn,
     return food_positions;
   }
 
-  const int food_index = random_int_fn(0, food_positions.size() - 1);
+  const int food_index = random_int_fn(0, static_cast<int>(food_positions.size()) - 1);
   std::optional<Point> new_position = generateRandomFoodPosition(board, snakes, food_positions, random_int_fn);
   if (new_position) {
     food_positions[food_index] = *new_position;
