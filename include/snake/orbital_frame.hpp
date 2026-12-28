@@ -45,9 +45,9 @@ struct Cell {
   std::optional<PlayerId> player;
   std::optional<orbital::FoodId> food_id;  // Id of the food a food cell shows
 
-  Cell(CellRole cell_role = CellRole::EMPTY,
-       std::optional<PlayerId> cell_player = std::nullopt,
-       std::optional<orbital::FoodId> cell_food_id = std::nullopt)
+  explicit Cell(CellRole cell_role = CellRole::EMPTY,
+                std::optional<PlayerId> cell_player = std::nullopt,
+                std::optional<orbital::FoodId> cell_food_id = std::nullopt)
       : role{cell_role}, player{std::move(cell_player)}, food_id{cell_food_id} {}
 
   bool operator==(const Cell& other) const noexcept {
