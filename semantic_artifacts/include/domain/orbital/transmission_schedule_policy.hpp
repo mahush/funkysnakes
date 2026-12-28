@@ -47,10 +47,10 @@ constexpr int intervalAfter(StepId opportunity) {
   const StepId elapsed = opportunity < pacing_policy::LAST_STEP ? opportunity : pacing_policy::LAST_STEP;
   // The interval scaled by the duration stays whole, so it is rounded to steps only once
   const std::chrono::milliseconds::rep scaled =
-      MAX_INTERVAL.count() * duration.count() -
-      (MAX_INTERVAL - MIN_INTERVAL).count() * pacing_policy::timeOfStep(elapsed).count();
+      (MAX_INTERVAL.count() * duration.count()) -
+      ((MAX_INTERVAL - MIN_INTERVAL).count() * pacing_policy::timeOfStep(elapsed).count());
   const std::chrono::milliseconds::rep scaled_step = pacing_policy::STEP_INTERVAL.count() * duration.count();
-  const std::chrono::milliseconds::rep steps = (scaled + scaled_step / 2) / scaled_step;
+  const std::chrono::milliseconds::rep steps = (scaled + (scaled_step / 2)) / scaled_step;
   return steps < 1 ? 1 : static_cast<int>(steps);
 }
 
