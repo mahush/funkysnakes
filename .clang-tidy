@@ -42,6 +42,8 @@ CheckOptions:
   - { key: bugprone-exception-escape.CheckMain, value: false }
   # An interface declares only its virtual destructor
   - { key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor, value: true }
+  # Deleting the copy operations suppresses the move operations
+  - { key: cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted, value: true }
   - { key: cppcoreguidelines-avoid-non-const-global-variables.AllowInternalLinkage, value: true }
   - { key: readability-identifier-naming.ClassCase, value: CamelCase }
   - { key: readability-identifier-naming.EnumCase, value: CamelCase }
