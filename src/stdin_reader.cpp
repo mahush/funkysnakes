@@ -25,12 +25,12 @@ namespace {
  *         description again
  */
 int openInputDescriptor() {
-  if (!isatty(STDIN_FILENO)) {
+  if (isatty(STDIN_FILENO) == 0) {
     // A pipe or file never shares its description with stdout
     return dup(STDIN_FILENO);
   }
   const char* terminal_path = ttyname(STDIN_FILENO);
-  const int terminal_fd = terminal_path ? open(terminal_path, O_RDONLY | O_NOCTTY | O_CLOEXEC) : -1;
+  const int terminal_fd = (terminal_path != nullptr) ? open(terminal_path, O_RDONLY | O_NOCTTY | O_CLOEXEC) : -1;
   if (terminal_fd == -1) {
     throw std::system_error{errno, std::generic_category(), "cannot open the stdin terminal anew for key input"};
   }
