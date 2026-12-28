@@ -18,6 +18,8 @@ namespace snake {
 //
 // C++17 compliant implementation
 
+// Tags and type traits keep the snake_case names of the standard library, which readers of them expect
+// NOLINTBEGIN(readability-identifier-naming)
 // Tag types for configuration
 template <auto... Members>
 struct mutate_t {};
@@ -31,12 +33,16 @@ inline constexpr mutate_t<Members...> mutate{};
 
 template <auto... Members>
 inline constexpr read_t<Members...> read{};
+// NOLINTEND(readability-identifier-naming)
 
 // ============================================================================
 // Implementation Details
 // ============================================================================
 
 namespace detail {
+
+// Tags and type traits keep the snake_case names of the standard library, which readers of them expect
+// NOLINTBEGIN(readability-identifier-naming)
 
 // Helper: Extract class type from member pointer type
 template <typename TMemberPtr>
@@ -89,6 +95,8 @@ inline constexpr bool is_tuple_v = is_tuple<std::decay_t<TCandidate>>::value;
 // (workaround for clang < 17 evaluating static_assert in discarded branches)
 template <typename>
 inline constexpr bool dependent_true = true;
+
+// NOLINTEND(readability-identifier-naming)
 
 }  // namespace detail
 
