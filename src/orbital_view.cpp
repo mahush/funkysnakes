@@ -163,6 +163,7 @@ ftxui::Element board(const Frame& frame) {
   std::vector<ftxui::Element> rows;
   for (const auto& row : frame.cells) {
     std::vector<ftxui::Element> cells;
+    cells.reserve(row.size());
     for (const Cell& cell : row) {
       cells.push_back(cellElement(cell));
     }
@@ -325,6 +326,7 @@ ftxui::Element keyHelpLine(const KeyHelp& key_help) {
 
 ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHelp& key_help) {
   std::vector<ftxui::Element> elements;
+  elements.reserve(lines.size());
   for (const std::string& line : lines) {
     elements.push_back(ftxui::text(line));
   }
@@ -335,6 +337,7 @@ ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHe
 
 ftxui::Element draw(const Frame& frame, const KeyHelp& key_help) {
   std::vector<PlayerId> players;
+  players.reserve(frame.players.size());
   for (const auto& [player, panel] : frame.players) {
     players.push_back(player);
   }

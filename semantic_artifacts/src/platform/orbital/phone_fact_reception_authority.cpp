@@ -73,6 +73,7 @@ takeOrdersForStep(State state, StepId step) {
   state.waiting_ = std::move(still_waiting);
 
   std::vector<Order> orders;
+  orders.reserve(taken.size());
   for (const auto& [player, order] : taken) {
     orders.push_back(order);
   }
@@ -81,6 +82,7 @@ takeOrdersForStep(State state, StepId step) {
 
 std::tuple<State, std::vector<DiscardedTransmission>> conclude(State state) {
   std::vector<DiscardedTransmission> discarded;
+  discarded.reserve(state.waiting_.size());
   for (const OrderTransmitted& sent : state.waiting_) {
     discarded.push_back(DiscardedTransmission{sent});
   }

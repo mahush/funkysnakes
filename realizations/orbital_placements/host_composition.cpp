@@ -161,6 +161,7 @@ Observations withViews(Observations observations, const State& state) {
 
 std::vector<PlayerId> playersOf(const arena_authority::RoundSetup& setup) {
   std::vector<PlayerId> players;
+  players.reserve(setup.layout.snakes.size());
   for (const auto& [player, snake] : setup.layout.snakes) {
     players.push_back(player);
   }
