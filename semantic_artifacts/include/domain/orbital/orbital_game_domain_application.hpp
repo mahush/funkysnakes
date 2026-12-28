@@ -123,6 +123,7 @@ class DomainApplication : public game_boundary::PlayersEndInbound, public Execut
                     RandomIntGeneratorFn random_int_fn);
 
   // One game reporting to its players' sides and one shared screen: neither copied nor moved
+  ~DomainApplication() override = default;
   DomainApplication(const DomainApplication&) = delete;
   DomainApplication& operator=(const DomainApplication&) = delete;
   DomainApplication(DomainApplication&&) = delete;

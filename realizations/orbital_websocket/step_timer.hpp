@@ -51,6 +51,7 @@ class StepTimer {
   StepTimer(asio::io_context& io_context, GameClock clock, FireFn fire_fn);
 
   // Its pending wait refers to it: neither copied nor moved
+  ~StepTimer() = default;
   StepTimer(const StepTimer&) = delete;
   StepTimer& operator=(const StepTimer&) = delete;
   StepTimer(StepTimer&&) = delete;

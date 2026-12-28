@@ -109,6 +109,7 @@ class HostComposition {
                   RandomIntGeneratorFn random_int_fn);
 
   // One game reporting to one shared screen: neither copied nor moved
+  ~HostComposition() = default;
   HostComposition(const HostComposition&) = delete;
   HostComposition& operator=(const HostComposition&) = delete;
   HostComposition(HostComposition&&) = delete;
