@@ -88,7 +88,7 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
     const ArenaEvents& events,
     const std::set<PlayerId>& alive) {
   if (!isRunning(state)) {
-    return {std::move(state), {}, std::nullopt};
+    return {std::move(state), std::vector<HandoverGranted>{}, std::nullopt};
   }
 
   state.now_ = now;
@@ -113,7 +113,7 @@ std::tuple<State, std::vector<HandoverGranted>, std::optional<RoundConcluded>> o
 
 std::tuple<State, std::vector<HandoverGranted>> observeTransmission(State state, const OrderTransmitted& transmitted) {
   if (transmitted.round != state.round_) {
-    return {std::move(state), {}};
+    return {std::move(state), std::vector<HandoverGranted>{}};
   }
   std::vector<HandoverGranted> granted;
   std::vector<scoring_policy::Bank> bonus;
