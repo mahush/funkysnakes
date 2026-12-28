@@ -68,6 +68,24 @@ is_compiled() {
   grep -q -F "\"file\": \"$repo_dir/$1\"" "$compile_commands"
 }
 
+# The path relative to the repository of a file given relative to the working directory, or absolute
+repo_relative() {
+  local directory
+  directory=$(cd "$(dirname "$1")" 2>/dev/null && pwd) || { echo "$1"; return; }
+  local absolute="$directory/$(basename "$1")"
+  echo "${absolute#"$repo_dir/"}"
+}
+
+# The lines of the log that report a finding in the repository, with their path relative to it
+findings_of() {
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      "$repo_dir/"*) printf '%s\n' "${line#"$repo_dir/"}" ;;
+    esac
+  done <"$1" | grep -E '^[^:]+:[0-9]+:[0-9]+: (warning|error): .*\]$'
+}
+
 clang_tidy=$(find_clang_tidy) || {
   echo "lint FAILED: no clang-tidy $required_major_version; brew install llvm@$required_major_version, or set CLANG_TIDY" >&2
   exit 1
@@ -84,6 +102,10 @@ fi
 if [ ${#files[@]} -eq 0 ]; then
   while IFS= read -r file; do files+=("$file"); done < <(
     git -C "$repo_dir" ls-files 'src/*.cpp' 'semantic_artifacts/*.cpp' 'realizations/*.cpp')
+else
+  given=("${files[@]}")
+  files=()
+  for file in "${given[@]}"; do files+=("$(repo_relative "$file")"); done
 fi
 compiled=()
 skipped=()
@@ -113,12 +135,18 @@ fi
 extra_args=()
 while IFS= read -r arg; do extra_args+=("$arg"); done < <(sysroot_args)
 
+# Each run writes a log of its own, as the parallel runs would interleave their lines in a shared one
+log_dir="$build_dir/lint-logs"
+rm -rf "$log_dir"
+mkdir -p "$log_dir"
 (cd "$repo_dir" && printf '%s\n' "${compiled[@]}" |
-  xargs -P "$jobs" -n 1 "$clang_tidy" --quiet -p "$build_dir" ${extra_args[@]+"${extra_args[@]}"}) >"$log_file" 2>&1
+  xargs -P "$jobs" -n 1 bash -c 'log="$1/$(printf "%s" "${@: -1}" | tr / _).log"; shift; "$@" >"$log" 2>&1' _ \
+    "$log_dir" "$clang_tidy" --quiet -p "$build_dir" ${extra_args[@]+"${extra_args[@]}"})
 tidy_status=$?
+cat "$log_dir"/*.log >"$log_file"
 
 # A header's finding repeats for every file that includes it
-findings=$(grep -E '^/[^ ]+:[0-9]+:[0-9]+: (warning|error): .*\]$' "$log_file" | sed "s|^$repo_dir/||" | sort -u)
+findings=$(findings_of "$log_file" | sort -u)
 finding_count=$(printf '%s' "$findings" | grep -c '')
 
 if [ "$finding_count" -gt 0 ]; then
