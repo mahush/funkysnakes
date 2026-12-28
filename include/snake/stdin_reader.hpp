@@ -27,7 +27,7 @@ namespace snake {
 class StdinReader : public funkyactors::InputSource<char> {
  public:
   explicit StdinReader(asio::io_context& io);
-  ~StdinReader();
+  ~StdinReader() override;
 
   // Non-copyable, non-movable
   StdinReader(const StdinReader&) = delete;

@@ -72,7 +72,7 @@ class PlatformApplication : public game_boundary::PlayersEndInbound,
                       game_boundary::SharedScreenEndOutbound& shared_screen,
                       LinkTransport& transport,
                       RandomIntGeneratorFn random_int_fn);
-  ~PlatformApplication();
+  ~PlatformApplication() override;
 
   // The compositions refer to each other through the links: neither copied nor moved
   PlatformApplication(const PlatformApplication&) = delete;
