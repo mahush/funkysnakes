@@ -58,7 +58,7 @@ Pure functions eliminate unnecessary interactions with external state: the core 
 
 ```cpp
 auto tick_pipeline_fn = makePipe(
-    over_steering_authority_state(steering_authority::try_consume_next),
+    over_steering_authority_state(steering_authority::tryConsumeNext),
     over_snakes_viewing_board_and_food(moveSnakes),
     over_snakes_and_events(handleCollisions),
     when<0>(isBiteDropFoodMode, over_food(dropSegmentsAsFood)),

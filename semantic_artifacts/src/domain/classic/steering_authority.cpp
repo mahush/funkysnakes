@@ -5,12 +5,12 @@
 namespace snake {
 namespace steering_authority {
 
-bool is_opposite(Direction a, Direction b) {
+bool isOpposite(Direction a, Direction b) {
   return (a == Direction::UP && b == Direction::DOWN) || (a == Direction::DOWN && b == Direction::UP) ||
          (a == Direction::LEFT && b == Direction::RIGHT) || (a == Direction::RIGHT && b == Direction::LEFT);
 }
 
-State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd) {
+State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd) {
   // Look up player's snake
   auto snake_it = snakes.find(cmd.player);
   if (snake_it == snakes.end()) {
@@ -27,7 +27,7 @@ State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand
   // Rule 1: Undo rule - if opposite of first queued direction, clear queue
   if (!player_queue.empty()) {
     Direction first_queued = player_queue.front();
-    if (is_opposite(new_dir, first_queued)) {
+    if (isOpposite(new_dir, first_queued)) {
       player_queue.clear();
       // Continue to add the new direction below
     }
@@ -37,7 +37,7 @@ State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand
   Direction effective_dir = player_queue.empty() ? snake_authority::currentDirection(snake) : player_queue.back();
 
   // Rule 2: Reject 180° turn from effective direction
-  if (is_opposite(new_dir, effective_dir)) {
+  if (isOpposite(new_dir, effective_dir)) {
     return state;  // Reject, return unchanged
   }
 
@@ -57,7 +57,7 @@ State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand
   return state;
 }
 
-std::tuple<State, PerPlayerDirection> try_consume_next(State state) {
+std::tuple<State, PerPlayerDirection> tryConsumeNext(State state) {
   PerPlayerDirection next_directions;
 
   // Consume one direction from each player's queue

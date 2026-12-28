@@ -43,7 +43,7 @@ struct State {
 /**
  * @brief Check if two directions are opposite (180° turn)
  */
-bool is_opposite(Direction a, Direction b);
+bool isOpposite(Direction a, Direction b);
 
 /**
  * @brief Add incoming direction command with filtering logic
@@ -60,7 +60,7 @@ bool is_opposite(Direction a, Direction b);
  * @param cmd Direction command from player
  * @return Updated state
  */
-State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd);
+State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd);
 
 /**
  * @brief Consume next direction from each player's queue (one per player)
@@ -68,7 +68,7 @@ State try_add(State state, const PerPlayerSnakes& snakes, const DirectionCommand
  * @param state Module state containing direction queues
  * @return Tuple of (updated state, consumed directions per player)
  */
-std::tuple<State, PerPlayerDirection> try_consume_next(State state);
+std::tuple<State, PerPlayerDirection> tryConsumeNext(State state);
 
 }  // namespace steering_authority
 

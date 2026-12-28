@@ -25,7 +25,7 @@ PerPlayerSnakes oneSnake(Direction heading) {
 std::vector<Direction> queued(steering_authority::State state, const PlayerId& player_id) {
   std::vector<Direction> result;
   while (true) {
-    auto [next_state, consumed] = steering_authority::try_consume_next(state);
+    auto [next_state, consumed] = steering_authority::tryConsumeNext(state);
     state = next_state;
     auto it = consumed.find(player_id);
     if (it == consumed.end()) {
@@ -38,7 +38,7 @@ std::vector<Direction> queued(steering_authority::State state, const PlayerId& p
 
 }  // namespace
 
-/// @section steering_authority::try_add
+/// @section steering_authority::tryAdd
 ///
 /// Acceptance and cancellation of buffered steering intentions.
 
@@ -46,7 +46,7 @@ std::vector<Direction> queued(steering_authority::State state, const PlayerId& p
 TEST(SteeringAuthority, QueuesPerpendicularTurn) {
   // When: a perpendicular turn is added
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
 
   // Then: it is queued
   EXPECT_EQ(queued(state, PLAYER_A), (std::vector<Direction>{Direction::UP}));
@@ -56,7 +56,7 @@ TEST(SteeringAuthority, QueuesPerpendicularTurn) {
 TEST(SteeringAuthority, RejectsTurnIntoCurrentHeading) {
   // When: a turn into the current heading is added
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::RIGHT));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::RIGHT));
 
   // Then: it is rejected
   EXPECT_TRUE(queued(state, PLAYER_A).empty());
@@ -66,7 +66,7 @@ TEST(SteeringAuthority, RejectsTurnIntoCurrentHeading) {
 TEST(SteeringAuthority, RejectsReverseOfHeading) {
   // When: the reverse of the heading is added
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
 
   // Then: it is rejected
   EXPECT_TRUE(queued(state, PLAYER_A).empty());
@@ -76,10 +76,10 @@ TEST(SteeringAuthority, RejectsReverseOfHeading) {
 TEST(SteeringAuthority, ChecksTurnAgainstLastQueuedTurn) {
   // Given: a turn is queued
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
 
   // When: the reverse of the heading is added
-  state = steering_authority::try_add(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
 
   // Then: it is queued
   EXPECT_EQ(queued(state, PLAYER_A), (std::vector<Direction>{Direction::UP, Direction::LEFT}));
@@ -89,11 +89,11 @@ TEST(SteeringAuthority, ChecksTurnAgainstLastQueuedTurn) {
 TEST(SteeringAuthority, BuffersAtMostTwoTurns) {
   // Given: two turns are queued
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
-  state = steering_authority::try_add(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
 
   // When: another valid turn is added
-  state = steering_authority::try_add(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
 
   // Then: it is rejected
   EXPECT_EQ(queued(state, PLAYER_A), (std::vector<Direction>{Direction::UP, Direction::LEFT}));
@@ -103,11 +103,11 @@ TEST(SteeringAuthority, BuffersAtMostTwoTurns) {
 TEST(SteeringAuthority, ReplacesQueueWithOppositeOfFirstQueuedTurn) {
   // Given: two turns are queued
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
-  state = steering_authority::try_add(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::LEFT));
 
   // When: the opposite of the first queued turn is added
-  state = steering_authority::try_add(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::DOWN));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::DOWN));
 
   // Then: the queue holds only the new turn
   EXPECT_EQ(queued(state, PLAYER_A), (std::vector<Direction>{Direction::DOWN}));
@@ -117,10 +117,10 @@ TEST(SteeringAuthority, ReplacesQueueWithOppositeOfFirstQueuedTurn) {
 TEST(SteeringAuthority, KeepsCancellationWhenNewTurnIsRejected) {
   // Given: a turn is queued
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_A, Direction::UP));
 
   // When: its opposite is added, which reverses the heading
-  state = steering_authority::try_add(state, oneSnake(Direction::UP), steer(PLAYER_A, Direction::DOWN));
+  state = steering_authority::tryAdd(state, oneSnake(Direction::UP), steer(PLAYER_A, Direction::DOWN));
 
   // Then: the queue is cleared and the new turn is not queued
   EXPECT_TRUE(queued(state, PLAYER_A).empty());
@@ -130,13 +130,13 @@ TEST(SteeringAuthority, KeepsCancellationWhenNewTurnIsRejected) {
 TEST(SteeringAuthority, RejectsTurnOfUnknownPlayer) {
   // When: a turn is added for an unknown player
   steering_authority::State state =
-      steering_authority::try_add({}, oneSnake(Direction::RIGHT), steer(PLAYER_B, Direction::UP));
+      steering_authority::tryAdd({}, oneSnake(Direction::RIGHT), steer(PLAYER_B, Direction::UP));
 
   // Then: it is rejected
   EXPECT_TRUE(queued(state, PLAYER_B).empty());
 }
 
-/// @section steering_authority::try_consume_next
+/// @section steering_authority::tryConsumeNext
 ///
 /// One buffered turn per player is applied per arena step.
 
@@ -152,12 +152,12 @@ PerPlayerSnakes makeTwoSnakes() {
 /// @brief Ensures that each player's first buffered turn is consumed in one step
 TEST(SteeringAuthority, ConsumesOneTurnPerPlayer) {
   // Given: turns are queued for both players
-  steering_authority::State state = steering_authority::try_add({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
-  state = steering_authority::try_add(state, makeTwoSnakes(), steer(PLAYER_A, Direction::LEFT));
-  state = steering_authority::try_add(state, makeTwoSnakes(), steer(PLAYER_B, Direction::DOWN));
+  steering_authority::State state = steering_authority::tryAdd({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
+  state = steering_authority::tryAdd(state, makeTwoSnakes(), steer(PLAYER_A, Direction::LEFT));
+  state = steering_authority::tryAdd(state, makeTwoSnakes(), steer(PLAYER_B, Direction::DOWN));
 
   // When: the next turns are consumed
-  auto [new_state, consumed] = steering_authority::try_consume_next(state);
+  auto [new_state, consumed] = steering_authority::tryConsumeNext(state);
 
   // Then: the first turn of each player is consumed
   EXPECT_EQ(consumed, (PerPlayerDirection{{PLAYER_A, Direction::UP}, {PLAYER_B, Direction::DOWN}}));
@@ -166,13 +166,13 @@ TEST(SteeringAuthority, ConsumesOneTurnPerPlayer) {
 /// @brief Ensures that a second buffered turn is kept for the next step
 TEST(SteeringAuthority, ConsumesQueuedTurnsInOrder) {
   // Given: two turns are queued and the first was consumed
-  steering_authority::State state = steering_authority::try_add({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
-  state = steering_authority::try_add(state, makeTwoSnakes(), steer(PLAYER_A, Direction::LEFT));
-  state = steering_authority::try_add(state, makeTwoSnakes(), steer(PLAYER_B, Direction::DOWN));
-  state = std::get<0>(steering_authority::try_consume_next(state));
+  steering_authority::State state = steering_authority::tryAdd({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
+  state = steering_authority::tryAdd(state, makeTwoSnakes(), steer(PLAYER_A, Direction::LEFT));
+  state = steering_authority::tryAdd(state, makeTwoSnakes(), steer(PLAYER_B, Direction::DOWN));
+  state = std::get<0>(steering_authority::tryConsumeNext(state));
 
   // When: the next turns are consumed
-  auto [new_state, consumed] = steering_authority::try_consume_next(state);
+  auto [new_state, consumed] = steering_authority::tryConsumeNext(state);
 
   // Then: the second turn is consumed
   EXPECT_EQ(consumed, (PerPlayerDirection{{PLAYER_A, Direction::LEFT}}));
@@ -181,11 +181,11 @@ TEST(SteeringAuthority, ConsumesQueuedTurnsInOrder) {
 /// @brief Ensures that nothing is consumed once all buffered turns are applied
 TEST(SteeringAuthority, ConsumesNothingOnceAllTurnsAreConsumed) {
   // Given: all queued turns were consumed
-  steering_authority::State state = steering_authority::try_add({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
-  state = std::get<0>(steering_authority::try_consume_next(state));
+  steering_authority::State state = steering_authority::tryAdd({}, makeTwoSnakes(), steer(PLAYER_A, Direction::UP));
+  state = std::get<0>(steering_authority::tryConsumeNext(state));
 
   // When: the next turns are consumed
-  auto [new_state, consumed] = steering_authority::try_consume_next(state);
+  auto [new_state, consumed] = steering_authority::tryConsumeNext(state);
 
   // Then: nothing is consumed
   EXPECT_TRUE(consumed.empty());

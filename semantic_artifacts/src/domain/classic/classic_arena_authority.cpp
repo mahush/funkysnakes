@@ -55,7 +55,7 @@ State initial(const RandomIntGeneratorFn& random_int_fn, const StartLayout& layo
 }
 
 State steer(State state, const DirectionCommand& cmd) {
-  return over_steering_authority_state_viewing_snakes(steering_authority::try_add)(std::move(state), cmd);
+  return over_steering_authority_state_viewing_snakes(steering_authority::tryAdd)(std::move(state), cmd);
 }
 
 State requestFoodReposition(State state) {
@@ -70,7 +70,7 @@ State tick(const RandomIntGeneratorFn& random_int_fn, State state) {
   // clang-format off
   auto tick_pipeline_fn = makePipe(
       clearEvents,                                                                                    // → state
-      over_steering_authority_state(steering_authority::try_consume_next),                // → (state, next_directions)
+      over_steering_authority_state(steering_authority::tryConsumeNext),                // → (state, next_directions)
       over_snakes_viewing_board_and_food(moveSnakes),                                                 // → state
       over_snakes(handleCollisionsOfStep),                                                            // → (state, events, dropped_segments)
       MAKE_CALLABLE(appendStageEvents),                                                               // → (state, dropped_segments)
