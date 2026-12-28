@@ -139,7 +139,7 @@ class LinkServer::WebSockets {
         .onopen([&server](crow::websocket::connection& connection) {
           Link& link = linkOf(connection);
           {
-            const std::lock_guard<std::mutex> lock{link.connection_mutex};
+            const std::scoped_lock lock{link.connection_mutex};
             link.connection = &connection;
           }
           asio::post(server.io_context_, [&link] {
@@ -160,7 +160,7 @@ class LinkServer::WebSockets {
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
           Link& link = linkOf(connection);
           {
-            const std::lock_guard<std::mutex> lock{link.connection_mutex};
+            const std::scoped_lock lock{link.connection_mutex};
             link.connection = nullptr;
           }
           if (code != crow::websocket::CloseStatusCode::NormalClosure) {
@@ -186,7 +186,7 @@ class LinkServer::WebSockets {
         .onopen([&server](crow::websocket::connection& connection) {
           ClockConnection& clock_connection = clockConnectionOf(connection);
           {
-            const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+            const std::scoped_lock lock{clock_connection.connection_mutex};
             clock_connection.connection = &connection;
           }
           asio::post(server.io_context_, [&server, &clock_connection] { server.probe(clock_connection); });
@@ -202,7 +202,7 @@ class LinkServer::WebSockets {
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
           ClockConnection& clock_connection = clockConnectionOf(connection);
           {
-            const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+            const std::scoped_lock lock{clock_connection.connection_mutex};
             clock_connection.connection = nullptr;
           }
           asio::post(server.io_context_, [&clock_connection, reason, code] {
@@ -315,7 +315,7 @@ void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message)
     return;
   }
   {
-    const std::lock_guard<std::mutex> lock{link.connection_mutex};
+    const std::scoped_lock lock{link.connection_mutex};
     if (link.connection != nullptr) {
       link.connection->send_text(std::move(text));
       return;
@@ -371,7 +371,7 @@ void LinkServer::fail(Link& link, const std::string& reason) {
 }
 
 void LinkServer::closeFailed(Link& link) {
-  const std::lock_guard<std::mutex> lock{link.connection_mutex};
+  const std::scoped_lock lock{link.connection_mutex};
   if (link.connection != nullptr) {
     link.connection->close("the link failed", crow::websocket::CloseStatusCode::PolicyViolated);
   }
@@ -397,7 +397,7 @@ void LinkServer::probe(ClockConnection& clock_connection) {
   if (clock_connection.log.failure) {
     return;
   }
-  const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+  const std::scoped_lock lock{clock_connection.connection_mutex};
   if (clock_connection.connection != nullptr) {
     // Read last, so that the probe tells the time it left as closely as it can
     clock_connection.connection->send_text(encodeClockProbe(clock_.at(std::chrono::steady_clock::now())));
@@ -413,7 +413,7 @@ void LinkServer::receiveAnswer(ClockConnection& clock_connection,
   const std::variant<ClockProbeAnswer, DecodingError> decoded = decodeClockProbeAnswer(text);
   if (const auto* error = std::get_if<DecodingError>(&decoded)) {
     clock_connection.log.failure = "received no answer to a probe: " + error->reason;
-    const std::lock_guard<std::mutex> lock{clock_connection.connection_mutex};
+    const std::scoped_lock lock{clock_connection.connection_mutex};
     if (clock_connection.connection != nullptr) {
       clock_connection.connection->close("no answer to a probe", crow::websocket::CloseStatusCode::PolicyViolated);
     }

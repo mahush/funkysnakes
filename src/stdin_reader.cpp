@@ -79,7 +79,7 @@ void StdinReader::stopReading() {
 }
 
 std::optional<char> StdinReader::tryTakeChar() {
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::scoped_lock lock(mutex_);
   if (queue_.empty()) {
     return std::nullopt;
   }
@@ -89,7 +89,7 @@ std::optional<char> StdinReader::tryTakeChar() {
 }
 
 bool StdinReader::hasChars() const {
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::scoped_lock lock(mutex_);
   return !queue_.empty();
 }
 
@@ -117,7 +117,7 @@ void StdinReader::onCharRead(char ch) {
   // Enqueue character (like Subscription::enqueue)
   bool was_empty = false;
   {
-    const std::lock_guard<std::mutex> lock(mutex_);
+    const std::scoped_lock lock(mutex_);
 
     // If queue is full, drop oldest char
     if (queue_.size() >= MAX_QUEUE_SIZE) {

@@ -224,7 +224,7 @@ class HandingOverSharedScreen : public game_boundary::SharedScreenEndOutbound {
 
   void orderSubmitted(const OrderSubmitted& /* submitted */) override {}
   void stepReported(const game_boundary::StepReport& step) override {
-    const std::lock_guard<std::mutex> lock{mutex_};
+    const std::scoped_lock lock{mutex_};
     arrived_.granted = orbital_handover_flashes::collectGranted(std::move(arrived_.granted), step);
   }
   void orderTransmitted(const OrderTransmitted& /* transmitted */) override {}
@@ -232,13 +232,13 @@ class HandingOverSharedScreen : public game_boundary::SharedScreenEndOutbound {
   void concluded(const round_authority::RoundConcluded& /* concluded */) override {}
   void viewsUpdated(const game_boundary::Views& views) override {
     auto latest = std::make_shared<const game_boundary::Views>(views);
-    const std::lock_guard<std::mutex> lock{mutex_};
+    const std::scoped_lock lock{mutex_};
     arrived_.views = std::move(latest);
   }
 
   // What arrived since the last call
   Arrived takeArrived() {
-    const std::lock_guard<std::mutex> lock{mutex_};
+    const std::scoped_lock lock{mutex_};
     return std::exchange(arrived_, {});
   }
 
@@ -299,7 +299,7 @@ class LogFile {
   bool isOpen() const { return file_.is_open(); }
 
   void writeLine(const std::string& line) {
-    const std::lock_guard<std::mutex> lock{mutex_};
+    const std::scoped_lock lock{mutex_};
     file_ << line << '\n' << std::flush;
   }
 
