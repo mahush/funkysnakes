@@ -228,6 +228,7 @@ std::tuple<State, Observations> stepped(const RandomIntGeneratorFn& random_int_f
   if (concluded) {
     std::tie(state, observations) = concludedWith(std::move(state), std::move(observations), *concluded);
   }
+  // NOLINTNEXTLINE(bugprone-use-after-move): std::tie gave it a new value
   return {std::move(state), std::move(observations)};
 }
 
@@ -236,8 +237,10 @@ std::tuple<State, Observations> ranDueSteps(const RandomIntGeneratorFn& random_i
                                             State state,
                                             std::chrono::milliseconds host_time) {
   Observations observations;
+  // NOLINTNEXTLINE(bugprone-use-after-move): std::tie gave it a new value
   while (phaseOf(state) == GamePhase::RUNNING &&
          state.t0 + pacing_policy::timeOfStep(arena_authority::upcomingStep(*state.arena)) <= host_time) {
+    // NOLINTNEXTLINE(bugprone-use-after-move): std::tie gave it a new value
     std::tie(state, observations) = stepped(random_int_fn, std::move(state), std::move(observations));
   }
   observations = withViews(std::move(observations), state);
