@@ -25,10 +25,10 @@ namespace orbital {
  * The target is a position, not a food item: food disappearing there does not change the order.
  */
 struct Order {
-  RoundId round;
-  OrderNumber id;
+  RoundId round{};
+  OrderNumber id{};
   PlayerId player;
-  Point target;
+  Point target{};
 
   bool operator==(const Order& other) const noexcept {
     return round == other.round && id == other.id && player == other.player && target == other.target;

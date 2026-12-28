@@ -47,7 +47,7 @@ enum class Rejection {
  */
 struct LateTransmission {
   OrderTransmitted transmitted;
-  StepId step;  // Step it was taken for
+  StepId step{};  // Step it was taken for
 
   bool operator==(const LateTransmission& other) const noexcept {
     return transmitted == other.transmitted && step == other.step;
@@ -59,8 +59,8 @@ struct LateTransmission {
  */
 struct SupersededTransmission {
   OrderTransmitted transmitted;
-  OrderNumber by;  // The newer order
-  StepId step;     // Step for which it lost its place
+  OrderNumber by{};  // The newer order
+  StepId step{};     // Step for which it lost its place
 
   bool operator==(const SupersededTransmission& other) const noexcept {
     return transmitted == other.transmitted && by == other.by && step == other.step;

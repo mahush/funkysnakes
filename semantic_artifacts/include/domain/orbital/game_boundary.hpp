@@ -175,8 +175,8 @@ struct SelectionView {
  */
 struct HandoverOutlookView {
   PlayerId player;
-  StepId step;                               // Last step that ran when the outlook began to hold (Arena Authority)
-  round_authority::HandoverOutlook outlook;  // What choosing a successor earns (Round Authority)
+  StepId step{};                               // Last step that ran when the outlook began to hold (Arena Authority)
+  round_authority::HandoverOutlook outlook{};  // What choosing a successor earns (Round Authority)
 
   bool operator==(const HandoverOutlookView& other) const {
     return player == other.player && step == other.step && outlook == other.outlook;

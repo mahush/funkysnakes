@@ -34,7 +34,7 @@ namespace order_selection_authority {
  */
 struct Selection {
   Order order;
-  StepId submitted_at;
+  StepId submitted_at{};
   std::optional<OrderNumber> replaced;  // The selection this submission replaced
 
   bool operator==(const Selection& other) const {
@@ -53,7 +53,7 @@ struct View;
  */
 class State {
  private:
-  RoundId round_;
+  RoundId round_{};
   std::map<PlayerId, int> submitted_count_;   // Orders submitted so far per player
   std::map<PlayerId, Selection> selections_;  // The selected, not yet transmitted order per player
 

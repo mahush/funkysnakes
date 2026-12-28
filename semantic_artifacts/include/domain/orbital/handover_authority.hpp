@@ -68,9 +68,9 @@ struct ObservedStep {
  */
 struct HandoverGranted {
   PlayerId player;
-  OrderNumber order;  // The successor that took over
-  int chain;          // Its position in the chain
-  int bonus;          // Bonus held for it until it ends
+  OrderNumber order{};  // The successor that took over
+  int chain{};          // Its position in the chain
+  int bonus{};          // Bonus held for it until it ends
 
   bool operator==(const HandoverGranted& other) const noexcept {
     return player == other.player && order == other.order && chain == other.chain && bonus == other.bonus;

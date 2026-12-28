@@ -63,8 +63,8 @@ struct RenderableStateMsg {
  * This is separate from RenderableStateMsg which contains only visual game elements.
  */
 struct GameStateMetadataMsg {
-  GameId game_id;                // Routing
-  game_boundary::Status status;  // Boundary observation
+  GameId game_id;                  // Routing
+  game_boundary::Status status{};  // Boundary observation
 };
 
 /**

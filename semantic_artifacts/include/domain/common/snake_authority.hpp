@@ -30,9 +30,9 @@ namespace snake_authority {
  */
 class Snake {
  private:
-  Point head_;
+  Point head_{};
   std::vector<Point> tail_;
-  Direction current_direction_;
+  Direction current_direction_{};
   bool alive_{true};
 
   // Queries

@@ -128,7 +128,7 @@ struct Conclusion {
 struct Frame {
   CellGrid cells;
   UplinkTimeline uplink;  // One overview row and two lane slots per board row the labels leave
-  std::chrono::milliseconds remaining;
+  std::chrono::milliseconds remaining{};
   std::optional<Conclusion> conclusion;     // Once the round concluded
   std::map<PlayerId, PlayerPanel> players;  // One per snake in the arena
 };
