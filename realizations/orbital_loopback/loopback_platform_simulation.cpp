@@ -106,7 +106,8 @@ class Simulation : public LinkTransport {
   milliseconds now() const { return events_.now(); }
 
   void send(const placement_link::LinkMessage& message) override {
-    if (const auto* started = std::get_if<placement_link::GameStarted>(&message.message); started && !scheduled_) {
+    if (const auto* started = std::get_if<placement_link::GameStarted>(&message.message);
+        (started != nullptr) && !scheduled_) {
       scheduleGameFrom(started->t0);
     }
     const bool to_host = message.direction == placement_link::LinkMessage::Direction::TO_HOST;
