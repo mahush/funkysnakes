@@ -142,7 +142,15 @@ run_esa_model_tests() {
     echo "no virtual environment of the ESA model; create it as CLAUDE.md says under ESA model" >&2
     return 1
   fi
-  (cd "$repo_dir" && "$python" -m unittest discover -q tools/esa_model 2>&1)
+  # Verbose, so that a skipped test says why; without the lines of each passing test, which are two for a test with a
+  # docstring: its name, then the docstring with the result
+  (cd "$repo_dir" && "$python" -m unittest discover -v tools/esa_model 2>&1) | awk '
+    /^test[A-Za-z0-9_]* \(.*\)$/ { held = $0; next }
+    / \.\.\. ok$/ { held = ""; next }
+    /^$/ { next }
+    { if (held != "") print held; held = ""; print }
+    END { if (held != "") print held }
+  '
 }
 
 # Runs one suite, passing it the arguments after its function, and says how it ended

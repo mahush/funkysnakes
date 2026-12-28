@@ -15,6 +15,13 @@ import extraction
 model = None
 
 
+def websocket_configured():
+    """Whether build/ compiles the WebSocket realization and its tests, so that they are in the model"""
+    cache = extraction.BUILD / "CMakeCache.txt"
+    flag = re.compile(r"^SNAKE_BUILD_WEBSOCKET:BOOL=(ON|TRUE|YES|Y|1)$", re.MULTILINE | re.IGNORECASE)
+    return cache.is_file() and flag.search(cache.read_text()) is not None
+
+
 def setUpModule():
     global model
     model = esa_model.Model(extraction.load_facts())
@@ -334,6 +341,8 @@ class TestsQueryTest(unittest.TestCase):
     def lines(self, name, max_tokens=2000):
         return esa_model.tests_lines(model, model.resolve(name), max_tokens)
 
+    @unittest.skipUnless(websocket_configured(), "the WebSocket tests are not configured, so they are not in the model; "
+                         "configure with: cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON")
     def test_every_test_in_the_sources_is_in_the_model(self):
         declaration = re.compile(r"^\s*TEST(?:_F|_P)?\((\w+),\s*(\w+)\)", re.MULTILINE)
         files = (extraction.REPO / "tests").glob("*.cpp")
