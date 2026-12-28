@@ -4,7 +4,6 @@
 
 #include <chrono>
 
-#include "domain/orbital/transmission_schedule_policy.hpp"
 #include "orbital_recording_ends.hpp"
 #include "orbital_websocket/real_time_wait.hpp"
 #include "orbital_websocket/test_phone.hpp"
@@ -18,12 +17,8 @@ namespace {
 
 constexpr RoundId ROUND{1};
 
-// A tap that a busy machine makes miss the first opportunity is sent at this one
-constexpr StepId SECOND_OPPORTUNITY =
-    transmission_schedule_policy::nextOpportunityAfter(transmission_schedule_policy::FIRST_OPPORTUNITY);
-
 /**
- * @brief A host with a phone for each player, all connected, which play up to the second opportunity at most
+ * @brief A host with a phone for each player, all connected, which play the whole round unless stopped
  */
 class TestPhoneTest : public ::testing::Test {
  protected:
@@ -34,10 +29,9 @@ class TestPhoneTest : public ::testing::Test {
               [](int /* min */, int max) { return max; },
               clock_,
               ListenEndpoint{},
-              std::nullopt,
-              SECOND_OPPORTUNITY},
-        phone_a_{PLAYER_A, player_a_, host_.port(), clock_, SECOND_OPPORTUNITY},
-        phone_b_{PLAYER_B, player_b_, host_.port(), clock_, SECOND_OPPORTUNITY} {
+              std::nullopt},
+        phone_a_{PLAYER_A, player_a_, host_.port(), clock_},
+        phone_b_{PLAYER_B, player_b_, host_.port(), clock_} {
     EXPECT_TRUE(
         comesTrue([this] { return host_.everyPhoneConnected() && phone_a_.connected() && phone_b_.connected(); }));
   }

@@ -43,14 +43,17 @@ GTEST_BRIEF=0 ./build/test_snake
 ```
 
 - `tests/README.md` shows the levels of tests and the question each answers, and says when to update it.
-- `test_snake` holds every test except the conformance runs; run it after each change.
+- `test_snake` holds every test except the conformance runs, the socket tests of `test_orbital_websocket` and the
+  WebAssembly phone's; run it after each change.
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
   Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
   with `tools/build --simulated-conformance`; CI runs both executables.
-- `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and compares them with the Domain
-  Application (about 20 s). It is built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which downloads two more libraries. Run it
-  when a change touches `realizations/orbital_websocket/` or `realizations/orbital_placements/` and before such a PR,
-  with nothing else running: a busy machine makes the games late, which fails the test. It prints how late they were.
+- `test_orbital_websocket` tests the host, the test phone and the link client of the WebSocket realization over sockets
+  of this machine (about 3 s); `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and
+  compares them with the Domain Application (about 20 s). Both are built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which
+  downloads two more libraries. Run them when a change touches `realizations/orbital_websocket/` or
+  `realizations/orbital_placements/` and before such a PR, `test_orbital_real_time` with nothing else running: a busy
+  machine makes the games late, which fails the test. It prints how late they were.
 - `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
   bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
   `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm`.
