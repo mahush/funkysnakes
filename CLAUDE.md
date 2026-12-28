@@ -6,23 +6,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Build
 ```bash
-# Standard build
-cmake -S . -B build
-cmake --build build
+tools/build                  # Build everything in parallel
+tools/build orbital_snake    # Build only the given targets
+tools/build --test           # Build, then run test_snake
+tools/build --test --simulated-conformance --esa  # Build, then run all three suites
 
-# With specific compiler
-cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-16
-cmake --build build
+# Configure by hand for other options, then build with tools/build
+cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON
+cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DCMAKE_CXX_COMPILER=g++-16
 ```
 
-Claude sessions configure with `-DCMAKE_RULE_MESSAGES=OFF`: a build then prints only compiler output and one line per
-target instead of a progress line per file (a full build drops from ~25 KB to ~0.5 KB).
+**Build and run tests through `tools/build`:** its exit status and its one-line result tell a failed build, and it runs
+the suites only on a binary it just built. The whole log is in `build/last-build.log`.
 
 ### Run
 ```bash
 ./build/snake_actors      # Run main application
-./build/test_snake        # Run tests (about 1 s)
-ctest --test-dir build -j10 --output-on-failure  # Run all tests, conformance runs included, in parallel (about 35 s)
+ctest --test-dir build -j10 --output-on-failure  # Run all tests, real-time runs included if built
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
@@ -31,13 +31,11 @@ ctest --test-dir build -j10 --output-on-failure  # Run all tests, conformance ru
 
 ### Testing
 ```bash
-# Build with tests enabled (default)
-cmake -S . -B build -DSNAKE_BUILD_TESTS=ON
-cmake --build build
-./build/test_snake
-ctest --test-dir build -j10 --output-on-failure
+tools/build --test           # test_snake (fast)
+tools/build --simulated-conformance  # The conformance runs in simulated time, through ctest in parallel (slow)
+tools/build --esa            # The ESA model's unittests (fast)
 
-# Run specific test
+# Run specific test, after tools/build test_snake
 ./build/test_snake --gtest_filter=TestName.*
 
 # Full output with every test, instead of only the summary and failures
@@ -48,7 +46,7 @@ GTEST_BRIEF=0 ./build/test_snake
 - `test_snake` holds every test except the conformance runs; run it after each change.
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
   Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
-  through `ctest -j10`, which runs all tests in half the time the executable alone takes; CI runs both executables.
+  with `tools/build --simulated-conformance`; CI runs both executables.
 - `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and compares them with the Domain
   Application (about 20 s). It is built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which downloads two more libraries. Run it
   when a change touches `realizations/orbital_websocket/` or `realizations/orbital_placements/` and before such a PR,
@@ -81,7 +79,7 @@ python3 -m venv tools/esa_model/.venv
 tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # other queries: see below
-tools/esa_model/.venv/bin/python -m unittest discover tools/esa_model          # its tests (about 6 s)
+tools/build --esa                                                              # its tests (fast)
 ```
 
 - **Use it to choose what to read, then read that code.** Names and signatures are no evidence for what the code does.
