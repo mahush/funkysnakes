@@ -300,7 +300,7 @@ class LogFile {
 
   void writeLine(const std::string& line) {
     const std::lock_guard<std::mutex> lock{mutex_};
-    file_ << line << std::endl;
+    file_ << line << '\n' << std::flush;
   }
 
  private:
@@ -365,16 +365,16 @@ class HostLogger {
 int main(int argc, char** argv) {
   const std::optional<Options> options = parseOptions(argc, argv);
   if (!options) {
-    std::cerr << "Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]" << std::endl;
+    std::cerr << "Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]\n";
     return 2;
   }
   if (options->page_directory && !std::filesystem::is_regular_file(*options->page_directory / "index.html")) {
-    std::cerr << "The page directory " << *options->page_directory << " holds no index.html" << std::endl;
+    std::cerr << "The page directory " << *options->page_directory << " holds no index.html\n";
     return 2;
   }
   LogFile log{options->log_path};
   if (!log.isOpen()) {
-    std::cerr << "The log file " << options->log_path << " cannot be written" << std::endl;
+    std::cerr << "The log file " << options->log_path << " cannot be written\n";
     return 2;
   }
   const std::string log_path = std::filesystem::absolute(options->log_path).string();
@@ -397,7 +397,7 @@ int main(int argc, char** argv) {
                  ListenEndpoint{"0.0.0.0", options->port},
                  options->page_directory);
   } catch (const std::exception& error) {
-    std::cerr << "The host cannot accept connections on port " << options->port << ": " << error.what() << std::endl;
+    std::cerr << "The host cannot accept connections on port " << options->port << ": " << error.what() << '\n';
     return 1;
   }
   // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs. The screen takes the first one
@@ -464,6 +464,6 @@ int main(int argc, char** argv) {
   }
   logger.logChanges();
   host->stop();
-  std::cout << "The host logged to " << log_path << std::endl;
+  std::cout << "The host logged to " << log_path << '\n';
   return 0;
 }
