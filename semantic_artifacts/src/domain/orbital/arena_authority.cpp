@@ -57,7 +57,7 @@ std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(Executin
                                                                         const Board& board,
                                                                         const Order& order) {
   if (std::optional<RejectionReason> reason = rejectionOf(ended, round, snakes, board, order)) {
-    return {std::move(executing), OrderRejected{order.id, order.player, *reason}, {}};
+    return {std::move(executing), OrderRejected{order.id, order.player, *reason}, ArenaEvents{}};
   }
 
   const Snake& snake = snakes.at(order.player);

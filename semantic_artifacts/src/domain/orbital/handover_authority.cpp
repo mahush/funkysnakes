@@ -189,7 +189,7 @@ State startChains(const std::vector<PlayerId>& players) {
 std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
     State state, const ObservedStep& step) {
   if (state.ended_) {
-    return {std::move(state), {}, {}};
+    return {std::move(state), std::vector<HandoverGranted>{}, std::vector<scoring_policy::Bank>{}};
   }
   state.steps_.push_back(step);
   std::vector<HandoverGranted> granted;
@@ -202,11 +202,11 @@ std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank
 std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
     State state, const OrderTransmitted& transmitted) {
   if (state.ended_ || state.chains_.count(transmitted.player) == 0) {
-    return {std::move(state), {}, {}};
+    return {std::move(state), std::vector<HandoverGranted>{}, std::vector<scoring_policy::Bank>{}};
   }
   std::vector<OrderTransmitted>& known = state.transmissions_[transmitted.player];
   if (!isNewTransmission(known, transmitted)) {
-    return {std::move(state), {}, {}};
+    return {std::move(state), std::vector<HandoverGranted>{}, std::vector<scoring_policy::Bank>{}};
   }
   known.push_back(transmitted);
   std::vector<HandoverGranted> granted;
