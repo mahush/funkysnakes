@@ -171,6 +171,7 @@ std::tuple<State, Observations> withViews(State state, Observations observations
 
 std::vector<PlayerId> playersOf(const arena_authority::RoundSetup& setup) {
   std::vector<PlayerId> players;
+  players.reserve(setup.layout.snakes.size());
   for (const auto& [player, snake] : setup.layout.snakes) {
     players.push_back(player);
   }

@@ -110,6 +110,7 @@ std::optional<TieBreaker> TieBreaker::nextOrder() const {
     return std::nullopt;
   }
   std::vector<std::size_t> picks;
+  picks.reserve(position);
   for (std::size_t i = 0; i < position; ++i) {
     picks.push_back(tie_breaks_[i].picked);
   }

@@ -325,6 +325,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
 
 std::vector<std::string> describeHostRecord(const placements::Record& host) {
   std::vector<std::string> lines;
+  lines.reserve(host.submission_receipts.size());
   for (const placements::SubmissionReceipt& receipt : host.submission_receipts) {
     lines.push_back(describe(receipt));
   }
