@@ -99,7 +99,7 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleSelfBites
   for (auto& [player_id, snake] : snakes) {
     if (snake_authority::alive(snake) && snakeBitesItself(snake)) {
       snake = snake_authority::kill(snake);
-      events.push_back(SelfBitten{player_id});
+      events.emplace_back(SelfBitten{player_id});
       dropped_segments = appendBody(std::move(dropped_segments), snake);
     }
   }
@@ -135,16 +135,16 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
   if (bothBiteEachOther(snake_a, snake_b)) {
     snake_a = snake_authority::kill(snake_a);
     snake_b = snake_authority::kill(snake_b);
-    events.push_back(MutualBite{PLAYER_A, PLAYER_B});
+    events.emplace_back(MutualBite{PLAYER_A, PLAYER_B});
     dropped_segments = appendBody(std::move(dropped_segments), snake_a);
     dropped_segments = appendBody(std::move(dropped_segments), snake_b);
   } else if (firstBitesSecond(snake_a, snake_b)) {
-    events.push_back(Bitten{PLAYER_B, PLAYER_A});
+    events.emplace_back(Bitten{PLAYER_B, PLAYER_A});
     auto [new_snake, cut] = snake_authority::cutAt(snake_b, snake_authority::head(snake_a));
     snake_b = new_snake;
     dropped_segments.insert(dropped_segments.end(), cut.begin(), cut.end());
   } else if (firstBitesSecond(snake_b, snake_a)) {
-    events.push_back(Bitten{PLAYER_A, PLAYER_B});
+    events.emplace_back(Bitten{PLAYER_A, PLAYER_B});
     auto [new_snake, cut] = snake_authority::cutAt(snake_a, snake_authority::head(snake_b));
     snake_a = new_snake;
     dropped_segments.insert(dropped_segments.end(), cut.begin(), cut.end());
