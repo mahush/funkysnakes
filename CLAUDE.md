@@ -19,6 +19,13 @@ cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DCMAKE_CXX_COMPILER=g++-16
 **Build and run tests through `tools/build`:** its exit status and its one-line result tell a failed build, and it runs
 the suites only on a binary it just built. The whole log is in `build/last-build.log`.
 
+**Configure a new worktree before editing C++ code in it**, with `tools/build` or a configure by hand: clangd reads
+`build/compile_commands.json` of the tree it is in, and without one it takes the main checkout's and reports false
+errors on every file new in the worktree. Until a configure after adding it to `CMakeLists.txt`, a new file gets the
+flags of the file with the closest name, which may lack an include path it needs. To save the downloads, reuse only the
+main checkout's dependency sources, with `-DFETCHCONTENT_SOURCE_DIR_<DEP>=<main checkout>/build/_deps/<dep>-src` per
+dependency; leave `FETCHCONTENT_BASE_DIR` at its default, as sharing the main build's overwrites its dependency builds.
+
 ### Run
 ```bash
 ./build/snake_actors      # Run main application
@@ -67,9 +74,8 @@ GTEST_BRIEF=0 ./build/test_snake
 
 ### Code Quality
 ```bash
-# Generate compile_commands.json (automatic with current CMakeLists.txt)
+# Generate compile_commands.json for clangd (automatic with current CMakeLists.txt)
 cmake -S . -B build
-# Symlink already exists: compile_commands.json -> build/compile_commands.json
 
 # Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 19.1.7, as other versions differ
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
