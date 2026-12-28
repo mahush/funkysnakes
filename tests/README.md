@@ -28,6 +28,20 @@ The comparison has tests of its own in `test_snake`; both conformance executable
 on purpose. The classic snake has the first two levels and tests of its actors, also in `test_snake`; it has no second
 realization to compare.
 
+## Executables and how to run them
+
+| Executable | What it holds | Built | Run with |
+|---|---|---|---|
+| `test_snake` | Owner, Domain Application and platform tests that need no sockets, the comparison's own tests, the classic snake's actors | always | `tools/build --test` |
+| `test_orbital_conformance` | Conformance in simulated time, labelled `simulated_conformance` | always | `tools/build --simulated-conformance` |
+| `test_orbital_websocket` | Platform tests over sockets of this machine: the WebSocket host and its page, the test phone, the link client | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `./build/test_orbital_websocket`, or as part of `ctest` |
+| `test_orbital_real_time` | Conformance in real time, labelled `real_time_conformance`; one test at a time, on an otherwise idle machine | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --real-time-conformance` |
+| `test_orbital_json_phone` | The phone as WebAssembly, with the tests of its JavaScript bindings, in Node | in `build/wasm`, by the WebAssembly command of the [README](../README.md#build-and-run) with tests on | `ctest --test-dir build/wasm` |
+| `npm test` in `web/orbital_phone` | The phone page, on its TypeScript as it is | after `npm ci` there | `npm test`, and `npm run check` for the types |
+
+Every executable of `build/` at once, the real-time runs included if built:
+`ctest --test-dir build -j10 --output-on-failure`; all but the real-time runs: add `-LE real_time_conformance`.
+
 ## Where the details are
 
 - How to build and run the tests: [README](../README.md#build-and-run)
@@ -39,5 +53,5 @@ realization to compare.
 
 ## Keeping this page current
 
-It changes only when a level, a realization or a test executable is added or removed. Single tests, their number and how
-long they take don't belong here.
+It changes only when a level, a realization or a test executable is added or removed, or when the way to build or
+run an executable changes. Single tests, their number and how long they take don't belong here.
