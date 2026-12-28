@@ -131,7 +131,7 @@ constexpr StepId opportunityOfSubmission(StepId submitted_in) { return nextOppor
  * @return Steps of the opportunities up to the last step of the round (Pacing Policy), in step order; computed once
  */
 inline const std::vector<StepId>& opportunitiesOfRound() {
-  static const std::vector<StepId> opportunities = [] {
+  static const std::vector<StepId> OPPORTUNITIES = [] {
     std::vector<StepId> result;
     for (StepId opportunity = FIRST_OPPORTUNITY; opportunity <= pacing_policy::LAST_STEP;
          opportunity = nextOpportunityAfter(opportunity)) {
@@ -139,7 +139,7 @@ inline const std::vector<StepId>& opportunitiesOfRound() {
     }
     return result;
   }();
-  return opportunities;
+  return OPPORTUNITIES;
 }
 
 }  // namespace transmission_schedule_policy
