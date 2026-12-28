@@ -377,7 +377,8 @@ elseif(SNAKE_BUILD_TESTS)
 
   include(GoogleTest)
   gtest_discover_tests(test_snake)
-  gtest_discover_tests(test_orbital_conformance)
+  # Labelled, so that ctest -L simulated_conformance runs them alone and in parallel
+  gtest_discover_tests(test_orbital_conformance PROPERTIES LABELS simulated_conformance)
 
   if(SNAKE_BUILD_WEBSOCKET)
     # C++ test phone of the WebSocket realization; the phones of the product are browsers
