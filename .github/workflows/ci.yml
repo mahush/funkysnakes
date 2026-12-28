@@ -146,6 +146,24 @@ jobs:
     - name: Build
       run: npm run build
 
+  # Every tracked C++ file keeps the format of .clang-format. The version is pinned, as versions format differently.
+  format:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install clang-format
+      run: pip install clang-format==19.1.7
+
+    - name: Check Format
+      run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run -Werror
+
   # The glossary keeps its format, and the scripts that check, query and extend it work
   glossary:
     runs-on: ubuntu-24.04
