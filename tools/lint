@@ -96,10 +96,23 @@ if [ ${#compiled[@]} -eq 0 ]; then
   exit 1
 fi
 
+mkdir -p "$build_dir"
+
+# .clang-tidy keeps invalid values from failing clang-tidy, as the .clang-tidy of a dependency in build/_deps holds
+# some. A file that includes nothing reads no other configuration, so the invalid values it reports are the project's.
+config_probe="$build_dir/lint-config-probe.cpp"
+: >"$config_probe"
+config_errors=$("$clang_tidy" --quiet --config-file="$repo_dir/.clang-tidy" "$config_probe" -- -std=c++17 2>&1 |
+  grep -E '\[clang-tidy-config')
+if [ -n "$config_errors" ]; then
+  printf '%s\n' "$config_errors"
+  echo "lint FAILED $(source_stamp): .clang-tidy holds invalid values"
+  exit 1
+fi
+
 extra_args=()
 while IFS= read -r arg; do extra_args+=("$arg"); done < <(sysroot_args)
 
-mkdir -p "$build_dir"
 (cd "$repo_dir" && printf '%s\n' "${compiled[@]}" |
   xargs -P "$jobs" -n 1 "$clang_tidy" --quiet -p "$build_dir" ${extra_args[@]+"${extra_args[@]}"}) >"$log_file" 2>&1
 tidy_status=$?
