@@ -137,8 +137,8 @@ inline constexpr bool dependent_true = true;
  * @param op_fn Operation to apply
  * @return State transformer compatible with funkypipes
  */
-template <auto... MutableMembers, auto... ReadMembers, typename TOp>
-auto lens(mutate_t<MutableMembers...> /*mutate*/, read_t<ReadMembers...> /*read*/, TOp op_fn) {
+template <auto... MutableMembers, auto... ReadMembers, typename TOpFn>
+auto lens(mutate_t<MutableMembers...> /*mutate*/, read_t<ReadMembers...> /*read*/, TOpFn op_fn) {
   // Helper struct to deduce State type from first member pointer
   using FirstMemberPtr = decltype(detail::get_member<0>::template value<MutableMembers...>());
   using TState = typename detail::member_ptr_to_class<FirstMemberPtr>::type;

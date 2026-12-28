@@ -29,12 +29,12 @@ namespace snake {
  *   auto extractor = view_board_and_snakes(generateRandomFoodPosition);
  *   Point pos = extractor(state, random_int_fn);
  *
- * @tparam TOp Function type: (Board, snakes, args...) -> Result
+ * @tparam TOpFn Function type: (Board, snakes, args...) -> Result
  * @param op_fn Operation to apply
  * @return View transformer: (classic_arena_authority::State, args...) -> Result
  */
-template <typename TOp>
-auto view_board_and_snakes(TOp op_fn) {
+template <typename TOpFn>
+auto view_board_and_snakes(TOpFn op_fn) {
   return view(read<&classic_arena_authority::State::board, &classic_arena_authority::State::snakes>, std::move(op_fn));
 }
 
