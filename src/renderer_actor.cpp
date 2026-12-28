@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domain/common/snake_authority.hpp"
@@ -22,10 +23,10 @@ RendererActor::RendererActor(ActorContext ctx,
                              TopicPtr<GameStateMetadataMsg> metadata_topic,
                              TimerFactoryPtr timer_factory)
     : Actor{ctx},
-      state_sub_{create_sub(state_topic)},
-      gameover_sub_{create_sub(gameover_topic)},
-      metadata_sub_{create_sub(metadata_topic)},
-      flash_timer_{create_timer<FlashTimer>(timer_factory)} {}
+      state_sub_{create_sub(std::move(state_topic))},
+      gameover_sub_{create_sub(std::move(gameover_topic))},
+      metadata_sub_{create_sub(std::move(metadata_topic))},
+      flash_timer_{create_timer<FlashTimer>(std::move(timer_factory))} {}
 
 void RendererActor::processInputs() {
   // Process all pending state updates

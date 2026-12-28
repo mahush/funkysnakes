@@ -5,6 +5,7 @@
 #include <funkyactors/subscription.hpp>
 #include <memory>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "funkypipes/details/tuple/separate_tuple_elements.hpp"
@@ -86,7 +87,7 @@ template <typename TState, typename TEffectHandler, typename TProcessFn>
 auto with_effect_handling(TProcessFn&& process_fn, TEffectHandler& effect_handler) {
   return [&process_fn, &effect_handler](TState state_arg, const auto& arg) -> TState {
     // Call pure process function
-    auto result = process_fn(state_arg, arg);
+    auto result = process_fn(std::move(state_arg), arg);
 
     // Separate state (index 0) from effects (remaining indices)
     auto [state_tuple, effects_tuple] = funkypipes::details::separateTupleElements<0>(std::move(result));

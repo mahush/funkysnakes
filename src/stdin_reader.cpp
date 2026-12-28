@@ -6,6 +6,7 @@
 #include <cerrno>
 #include <iostream>
 #include <system_error>
+#include <utility>
 
 namespace snake {
 
@@ -45,8 +46,8 @@ StdinReader::~StdinReader() { stopReading(); }
 
 void StdinReader::subscribe(std::weak_ptr<funkyactors::ProcessorInterface> processor,
                             asio::strand<asio::io_context::executor_type> strand) {
-  processor_ = processor;
-  strand_ = strand;
+  processor_ = std::move(processor);
+  strand_ = std::move(strand);
 }
 
 void StdinReader::startReading() {

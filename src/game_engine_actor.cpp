@@ -3,6 +3,7 @@
 #include <funkyactors/effect_handler.hpp>
 #include <optional>
 #include <tuple>
+#include <utility>
 
 #include "domain/classic/board_setup_policy.hpp"
 #include "domain/classic/classic_arena_authority.hpp"
@@ -175,7 +176,7 @@ std::tuple<GameState, GameStateSummaryResponseMsg> handleSummaryRequest(
   GameStateSummaryResponseMsg response;
   response.scores = state.arena.scores;
   response.alive_states = extractAliveStates(state.arena.snakes);
-  return {state, response};
+  return {std::move(state), response};
 }
 
 // ============================================================================
@@ -198,7 +199,10 @@ class GameEngineEffectHandler {
                           PublisherPtr<PlayerAliveStatesMsg> alive_pub,
                           PublisherPtr<GameStateSummaryResponseMsg> summary_resp_pub,
                           GameTimerPtr timer)
-      : renderable_pub_(renderable_pub), alive_pub_(alive_pub), summary_resp_pub_(summary_resp_pub), timer_(timer) {}
+      : renderable_pub_(std::move(renderable_pub)),
+        alive_pub_(std::move(alive_pub)),
+        summary_resp_pub_(std::move(summary_resp_pub)),
+        timer_(std::move(timer)) {}
 
   // Handle RenderableStateMsg effect: publish to renderer
   void handle(const RenderableStateMsg& msg) { renderable_pub_->publish(msg); }
@@ -243,20 +247,20 @@ GameEngineActor::GameEngineActor(ActorContext ctx,
                                  TopicPtr<GameStateSummaryResponseMsg> summary_resp_topic,
                                  TimerFactoryPtr timer_factory)
     : Actor{ctx},
-      renderable_state_pub_{create_pub(state_topic)},
-      alive_states_pub_{create_pub(alivests_topic)},
-      summary_resp_pub_{create_pub(summary_resp_topic)},
-      direction_sub_{create_sub(direction_topic)},
-      clock_sub_{create_sub(clock_topic)},
-      tickrate_sub_{create_sub(tickrate_topic)},
-      reposition_sub_{create_sub(reposition_topic)},
-      summary_req_sub_{create_sub(summary_req_topic)},
+      renderable_state_pub_{create_pub(std::move(state_topic))},
+      alive_states_pub_{create_pub(std::move(alivests_topic))},
+      summary_resp_pub_{create_pub(std::move(summary_resp_topic))},
+      direction_sub_{create_sub(std::move(direction_topic))},
+      clock_sub_{create_sub(std::move(clock_topic))},
+      tickrate_sub_{create_sub(std::move(tickrate_topic))},
+      reposition_sub_{create_sub(std::move(reposition_topic))},
+      summary_req_sub_{create_sub(std::move(summary_req_topic))},
       random_int_fn_{makeRandomIntGenerator()},
       game_state_{"game_001",
                   classic_arena_authority::initial(random_int_fn_, board_setup_policy::startLayout()),
                   difficulty_policy::stepIntervalMs(1),  // Initially for level 1
                   {}},
-      game_loop_timer_{create_timer<GameTimer>(timer_factory)} {
+      game_loop_timer_{create_timer<GameTimer>(std::move(timer_factory))} {
   Logger::log("[GameEngineActor] Initialized " + std::to_string(game_state_.arena.food_positions.size()) +
               " food items\n");
 }
