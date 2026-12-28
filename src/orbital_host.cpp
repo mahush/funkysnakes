@@ -265,7 +265,7 @@ std::string describeConclusion(const game_boundary::Views& views) {
 std::string describe(const PlayerId& player, const MeasuredOffset& measured) {
   const double offset = measured.offset.count();
   // Half the round trip, and a millisecond for the host's whole milliseconds
-  const double uncertainty = measured.round_trip.count() / 2 + 1;
+  const double uncertainty = (measured.round_trip.count() / 2) + 1;
   const char* direction = offset < 0 ? "behind" : "ahead";
   std::ostringstream text;
   text << std::fixed << std::setprecision(1);

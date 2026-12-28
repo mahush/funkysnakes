@@ -256,7 +256,7 @@ ftxui::Element uplink(const UplinkTimeline& timeline, const std::vector<PlayerId
   for (int row = timeline_rows - 1; row >= 0; --row) {
     rows.push_back(timelineRow(timeline.overview.at(row),
                                timeline.lane.at(2 * static_cast<std::size_t>(row)),
-                               timeline.lane.at(2 * static_cast<std::size_t>(row) + 1),
+                               timeline.lane.at((2 * static_cast<std::size_t>(row)) + 1),
                                players));
   }
   rows.push_back(ftxui::text("0:00┆ now") | ftxui::color(labelColor()));
@@ -353,7 +353,8 @@ ftxui::Element draw(const Frame& frame, const KeyHelp& key_help) {
   int index = 0;
   for (const auto& [player, panel] : frame.players) {
     const bool is_last = ++index == panel_count;
-    panels.push_back(playerPanel(player, panel, is_last ? total_width - panel_width * (panel_count - 1) : panel_width));
+    panels.push_back(
+        playerPanel(player, panel, is_last ? total_width - (panel_width * (panel_count - 1)) : panel_width));
   }
   return ftxui::vbox({
       std::move(top),
