@@ -62,192 +62,102 @@ void RendererActor::onGameStateMetadata(const GameStateMetadataMsg& msg) {
   }
 }
 
-void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show_game_over, bool show_paused) {
-  // Clear screen (simple version - just add newlines)
-  std::cout << "\n\n";
+namespace {
 
-  // Calculate separator width based on board width
-  const int board_width = state.board.width;
-  const int separator_width = board_width;  // Match the board width
+using Cells = std::vector<std::vector<char>>;
 
-  // Create separator line with box drawing characters
-  std::string separator;
-  for (int i = 0; i < separator_width; ++i) {
-    separator += "═";
+std::string repeated(const std::string& text, int count) {
+  std::string result;
+  for (int i = 0; i < count; ++i) {
+    result += text;
   }
+  return result;
+}
 
-  // Header box with title
+// Header box with the title, and an info line with left-aligned game ID and right-aligned level
+void printHeader(const std::string& separator, int width, const std::string& game_id, int level) {
   const std::string title = " SNAKE GAME ";
-  const int padding_left = (separator_width - static_cast<int>(title.length())) / 2;
-  const int padding_right = separator_width - static_cast<int>(title.length()) - padding_left;
-  std::string title_padding_left;
-  std::string title_padding_right;
-  for (int i = 0; i < padding_left; ++i) {
-    title_padding_left += "═";
-  }
-  for (int i = 0; i < padding_right; ++i) {
-    title_padding_right += "═";
-  }
-  std::cout << "╔" << title_padding_left << title << title_padding_right << "╗\n";
+  const int padding_left = (width - static_cast<int>(title.length())) / 2;
+  const int padding_right = width - static_cast<int>(title.length()) - padding_left;
+  std::cout << "╔" << repeated("═", padding_left) << title << repeated("═", padding_right) << "╗\n";
 
-  // Create info line with left-aligned game ID and right-aligned level
-  const std::string game_text = "Game: " + game_id_;
-  const std::string level_text = "Level: " + std::to_string(status_.level);
-  const int padding = separator_width - static_cast<int>(game_text.length()) - static_cast<int>(level_text.length());
-
+  const std::string game_text = "Game: " + game_id;
+  const std::string level_text = "Level: " + std::to_string(level);
+  const int padding = width - static_cast<int>(game_text.length()) - static_cast<int>(level_text.length());
   std::cout << "║" << game_text << std::string(std::max(padding, 0), ' ') << level_text << "║\n";
   std::cout << "╚" << separator << "╝\n";
+}
 
-  // Create board
-  std::vector<std::vector<char>> board(state.board.height, std::vector<char>(state.board.width, '.'));
+bool isInside(const Cells& cells, int x, int y) {
+  return y >= 0 && y < static_cast<int>(cells.size()) && x >= 0 && x < static_cast<int>(cells[y].size());
+}
 
-  // Draw food items
-  for (const Point& food : state.food_positions) {
-    if (food.y >= 0 && food.y < state.board.height && food.x >= 0 && food.x < state.board.width) {
-      board[food.y][food.x] = '*';
+// The board with its food and the alive snakes, drawn after the food so that they appear on top
+Cells cellsOf(const game_boundary::ArenaView& state) {
+  Cells cells(state.board.height, std::vector<char>(state.board.width, '.'));
+  const auto draw_fn = [&cells](const Point& point, char cell) {
+    if (isInside(cells, point.x, point.y)) {
+      cells[point.y][point.x] = cell;
     }
+  };
+  for (const Point& food : state.food_positions) {
+    draw_fn(food, '*');
   }
-
-  // Draw snakes (drawn after food so snakes appear on top)
   for (const auto& [player_id, snake] : state.snakes) {
     if (snake_authority::alive(snake)) {
-      // Draw head
-      const Point h = snake_authority::head(snake);
-      if (h.y >= 0 && h.y < state.board.height && h.x >= 0 && h.x < state.board.width) {
-        board[h.y][h.x] = (player_id == PLAYER_A) ? 'A' : 'B';
-      }
-
-      // Draw tail
+      draw_fn(snake_authority::head(snake), (player_id == PLAYER_A) ? 'A' : 'B');
       for (const Point& segment : snake_authority::tail(snake)) {
-        if (segment.y >= 0 && segment.y < state.board.height && segment.x >= 0 && segment.x < state.board.width) {
-          board[segment.y][segment.x] = (player_id == PLAYER_A) ? 'a' : 'b';
-        }
+        draw_fn(segment, (player_id == PLAYER_A) ? 'a' : 'b');
       }
     }
   }
+  return cells;
+}
 
-  // Overlay "GAME OVER" ASCII art if game over and flash is visible
-  if (show_game_over && flash_visible_) {
-    // ASCII art for "GAME OVER" (5 lines, ~50 chars wide)
-    // clang-format off
-    std::vector<std::string> game_over_text = {
-        " ####    ##   #   # ####     ####  #   # #### ####  ",
-        "#       #  #  ## ## #       #    # #   # #    #   # ",
-        "#  ##  ###### # # # ###     #    # #   # ###  ####  ",
-        "#   #  #    # #   # #       #    #  # #  #    #  #  ",
-        " ####  #    # #   # ####     ####    #   #### #   # "
-    };
-    // clang-format on
+// The art centered on the cells, on a cleared box that extends the art by the paddings; its spaces show the box
+Cells overlaid(Cells cells, const std::vector<std::string>& art, int padding_x, int padding_y) {
+  const int height = static_cast<int>(cells.size());
+  const int width = cells.empty() ? 0 : static_cast<int>(cells[0].size());
+  const int art_height = static_cast<int>(art.size());
+  const int art_width = static_cast<int>(art[0].length());
+  const int start_y = (height - art_height) / 2;
+  const int start_x = (width - art_width) / 2;
 
-    // Calculate starting position to center the text
-    const int text_height = static_cast<int>(game_over_text.size());
-    const int text_width = static_cast<int>(game_over_text[0].length());
-    const int start_y = (state.board.height - text_height) / 2;
-    const int start_x = (state.board.width - text_width) / 2;
-
-    // Add padding for the background box
-    const int padding = 2;
-    const int box_start_y = start_y - padding;
-    const int box_end_y = start_y + text_height + padding - 1;
-    const int box_start_x = start_x - padding;
-    const int box_end_x = start_x + text_width + padding - 1;
-
-    // First, draw a background box (clear the area)
-    for (int y = box_start_y; y <= box_end_y; ++y) {
-      if (y >= 0 && y < state.board.height) {
-        for (int x = box_start_x; x <= box_end_x; ++x) {
-          if (x >= 0 && x < state.board.width) {
-            board[y][x] = ' ';
-          }
-        }
-      }
-    }
-
-    // Then overlay the text on top
-    for (size_t i = 0; i < game_over_text.size(); ++i) {
-      const int y = start_y + static_cast<int>(i);
-      if (y >= 0 && y < state.board.height) {
-        for (size_t j = 0; j < game_over_text[i].length(); ++j) {
-          const int x = start_x + static_cast<int>(j);
-          if (x >= 0 && x < state.board.width && game_over_text[i][j] != ' ') {
-            board[y][x] = game_over_text[i][j];
-          }
-        }
+  for (int y = start_y - padding_y; y < start_y + art_height + padding_y; ++y) {
+    for (int x = start_x - padding_x; x < start_x + art_width + padding_x; ++x) {
+      if (isInside(cells, x, y)) {
+        cells[y][x] = ' ';
       }
     }
   }
-
-  // Overlay pause symbol if game is paused
-  if (show_paused) {
-    // Pause symbol: two vertical bars using ASCII
-    // clang-format off
-    std::vector<std::string> pause_symbol = {
-        "|||||||  |||||||",
-        "|||||||  |||||||",
-        "|||||||  |||||||",
-        "|||||||  |||||||",
-        "|||||||  |||||||",
-        "|||||||  |||||||",
-        "|||||||  |||||||"
-    };
-    // clang-format on
-
-    // Calculate starting position to center the symbol
-    const int symbol_height = static_cast<int>(pause_symbol.size());
-    const int symbol_width = static_cast<int>(pause_symbol[0].length());
-    const int start_y = (state.board.height - symbol_height) / 2;
-    const int start_x = (state.board.width - symbol_width) / 2;
-
-    // Add padding for the background box (horizontal more than vertical)
-    const int padding_horizontal = 3;
-    const int padding_vertical = 1;
-    const int box_start_y = start_y - padding_vertical;
-    const int box_end_y = start_y + symbol_height + padding_vertical - 1;
-    const int box_start_x = start_x - padding_horizontal;
-    const int box_end_x = start_x + symbol_width + padding_horizontal - 1;
-
-    // First, draw a background box (clear the area)
-    for (int y = box_start_y; y <= box_end_y; ++y) {
-      if (y >= 0 && y < state.board.height) {
-        for (int x = box_start_x; x <= box_end_x; ++x) {
-          if (x >= 0 && x < state.board.width) {
-            board[y][x] = ' ';
-          }
-        }
-      }
-    }
-
-    // Then overlay the pause symbol on top
-    for (size_t i = 0; i < pause_symbol.size(); ++i) {
-      const int y = start_y + static_cast<int>(i);
-      if (y >= 0 && y < state.board.height) {
-        for (size_t j = 0; j < pause_symbol[i].length(); ++j) {
-          const int x = start_x + static_cast<int>(j);
-          if (x >= 0 && x < state.board.width && pause_symbol[i][j] != ' ') {
-            board[y][x] = pause_symbol[i][j];
-          }
-        }
+  for (int row = 0; row < art_height; ++row) {
+    for (int column = 0; column < static_cast<int>(art[row].length()); ++column) {
+      const int y = start_y + row;
+      const int x = start_x + column;
+      if (isInside(cells, x, y) && art[row][column] != ' ') {
+        cells[y][x] = art[row][column];
       }
     }
   }
+  return cells;
+}
 
-  // Print board with box borders
-  std::string horizontal_line;
-  for (int i = 0; i < board_width; ++i) {
-    horizontal_line += "─";
-  }
+// The cells with box borders
+void printCells(const Cells& cells, int width) {
+  const std::string horizontal_line = repeated("─", width);
   std::cout << "┌" << horizontal_line << "┐\n";
-  for (int y = 0; y < state.board.height; ++y) {
+  for (const std::vector<char>& row : cells) {
     std::cout << "│";
-    for (int x = 0; x < state.board.width; ++x) {
-      std::cout << board[y][x];
+    for (const char cell : row) {
+      std::cout << cell;
     }
     std::cout << "│\n";
   }
   std::cout << "└" << horizontal_line << "┘\n";
+}
 
-  // Print player info in a box with header
-  // Column widths: Player(10) State(5) Score(5) Length(6) Head(rest)
+// Player info in a box with header; column widths: Player(10) State(5) Score(5) Length(6) Head(rest)
+void printPlayers(const game_boundary::ArenaView& state, const std::string& separator) {
   std::cout << "╔" << separator << "╗\n";
   std::cout << "║" << std::left << std::setw(10) << "Player" << " │ " << std::setw(5) << "State"
             << " │ " << std::right << std::setw(5) << "Score"
@@ -271,6 +181,50 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
     std::cout << "║\n";
   }
   std::cout << "╚" << separator << "╝\n";
+}
+
+}  // namespace
+
+void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show_game_over, bool show_paused) {
+  // Clear screen (simple version - just add newlines)
+  std::cout << "\n\n";
+
+  // The separator matches the board width
+  const std::string separator = repeated("═", state.board.width);
+  printHeader(separator, state.board.width, game_id_, status_.level);
+
+  Cells cells = cellsOf(state);
+  // Overlay "GAME OVER" ASCII art if game over and flash is visible
+  if (show_game_over && flash_visible_) {
+    // clang-format off
+    const std::vector<std::string> game_over_text = {
+        " ####    ##   #   # ####     ####  #   # #### ####  ",
+        "#       #  #  ## ## #       #    # #   # #    #   # ",
+        "#  ##  ###### # # # ###     #    # #   # ###  ####  ",
+        "#   #  #    # #   # #       #    #  # #  #    #  #  ",
+        " ####  #    # #   # ####     ####    #   #### #   # "
+    };
+    // clang-format on
+    cells = overlaid(std::move(cells), game_over_text, 2, 2);
+  }
+  // Overlay pause symbol if game is paused: two vertical bars, padded more horizontally than vertically
+  if (show_paused) {
+    // clang-format off
+    const std::vector<std::string> pause_symbol = {
+        "|||||||  |||||||",
+        "|||||||  |||||||",
+        "|||||||  |||||||",
+        "|||||||  |||||||",
+        "|||||||  |||||||",
+        "|||||||  |||||||",
+        "|||||||  |||||||"
+    };
+    // clang-format on
+    cells = overlaid(std::move(cells), pause_symbol, 3, 1);
+  }
+
+  printCells(cells, state.board.width);
+  printPlayers(state, separator);
 }
 
 void RendererActor::onGameOver(const GameOverMsg& /* msg */) {
