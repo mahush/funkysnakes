@@ -147,7 +147,7 @@ void StdinReader::enableRawMode() {
   termios raw = orig_termios_;
 
   // Disable canonical mode (line buffering) and echo
-  raw.c_lflag &= ~(ICANON | ECHO);
+  raw.c_lflag &= ~(static_cast<tcflag_t>(ICANON) | static_cast<tcflag_t>(ECHO));
 
   // Set minimum characters to read and timeout
   raw.c_cc[VMIN] = 1;   // Read one character at a time

@@ -8,7 +8,7 @@ namespace conformance {
 
 namespace {
 
-constexpr std::uint64_t ENGINE_OUTPUT_COUNT = std::uint64_t{1} << 32;
+constexpr std::uint64_t ENGINE_OUTPUT_COUNT = std::uint64_t{1} << 32U;
 constexpr std::uint64_t LOWER_32_BITS = ENGINE_OUTPUT_COUNT - 1;
 
 std::uint64_t nextOutput(std::mt19937& engine) { return static_cast<std::uint64_t>(engine()) & LOWER_32_BITS; }
@@ -32,7 +32,7 @@ std::int64_t uniformInt(std::mt19937& engine, std::int64_t min, std::int64_t max
   while ((scaled & LOWER_32_BITS) < threshold) {
     scaled = nextOutput(engine) * integer_count;
   }
-  return min + static_cast<std::int64_t>(scaled >> 32);
+  return min + static_cast<std::int64_t>(scaled >> 32U);
 }
 
 }  // namespace conformance
