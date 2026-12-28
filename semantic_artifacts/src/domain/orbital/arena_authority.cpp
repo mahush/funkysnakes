@@ -69,13 +69,13 @@ std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(Executin
   auto older = executing.find(order.player);
   if (older != executing.end()) {
     interrupted = older->second.id;
-    events.push_back(OrderEnded{older->second.id, order.player, EndReason::INTERRUPTED, order.id});
+    events.emplace_back(OrderEnded{older->second.id, order.player, EndReason::INTERRUPTED, order.id});
     executing.erase(older);
   }
   OrderActivated activated{order.id, order.player, interrupted, route};
 
   if (route.empty()) {
-    events.push_back(OrderEnded{order.id, order.player, EndReason::COMPLETED, std::nullopt});
+    events.emplace_back(OrderEnded{order.id, order.player, EndReason::COMPLETED, std::nullopt});
   } else {
     executing.emplace(order.player, ExecutingOrder{order.id, order.target, std::move(route)});
   }
@@ -129,7 +129,7 @@ std::tuple<ExecutingOrders, ArenaEvents> endOrdersOfDeadSnakes(ExecutingOrders e
   ArenaEvents events;
   for (auto it = executing.begin(); it != executing.end();) {
     if (!snake_authority::alive(snakes.at(it->first))) {
-      events.push_back(OrderEnded{it->second.id, it->first, EndReason::ELIMINATED, std::nullopt});
+      events.emplace_back(OrderEnded{it->second.id, it->first, EndReason::ELIMINATED, std::nullopt});
       it = executing.erase(it);
     } else {
       ++it;
@@ -149,7 +149,7 @@ std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
     auto order = executing.find(player);
     const std::optional<OrderNumber> during =
         order != executing.end() ? std::optional<OrderNumber>{order->second.id} : std::nullopt;
-    events.push_back(FoodCollected{player, snake_authority::head(snakes.at(player)), during});
+    events.emplace_back(FoodCollected{player, snake_authority::head(snakes.at(player)), during});
   }
   return {std::move(new_food), std::move(events)};
 }
@@ -161,7 +161,7 @@ std::tuple<ExecutingOrders, ArenaEvents> completeFulfilledOrders(ExecutingOrders
   for (auto it = executing.begin(); it != executing.end();) {
     const Snake& snake = snakes.at(it->first);
     if (snake_authority::alive(snake) && snake_authority::head(snake) == it->second.target) {
-      events.push_back(OrderEnded{it->second.id, it->first, EndReason::COMPLETED, std::nullopt});
+      events.emplace_back(OrderEnded{it->second.id, it->first, EndReason::COMPLETED, std::nullopt});
       it = executing.erase(it);
     } else {
       ++it;
@@ -253,7 +253,7 @@ std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const Random
 std::tuple<State, ArenaEvents> endRound(State state) {
   ArenaEvents events;
   for (const auto& [player, order] : state.executing_) {
-    events.push_back(OrderEnded{order.id, player, EndReason::ROUND_ENDED, std::nullopt});
+    events.emplace_back(OrderEnded{order.id, player, EndReason::ROUND_ENDED, std::nullopt});
   }
   state.executing_.clear();
   state.ended_ = true;

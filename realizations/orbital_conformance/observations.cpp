@@ -290,7 +290,7 @@ std::vector<std::string> describeTimeline(const Observations& observations) {
       lines.push_back(indented(describe(concluded)));
     }
   }
-  lines.push_back("steps");
+  lines.emplace_back("steps");
   for (const game_boundary::StepReport& step : observations.shared_screen.steps) {
     if (step.activations.empty() && step.events.empty() && step.handovers.empty()) {
       continue;
