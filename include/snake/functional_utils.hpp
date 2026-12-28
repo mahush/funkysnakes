@@ -13,9 +13,9 @@ namespace impl {
 // Helper to get the Nth argument from a parameter pack
 template <std::size_t N>
 struct GetArgAt {
-  template <typename... Args>
-  static decltype(auto) get(Args&&... args) {
-    return std::get<N>(std::forward_as_tuple(std::forward<Args>(args)...));
+  template <typename... TArgs>
+  static decltype(auto) get(TArgs&&... args) {
+    return std::get<N>(std::forward_as_tuple(std::forward<TArgs>(args)...));
   }
 };
 
@@ -98,11 +98,11 @@ auto compose2(TF f_fn, TG g_fn) {
  *
  * Represents a predicate-action pair used by the cond combinator.
  *
- * @tparam T Input type
+ * @tparam TInput Input type
  */
-template <typename T>
-using Case = std::pair<std::function<bool(const T&)>,  // predicate
-                       std::function<T(T)>>;           // transformer
+template <typename TInput>
+using Case = std::pair<std::function<bool(const TInput&)>,  // predicate
+                       std::function<TInput(TInput)>>;      // transformer
 
 /**
  * @brief Conditional composition combinator (analogous to Ramda's cond)
