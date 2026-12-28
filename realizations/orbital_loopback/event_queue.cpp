@@ -66,11 +66,13 @@ void EventQueue::runFirstEventOf(const EventSource& source) {
 // ----------------------------------------------------------------------------
 
 TieBreaker::TieBreaker(bool seeded, unsigned variation_seed, std::vector<std::size_t> picks)
-    : seeded_{seeded}, picks_{std::move(picks)} {
-  // A stream of its own, apart from the other draws started with the same seed
-  std::seed_seq seed{variation_seed, 1U};
-  engine_.seed(seed);
-}
+    : seeded_{seeded},
+      engine_{[variation_seed] {
+        // A stream of its own, apart from the other draws started with the same seed
+        std::seed_seq seed{variation_seed, 1U};
+        return std::mt19937{seed};
+      }()},
+      picks_{std::move(picks)} {}
 
 TieBreaker TieBreaker::seeded(unsigned variation_seed) { return TieBreaker{true, variation_seed, {}}; }
 
