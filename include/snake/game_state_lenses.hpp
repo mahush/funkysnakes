@@ -25,12 +25,12 @@ namespace snake {
  * Returns a state transformer that applies a Classic Arena Authority transition
  * to the arena held in GameState.
  *
- * @tparam TOp Function type: (arena, args...) -> arena
+ * @tparam TOpFn Function type: (arena, args...) -> arena
  * @param op_fn Operation to apply
  * @return State transformer: (GameState, args...) -> GameState
  */
-template <typename TOp>
-auto over_arena(TOp op_fn) {
+template <typename TOpFn>
+auto over_arena(TOpFn op_fn) {
   return lens(mutate<&GameState::arena>, read<>, std::move(op_fn));
 }
 

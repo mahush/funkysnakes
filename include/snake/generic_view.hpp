@@ -27,7 +27,7 @@ namespace snake {
  * - Take state directly (not returned)
  *
  * @tparam ReadMembers Member pointers to fields to extract
- * @tparam TOp Operation type
+ * @tparam TOpFn Operation type
  *
  * Operation signature:
  *   (readonly_fields..., additional_args...) -> Result
@@ -42,8 +42,8 @@ namespace snake {
  * @param op_fn Operation to apply
  * @return Function that extracts fields and applies operation
  */
-template <auto... ReadMembers, typename TOp>
-auto view(read_t<ReadMembers...>, TOp op_fn) {
+template <auto... ReadMembers, typename TOpFn>
+auto view(read_t<ReadMembers...>, TOpFn op_fn) {
   // Deduce State type from first readonly member pointer
   using FirstMemberPtr = decltype(detail::get_member<0>::template value<ReadMembers...>());
   using TState = typename detail::member_ptr_to_class<FirstMemberPtr>::type;

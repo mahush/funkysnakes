@@ -23,53 +23,53 @@ namespace mechanics {
 // ============================================================================
 // Each lens focuses one game-rule helper on part of the arena state.
 
-template <typename TOp>
-auto over_steering_authority_state(TOp op_fn) {
+template <typename TOpFn>
+auto over_steering_authority_state(TOpFn op_fn) {
   return lens(mutate<&State::steering_authority_state>, read<>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_steering_authority_state_viewing_snakes(TOp op_fn) {
+template <typename TOpFn>
+auto over_steering_authority_state_viewing_snakes(TOpFn op_fn) {
   return lens(mutate<&State::steering_authority_state>, read<&State::snakes>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_snakes_viewing_board_and_food(TOp op_fn) {
+template <typename TOpFn>
+auto over_snakes_viewing_board_and_food(TOpFn op_fn) {
   return lens(mutate<&State::snakes>, read<&State::board, &State::food_positions>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_snakes_and_scores(TOp op_fn) {
+template <typename TOpFn>
+auto over_snakes_and_scores(TOpFn op_fn) {
   return lens(mutate<&State::snakes, &State::scores>, read<>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_snakes(TOp op_fn) {
+template <typename TOpFn>
+auto over_snakes(TOpFn op_fn) {
   return lens(mutate<&State::snakes>, read<>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_events(TOp op_fn) {
+template <typename TOpFn>
+auto over_events(TOpFn op_fn) {
   return lens(mutate<&State::events>, read<>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_food_viewing_snakes(TOp op_fn) {
+template <typename TOpFn>
+auto over_food_viewing_snakes(TOpFn op_fn) {
   return lens(mutate<&State::food_positions>, read<&State::snakes>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_scores_viewing_events(TOp op_fn) {
+template <typename TOpFn>
+auto over_scores_viewing_events(TOpFn op_fn) {
   return lens(mutate<&State::scores>, read<&State::events>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_food(TOp op_fn) {
+template <typename TOpFn>
+auto over_food(TOpFn op_fn) {
   return lens(mutate<&State::food_positions>, read<>, std::move(op_fn));
 }
 
-template <typename TOp>
-auto over_food_viewing_board_and_snakes(TOp op_fn) {
+template <typename TOpFn>
+auto over_food_viewing_board_and_snakes(TOpFn op_fn) {
   return lens(mutate<&State::food_positions>, read<&State::board, &State::snakes>, std::move(op_fn));
 }
 
