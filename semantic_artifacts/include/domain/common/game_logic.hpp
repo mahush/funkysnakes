@@ -42,7 +42,7 @@ PerPlayerAliveStates extractAliveStates(const PerPlayerSnakes& snakes);
  * @param scores Current scores map (by value)
  * @return Tuple of (updated snakes, updated scores)
  */
-std::tuple<PerPlayerSnakes, PerPlayerScores> addPlayer(PlayerId player_id,
+std::tuple<PerPlayerSnakes, PerPlayerScores> addPlayer(const PlayerId& player_id,
                                                        Point start_position,
                                                        Direction initial_direction,
                                                        int snake_length,
@@ -116,7 +116,7 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
 std::optional<Point> generateRandomFoodPosition(const Board& board,
                                                 const PerPlayerSnakes& snakes,
                                                 const FoodPositions& food_positions,
-                                                RandomIntGeneratorFn random_int_fn);
+                                                const RandomIntGeneratorFn& random_int_fn);
 
 /**
  * @brief Add segments that left play as food
@@ -153,9 +153,9 @@ std::tuple<FoodPositions, std::vector<FoodEaten>> handleFoodEating(FoodPositions
  * @param snakes Snakes (for position generation)
  * @return Food items list with specified count
  */
-FoodPositions initializeFood(RandomIntGeneratorFn random_int_fn,
+FoodPositions initializeFood(const RandomIntGeneratorFn& random_int_fn,
                              int count,
-                             FoodPositions food_positions,
+                             const FoodPositions& food_positions,
                              const Board& board,
                              const PerPlayerSnakes& snakes);
 
@@ -171,7 +171,7 @@ FoodPositions initializeFood(RandomIntGeneratorFn random_int_fn,
  * @param snakes Snakes (for position generation)
  * @return Updated food with new items added
  */
-FoodPositions replenishFood(RandomIntGeneratorFn random_int_fn,
+FoodPositions replenishFood(const RandomIntGeneratorFn& random_int_fn,
                             int target_count,
                             FoodPositions food_positions,
                             const Board& board,
@@ -190,7 +190,7 @@ FoodPositions replenishFood(RandomIntGeneratorFn random_int_fn,
  * @param snakes Snakes (for position generation)
  * @return Updated food with one item repositioned
  */
-FoodPositions repositionRandomFood(RandomIntGeneratorFn random_int_fn,
+FoodPositions repositionRandomFood(const RandomIntGeneratorFn& random_int_fn,
                                    FoodPositions food_positions,
                                    const Board& board,
                                    const PerPlayerSnakes& snakes);

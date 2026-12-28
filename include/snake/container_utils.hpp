@@ -129,7 +129,7 @@ std::map<std::decay_t<std::invoke_result_t<TKeyFn, const TElement&>>, TElement> 
  * @return Copy of the value at key, or fallback
  */
 template <typename TKey, typename TValue>
-TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, TValue fallback) {
+TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, const TValue& fallback) {
   auto found = map.find(key);
   return found == map.end() ? std::move(fallback) : found->second;
 }

@@ -1,6 +1,7 @@
 #include "snake/game_manager_actor.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "snake/logger.hpp"
 #include "snake/process_helpers.hpp"
@@ -18,18 +19,18 @@ GameManagerActor::GameManagerActor(ActorContext ctx,
                                    TopicPtr<GameStateSummaryResponseMsg> summary_resp_topic,
                                    TopicPtr<GameOverMsg> gameover_topic,
                                    TopicPtr<PauseToggleMsg> pause_topic,
-                                   TimerFactoryPtr timer_factory)
+                                   const TimerFactoryPtr& timer_factory)
     : Actor{ctx},
-      clock_pub_{create_pub(clock_topic)},
-      reposition_pub_{create_pub(reposition_topic)},
-      metadata_pub_{create_pub(metadata_topic)},
-      tickrate_pub_{create_pub(tickrate_topic)},
-      summary_req_pub_{create_pub(summary_req_topic)},
-      gameover_pub_{create_pub(gameover_topic)},
-      startgame_sub_{create_sub(startgame_topic)},
-      alive_states_sub_{create_sub(alivests_topic)},
-      summary_resp_sub_{create_sub(summary_resp_topic)},
-      pause_sub_{create_sub(pause_topic)},
+      clock_pub_{create_pub(std::move(clock_topic))},
+      reposition_pub_{create_pub(std::move(reposition_topic))},
+      metadata_pub_{create_pub(std::move(metadata_topic))},
+      tickrate_pub_{create_pub(std::move(tickrate_topic))},
+      summary_req_pub_{create_pub(std::move(summary_req_topic))},
+      gameover_pub_{create_pub(std::move(gameover_topic))},
+      startgame_sub_{create_sub(std::move(startgame_topic))},
+      alive_states_sub_{create_sub(std::move(alivests_topic))},
+      summary_resp_sub_{create_sub(std::move(summary_resp_topic))},
+      pause_sub_{create_sub(std::move(pause_topic))},
       reposition_timer_{create_timer<RepositionTimer>(timer_factory)},
       level_timer_{create_timer<LevelTimer>(timer_factory)} {}
 

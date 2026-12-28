@@ -118,7 +118,7 @@ inline ArenaEvents appendEvents(ArenaEvents events, const ArenaEvents& more) {
 
 // Moves the events a stage reported (pipeline argument 1) into the step's events, forwarding the rest
 template <typename... TRest>
-auto appendStageEvents(State state, ArenaEvents stage_events, TRest&&... rest) {
+auto appendStageEvents(State state, const ArenaEvents& stage_events, TRest&&... rest) {
   State next = over_events(appendEvents)(std::move(state), stage_events);
   if constexpr (sizeof...(TRest) == 0) {
     return next;

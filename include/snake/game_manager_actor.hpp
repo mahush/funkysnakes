@@ -77,7 +77,7 @@ class GameManagerActor : public Actor<GameManagerActor> {
                    TopicPtr<GameStateSummaryResponseMsg> summary_resp_topic,
                    TopicPtr<GameOverMsg> gameover_topic,
                    TopicPtr<PauseToggleMsg> pause_topic,
-                   TimerFactoryPtr timer_factory);
+                   const TimerFactoryPtr& timer_factory);
 
   // Process messages from subscribed topics
   void processInputs() override;
