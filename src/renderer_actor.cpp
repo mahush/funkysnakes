@@ -1,5 +1,6 @@
 #include "snake/renderer_actor.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <funkyactors/timer/timer.hpp>
 #include <iomanip>
@@ -77,8 +78,8 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
 
   // Header box with title
   const std::string title = " SNAKE GAME ";
-  const int padding_left = (separator_width - title.length()) / 2;
-  const int padding_right = separator_width - title.length() - padding_left;
+  const int padding_left = (separator_width - static_cast<int>(title.length())) / 2;
+  const int padding_right = separator_width - static_cast<int>(title.length()) - padding_left;
   std::string title_padding_left;
   std::string title_padding_right;
   for (int i = 0; i < padding_left; ++i) {
@@ -92,9 +93,9 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
   // Create info line with left-aligned game ID and right-aligned level
   const std::string game_text = "Game: " + game_id_;
   const std::string level_text = "Level: " + std::to_string(status_.level);
-  const int padding = separator_width - game_text.length() - level_text.length();
+  const int padding = separator_width - static_cast<int>(game_text.length()) - static_cast<int>(level_text.length());
 
-  std::cout << "║" << game_text << std::string(padding, ' ') << level_text << "║\n";
+  std::cout << "║" << game_text << std::string(std::max(padding, 0), ' ') << level_text << "║\n";
   std::cout << "╚" << separator << "╝\n";
 
   // Create board
