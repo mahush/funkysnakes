@@ -218,9 +218,9 @@ cmake --build build
 # with the Domain Application; [seed] [on-time|jitter|late|ahead]; overview: realizations/orbital_loopback/README.md
 ./build/orbital_loopback_runner 1 jitter
 
-# Run tests: the quick ones, or all that are built, whole Orbital Orders games in simulated time included
-./build/test_snake
-ctest --test-dir build -j10 --output-on-failure
+# Build and run tests: the quick ones, or also whole Orbital Orders games in simulated time
+tools/build --test -LE simulated_conformance
+tools/build --test
 
 # Test the parts of the WebSocket realization over sockets of this machine, then play Orbital Orders games over
 # WebSocket in real time, a host and two test phones on this machine, and compare them with the Domain Application

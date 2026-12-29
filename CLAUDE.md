@@ -8,8 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 tools/build                  # Build everything in parallel
 tools/build orbital_snake    # Build only the given targets
-tools/build --test           # Build, then run test_snake
-tools/build --test --simulated-conformance --esa  # Build, then run the suites that need no WebSocket build
+tools/build --test           # Build everything, then run the tests; see Testing
 
 # Configure by hand for other options, then build with tools/build
 cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON
@@ -17,7 +16,8 @@ cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DCMAKE_CXX_COMPILER=g++-16
 ```
 
 **Build and run tests through `tools/build`:** its exit status and its one-line result tell a failed build, and it runs
-the suites only on a binary it just built. The whole log is in `build/last-build.log`.
+the tests only on binaries it just built. The whole log is in `build/last-build.log`. The script decides how tests run,
+ctest and the labels in `CMakeLists.txt` decide which: `docs/decisions/test-runs-through-ctest.md`.
 
 **Configure a new worktree before editing C++ code in it**, with `tools/build` or a configure by hand: clangd reads
 `build/compile_commands.json` of the tree it is in, and without one it takes the main checkout's and reports false
@@ -29,8 +29,6 @@ dependency; leave `FETCHCONTENT_BASE_DIR` at its default, as sharing the main bu
 ### Run
 ```bash
 ./build/snake_actors      # Run main application
-ctest --test-dir build -j10 --output-on-failure  # Run all tests, real-time runs included if built
-ctest --test-dir build -j10 --output-on-failure -LE real_time_conformance  # All tests but the real-time runs
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
@@ -39,39 +37,38 @@ ctest --test-dir build -j10 --output-on-failure -LE real_time_conformance  # All
 
 ### Testing
 ```bash
-tools/build --test           # test_snake (fast)
-tools/build --simulated-conformance  # The conformance runs in simulated time, through ctest in parallel (slow)
-tools/build --real-time-conformance  # The conformance runs in real time, one at a time (SNAKE_BUILD_WEBSOCKET, idle machine)
-tools/build --esa            # The ESA model's unittests (fast)
+# The options after --test go to ctest
+tools/build --test -LE simulated_conformance  # The fast tests (seconds)
+tools/build --test                            # Those and the conformance runs in simulated time (slow)
+tools/build --test -R TestName                # Only the tests whose name matches the regex
+tools/build --test -L esa_model               # Only the tests with the label, here the ESA model's unittests
+tools/build --test -L real_time_conformance   # The conformance runs in real time (SNAKE_BUILD_WEBSOCKET, idle machine)
 
-# Run specific test, after tools/build test_snake
-./build/test_snake --gtest_filter=TestName.*
-
-# Full output with every test, instead of only the summary and failures
-GTEST_BRIEF=0 ./build/test_snake
+# One process with the full output of every test, after tools/build test_snake
+GTEST_BRIEF=0 ./build/test_snake --gtest_filter='TestName.*'
 ```
 
 - `tests/README.md` shows the levels of tests and the question each answers, which executable holds them and how to
   run each, and says when to update it.
 - `test_snake` holds every test except the conformance runs, the socket tests of `test_orbital_websocket` and the
-  WebAssembly phone's; run it after each change.
+  WebAssembly phone's. Run the fast tests, which include it, after each change.
 - `test_orbital_conformance` plays whole Orbital games in simulated time and compares them with the Domain Application.
   Run it only when a change touches Orbital code (`semantic_artifacts/**/orbital/`, `realizations/`) and before a PR,
-  with `tools/build --simulated-conformance`; CI runs both executables.
+  with `tools/build --test`; CI runs both executables.
 - `test_orbital_websocket` tests the host, the test phone and the link client of the WebSocket realization over sockets
   of this machine (about 3 s); `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and
   compares them with the Domain Application (about 20 s). Both are built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which
   downloads two more libraries. Run them when a change touches `realizations/orbital_websocket/` or
   `realizations/orbital_placements/` and before such a PR, `test_orbital_real_time` with
-  `tools/build --real-time-conformance` and nothing else running: a busy machine makes the games late, which fails the
+  `tools/build --test -L real_time_conformance` and nothing else running: a busy machine makes the games late, which fails the
   test. It prints how late they were.
 - `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
   bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
   `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm`.
 - The phone page's tests run in Node, on its TypeScript as it is: `npm test` in `web/orbital_phone` (after `npm ci`),
   with `npm run check` for the types. Run them when a change touches `web/orbital_phone/`.
-- Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: a run prints the summary and failures only.
-  If a run stops without a failure report, rerun it with `GTEST_BRIEF=0` to see the last test that started.
+- Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: an executable run directly prints the summary and
+  failures only. If it stops without a failure report, run it through `tools/build --test`, which names a crashed test.
 
 ### Code Quality
 ```bash
@@ -96,7 +93,7 @@ python3 -m venv tools/esa_model/.venv
 tools/esa_model/.venv/bin/pip install -r tools/esa_model/requirements.txt
 
 tools/esa_model/.venv/bin/python tools/esa_model/esa_model.py context <semantic-artifact>  # other queries: see below
-tools/build --esa                                                              # its tests (fast)
+tools/build --test -L esa_model  # its tests (fast), skipped without the virtual environment
 ```
 
 - **Use it to choose what to read, then read that code.** Names and signatures are no evidence for what the code does.
