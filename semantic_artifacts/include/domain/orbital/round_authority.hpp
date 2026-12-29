@@ -37,7 +37,7 @@ struct RoundConcluded {
   Result result;
 };
 
-using HandoverGranted = handover_authority::HandoverGranted;
+using handover_authority::HandoverGranted;
 
 struct Scores {
   PerPlayerScores banked;
@@ -45,8 +45,8 @@ struct Scores {
 };
 
 struct View;
-using HandoverOutlook = handover_authority::HandoverOutlook;
-using OutlookContext = handover_authority::OutlookContext;
+using handover_authority::HandoverOutlook;
+using handover_authority::OutlookContext;
 
 class State {
  private:
