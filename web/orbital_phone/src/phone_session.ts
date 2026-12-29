@@ -61,7 +61,8 @@ export class PhoneSession {
   #anchor: HostClockAnchor | undefined;
   #foodView: FoodView = { food: [] };
   #recordedInputs: RecordedInputs = NO_INPUTS;  // Without the starter, which follows from the starts
-  // Starts of this page that the host did not reject: each start either starts the game or is rejected
+  // Starts of this page that the host did not reject: each start starts the game, is rejected, or is ignored by the host
+  // before both seats are taken, which the page does not learn
   #startsNotRejected = 0;
   #stopCalls: StopFn | undefined;  // Of the calls to transmit, once the game started
   #closed = false;

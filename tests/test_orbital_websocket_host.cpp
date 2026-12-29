@@ -165,6 +165,25 @@ TEST_F(WebSocketHostTest, TellsEveryPhoneOfStart) {
   EXPECT_NE(told_b.find(R"("type":"gameStarted")"), std::string::npos);
 }
 
+TEST_F(WebSocketHostTest, IgnoresStartBeforeBothSeatsAreTaken) {
+  // Given: Player A's phone sent a start while Player B's seat was free
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&phone_a] { return phone_a.isOpen(); }));
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  ASSERT_TRUE(comesTrue([this] {
+    const std::map<PlayerId, PhoneLog> logs = host_.phoneLogs();
+    return logs.count(PLAYER_A) > 0 && !logs.at(PLAYER_A).link.received.empty();
+  }));
+
+  // When: Player B's phone joins
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(becomeFree({}));
+
+  // Then: no game has started, and Player A's phone was told nothing
+  EXPECT_EQ(host_.startedAt(), std::nullopt);
+  EXPECT_TRUE(host_.phoneLogs().at(PLAYER_A).link.sent.empty());
+}
+
 TEST_F(WebSocketHostTest, RunsStepsOnceGameStarted) {
   // Given: both players' phones are connected
   BareClient phone_a{host_.port(), AS_PLAYER_A};

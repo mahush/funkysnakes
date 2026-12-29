@@ -135,7 +135,7 @@ class LinkServer {
    *
    * The message is logged as sent in any case, so that the log shows what a failed link lost.
    *
-   * Nothing is sent to a player whose phone never joined.
+   * @param player A player whose phone joined
    */
   void send(const PlayerId& player, const HostToPhoneMessage& message);
 

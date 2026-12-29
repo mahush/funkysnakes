@@ -13,9 +13,6 @@
 // The views arrive on the host's own thread and are drawn on the main thread: the host hands them over and goes on, so
 // drawing never delays a step.
 //
-// A start before every phone connected leaves a seat idle: its link fails when the game starts, as its phone misses
-// the start, and its snake moves on without orders. Nothing rejects such a start yet.
-//
 // Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]
 
 #include <arpa/inet.h>
