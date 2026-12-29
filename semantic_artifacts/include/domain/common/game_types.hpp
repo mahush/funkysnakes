@@ -20,8 +20,7 @@ enum class CollisionMode {
   BITE_DROP_FOOD,    // Cut tail segments become food items
 };
 
-// Domain type alias for snake_authority::Snake
-using Snake = snake_authority::Snake;
+using snake_authority::Snake;
 
 // Type aliases for per-player game data
 using PerPlayerSnakes = std::map<PlayerId, Snake>;
