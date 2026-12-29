@@ -84,7 +84,7 @@ PlatformApplication::PlatformApplication(const std::vector<PlayerId>& phones,
     if (!composed.insert(player).second) {
       throw std::invalid_argument{"a player has one phone"};
     }
-    auto side = players.find(player);
+    const auto side = players.find(player);
     if (side == players.end()) {
       throw std::invalid_argument{"a player's phone reports to the player's side"};
     }
@@ -130,7 +130,7 @@ void PlatformApplication::transmitAtDueOpportunities(const PlayerId& player, std
 }
 
 PhoneComposition& PlatformApplication::phoneOf(const PlayerId& player) const {
-  auto phone = phones_.find(player);
+  const auto phone = phones_.find(player);
   if (phone == phones_.end()) {
     throw std::invalid_argument{"a player without a phone is no player of the game"};
   }

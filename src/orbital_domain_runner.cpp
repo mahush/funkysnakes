@@ -44,7 +44,7 @@ std::string point(Point p) { return "(" + std::to_string(p.x) + "," + std::to_st
 using OrderNames = std::map<std::pair<PlayerId, OrderNumber>, std::string>;
 
 std::string order(const OrderNames& names, const PlayerId& player, OrderNumber id) {
-  auto it = names.find({player, id});
+  const auto it = names.find({player, id});
   return it != names.end() ? it->second : player + " #" + std::to_string(id.value);
 }
 

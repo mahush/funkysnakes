@@ -121,7 +121,7 @@ Derivation followStep(Derivation derivation,
                       const PlayerId& player,
                       const std::map<OrderNumber, OrderTransmitted>& known,
                       const ObservedStep& step) {
-  auto is_followed_fn = [&player, &known](const auto& fact) {
+  const auto is_followed_fn = [&player, &known](const auto& fact) {
     return fact.player == player && known.count(fact.order) > 0;
   };
   for (const OrderActivated& activated :
@@ -144,7 +144,7 @@ Derivation followStep(Derivation derivation,
 Chain deriveChain(const PlayerId& player, const Transmissions& learned, const std::vector<ObservedStep>& steps) {
   const std::map<OrderNumber, OrderTransmitted> known =
       containers::indexedBy(containers::valueOr(learned, player, {}), &OrderTransmitted::order);
-  auto follow_step_fn = [&player, &known](Derivation derivation, const ObservedStep& step) {
+  const auto follow_step_fn = [&player, &known](Derivation derivation, const ObservedStep& step) {
     return followStep(std::move(derivation), player, known, step);
   };
   Derivation derivation = containers::foldLeft(steps, Derivation{}, follow_step_fn);
@@ -172,7 +172,7 @@ std::tuple<std::map<PlayerId, Chain>, std::vector<HandoverGranted>, std::vector<
 
 // An order's transmission counts once: a later record of a known order is not new
 bool isNewTransmission(const std::vector<OrderTransmitted>& known, const OrderTransmitted& transmitted) {
-  auto same_order_fn = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
+  const auto same_order_fn = [&transmitted](const OrderTransmitted& other) { return other.order == transmitted.order; };
   return std::none_of(known.begin(), known.end(), same_order_fn);
 }
 
@@ -242,7 +242,7 @@ View view(const State& state) {
 }
 
 HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context) {
-  auto chain = state.chains_.find(player);
+  const auto chain = state.chains_.find(player);
   if (state.ended_ || chain == state.chains_.end()) {
     return HandoverOutlook::NONE;
   }

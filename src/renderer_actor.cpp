@@ -168,7 +168,7 @@ void printPlayers(const game_boundary::ArenaView& state, const std::string& sepa
   std::cout << "╟───────────┼───────┼───────┼────────┼───────────────────────╢\n";
   for (const auto& [player_id, snake] : state.snakes) {
     int score = 0;
-    auto score_it = state.scores.find(player_id);
+    const auto score_it = state.scores.find(player_id);
     if (score_it != state.scores.end()) {
       score = score_it->second;
     }

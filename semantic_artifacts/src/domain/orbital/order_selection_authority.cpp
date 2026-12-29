@@ -18,7 +18,7 @@ std::tuple<State, OrderSubmitted> submit(State state, const Submission& submissi
   const OrderNumber id{++state.submitted_count_[submission.player]};
 
   std::optional<OrderNumber> replaced;
-  if (auto selected = state.selections_.find(submission.player); selected != state.selections_.end()) {
+  if (const auto selected = state.selections_.find(submission.player); selected != state.selections_.end()) {
     replaced = selected->second.order.id;
   }
 

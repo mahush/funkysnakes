@@ -57,7 +57,9 @@ template <std::size_t ArgIndex = static_cast<std::size_t>(-1), typename TPredica
 auto when(TPredicate pred_fn, TFn fn) {
   return [pred_fn = std::move(pred_fn), fn = std::move(fn)](auto&&... args) mutable {
     // Get first argument for return value when predicate is false
-    auto get_first_fn = [](auto&& first, auto&&...) -> decltype(auto) { return std::forward<decltype(first)>(first); };
+    const auto get_first_fn = [](auto&& first, auto&&...) -> decltype(auto) {
+      return std::forward<decltype(first)>(first);
+    };
 
     // Check the predicate
     bool condition = false;

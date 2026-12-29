@@ -93,8 +93,8 @@ Lines compareLinesByPlayer(const std::string& label, const LinesByPlayer& refere
   }
   Lines divergences;
   for (const PlayerId& player : players) {
-    auto in_reference = reference.find(player);
-    auto in_realization = realization.find(player);
+    const auto in_reference = reference.find(player);
+    const auto in_realization = realization.find(player);
     divergences = appended(std::move(divergences),
                            compareLines(label + ", " + player,
                                         in_reference == reference.end() ? Lines{} : in_reference->second,
@@ -186,8 +186,8 @@ Lines compareSteps(const SharedScreenObservations& reference, const SharedScreen
   Lines divergences = compareLines("step order", stepNumbers(reference), stepNumbers(realization));
   for (const StepId step : steps) {
     const std::string label = "step " + std::to_string(step.value);
-    auto in_reference = reference_steps.find(step);
-    auto in_realization = realization_steps.find(step);
+    const auto in_reference = reference_steps.find(step);
+    const auto in_realization = realization_steps.find(step);
     if (in_reference == reference_steps.end() || in_realization == realization_steps.end()) {
       divergences.push_back(label + ": ran only in the " +
                             (in_reference == reference_steps.end() ? "realization" : "reference"));
@@ -420,7 +420,7 @@ bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
   std::map<PlayerId, std::size_t> matched;  // Per player, how many of the made records the walk has passed
   for (std::size_t i = 0; i < std::min(count, shown.size()); ++i) {
     const OrderRecord& record = shown[i].record;
-    auto of_player = made.find(playerOf(record));
+    const auto of_player = made.find(playerOf(record));
     if (of_player == made.end()) {
       return false;
     }
@@ -435,7 +435,7 @@ bool showedExactlyPerPlayer(const std::vector<ShownRecord>& shown,
     ++next;
   }
   for (const auto& [player, records] : made) {
-    auto at = matched.find(player);
+    const auto at = matched.find(player);
     const std::size_t from = at != matched.end() ? at->second : 0;
     if (std::any_of(records.begin() + static_cast<std::ptrdiff_t>(from), records.end(), keep_made_fn)) {
       return false;
@@ -452,14 +452,14 @@ bool settled(StepId step,
              const std::map<PlayerId, std::vector<OrderRecord>>& made,
              const SharedScreenObservations& shared_screen,
              const ConcludingStep& concluding) {
-  auto checkpoint = shared_screen.checkpoints.find(step);
+  const auto checkpoint = shared_screen.checkpoints.find(step);
   if (checkpoint == shared_screen.checkpoints.end()) {
     return false;
   }
   if (concluding.includes(step)) {
     return true;
   }
-  auto made_by_step_fn = [step](const OrderRecord& record) { return stepOf(record) <= step; };
+  const auto made_by_step_fn = [step](const OrderRecord& record) { return stepOf(record) <= step; };
   return showedExactlyPerPlayer(shared_screen.records, checkpoint->second.records_before, made, made_by_step_fn);
 }
 
@@ -476,8 +476,8 @@ Lines compareCheckpoints(const SharedScreenObservations& reference,
   Lines divergences;
   for (const StepId step : steps) {
     const std::string label = "checkpoint " + std::to_string(step.value);
-    auto in_reference = reference.checkpoints.find(step);
-    auto in_realization = realization.checkpoints.find(step);
+    const auto in_reference = reference.checkpoints.find(step);
+    const auto in_realization = realization.checkpoints.find(step);
     if (in_reference == reference.checkpoints.end() || in_realization == realization.checkpoints.end()) {
       divergences.push_back(label + ": only in the " +
                             (in_reference == reference.checkpoints.end() ? "realization" : "reference"));
@@ -517,7 +517,7 @@ std::set<PlayerId> playersWithPhone(const Observations& reference, const Observa
 // What a player's phone reported in a run; nothing for a player without a phone there
 const PhoneObservations& phoneOf(const Observations& observations, const PlayerId& player) {
   static const PhoneObservations NO_PHONE;
-  auto phone = observations.phones.find(player);
+  const auto phone = observations.phones.find(player);
   return phone != observations.phones.end() ? phone->second : NO_PHONE;
 }
 
@@ -628,7 +628,7 @@ Lines compareOutlooks(const PlayerId& player,
       continue;
     }
     // The player the view names and its outlook; the step it holds from may differ while facts are in flight
-    auto outlook_text_fn = [](const std::optional<game_boundary::HandoverOutlookView>& view) {
+    const auto outlook_text_fn = [](const std::optional<game_boundary::HandoverOutlookView>& view) {
       return Lines{view ? "of " + view->player + ": " + describe(view->outlook) : std::string{"no outlook"}};
     };
     divergences = appended(std::move(divergences),
@@ -672,7 +672,7 @@ struct UnshownRecords {
 UnshownRecords unshownRecordsOf(const std::vector<OrderRecord>& made, std::vector<OrderRecord> shown) {
   UnshownRecords unshown;
   for (const OrderRecord& record : made) {
-    auto found = std::find(shown.begin(), shown.end(), record);
+    const auto found = std::find(shown.begin(), shown.end(), record);
     if (found != shown.end()) {
       shown.erase(found);
       unshown.skipped.insert(unshown.skipped.end(), unshown.cut_off.begin(), unshown.cut_off.end());
@@ -735,7 +735,7 @@ Comparison compareSharedScreenRecords(const PlayerId& player,
                                        describe(shown.record));
     }
   }
-  auto cut_off_fn = [&unshown, &concluding](const OrderRecord& record) {
+  const auto cut_off_fn = [&unshown, &concluding](const OrderRecord& record) {
     return mayBeCutOff(record, concluding) &&
            std::find(unshown.cut_off.begin(), unshown.cut_off.end(), record) != unshown.cut_off.end();
   };

@@ -18,7 +18,7 @@ const std::vector<PlayerId>& playersOfRun() {
 }
 
 RandomIntGeneratorFn makeSeededRandom(unsigned seed) {
-  auto engine = std::make_shared<std::mt19937>(seed);
+  const auto engine = std::make_shared<std::mt19937>(seed);
   return [engine](int min, int max) { return static_cast<int>(uniformInt(*engine, min, max)); };
 }
 

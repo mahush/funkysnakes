@@ -123,7 +123,7 @@ std::tuple<Snake, std::vector<Point>> cutAt(Snake s, Point cut_point) {
     return {s, cut_segments};
   }
 
-  auto it = std::find(s.tail_.begin(), s.tail_.end(), cut_point);
+  const auto it = std::find(s.tail_.begin(), s.tail_.end(), cut_point);
   if (it != s.tail_.end()) {
     cut_segments = std::vector<Point>(it, s.tail_.end());
     s.tail_ = std::vector<Point>(s.tail_.begin(), it);

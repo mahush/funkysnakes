@@ -112,7 +112,7 @@ struct Options {
 };
 
 // The options of the command line; empty if it is not understood
-std::optional<Options> parseOptions(int argc, char** argv) {
+std::optional<Options> parseOptions(int argc, char* const* argv) {
   Options options;
   for (int i = 1; i < argc; i += 2) {
     const std::string name = argv[i];
@@ -421,7 +421,7 @@ int main(int argc, char** argv) {
   {
     const snake::NulDroppingCout nul_dropping_cout;  // Outlives the screen, which writes on teardown too
     auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
-    auto component =
+    const auto component =
         ftxui::CatchEvent(ftxui::Renderer([&] {
                             if (!views) {
                               return orbital_view::drawBeforeGame(lines_before_game, key_help);

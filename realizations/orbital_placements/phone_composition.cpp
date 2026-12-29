@@ -138,7 +138,7 @@ void PhoneComposition::takeDueOpportunities(std::chrono::milliseconds host_time)
 
 game_boundary::SelectionView PhoneComposition::selectionViewAt(StepId step) const {
   const order_selection_authority::View selections = order_selection_authority::view(*selections_);
-  auto selection = selections.selections.find(player_);
+  const auto selection = selections.selections.find(player_);
   return game_boundary::SelectionView{
       player_,
       selection != selections.selections.end() ? std::optional{selection->second} : std::nullopt,

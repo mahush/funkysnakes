@@ -93,7 +93,7 @@ class Simulation : public LinkTransport {
     // does goes first, else the tie-breaker picks
     while (!events_.empty()) {
       const std::vector<EventSource> candidates = events_.candidates();
-      auto view = std::find_if(candidates.begin(), candidates.end(), [this](const EventSource& source) {
+      const auto view = std::find_if(candidates.begin(), candidates.end(), [this](const EventSource& source) {
         return deliversViewFirst(source);
       });
       events_.runFirstEventOf(view != candidates.end() ? *view : candidates[tie_breaker_.breakTie(candidates.size())]);
@@ -199,7 +199,7 @@ class Simulation : public LinkTransport {
     if (source.kind != EventSource::Kind::LINK_TO_PHONE) {
       return false;
     }
-    auto link = carries_view_.find(source.player);
+    const auto link = carries_view_.find(source.player);
     return link != carries_view_.end() && !link->second.empty() && link->second.front();
   }
 

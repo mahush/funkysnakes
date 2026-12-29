@@ -138,7 +138,7 @@ void StdinReader::onCharRead(char ch) {
 
   // Notify processor only if queue was empty (like Topic::publish)
   if (was_empty) {
-    if (auto proc = processor_.lock()) {
+    if (const auto proc = processor_.lock()) {
       asio::post(strand_, [proc] { proc->processInputs(); });
     }
   }
