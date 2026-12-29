@@ -24,16 +24,11 @@ class TestPhoneTest : public ::testing::Test {
  protected:
   TestPhoneTest()
       : clock_{std::chrono::steady_clock::now()},
-        host_{shared_screen_,
-              {PLAYER_A, PLAYER_B},
-              [](int /* min */, int max) { return max; },
-              clock_,
-              ListenEndpoint{},
-              std::nullopt},
+        host_{shared_screen_, [](int /* min */, int max) { return max; }, clock_, ListenEndpoint{}, std::nullopt},
         phone_a_{PLAYER_A, player_a_, host_.port(), clock_},
         phone_b_{PLAYER_B, player_b_, host_.port(), clock_} {
     EXPECT_TRUE(
-        comesTrue([this] { return host_.everyPhoneConnected() && phone_a_.connected() && phone_b_.connected(); }));
+        comesTrue([this] { return host_.freeSeats().empty() && phone_a_.connected() && phone_b_.connected(); }));
   }
 
   // End everything, so that what the ends recorded may be read
@@ -89,7 +84,7 @@ TEST_F(TestPhoneTest, SendsTapAtNextOpportunity) {
 
   // When: Player A taps, and the host received the order and what was sent of it
   phone_a_.tap(Point{3, 4});
-  ASSERT_TRUE(comesTrue([this] { return host_.linkLogs().at(PLAYER_A).received.size() == 3U; }));
+  ASSERT_TRUE(comesTrue([this] { return host_.phoneLogs().at(PLAYER_A).link.received.size() == 3U; }));
   stop();
 
   // Then: the shared screen was shown its transmission

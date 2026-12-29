@@ -35,14 +35,19 @@ constexpr RoundId ROUND{1};
 // A WebSocket client that keeps what it is told
 class BareClient {
  public:
-  // query: what follows the path in the address
-  BareClient(std::uint16_t port, const std::string& query, const std::string& path = "/link") {
+  // query: what follows the path in the address; text_on_open: sent as soon as the connection opens, unless empty
+  BareClient(std::uint16_t port,
+             const std::string& query,
+             const std::string& path = "/link",
+             const std::string& text_on_open = "") {
     socket_.setUrl("ws://127.0.0.1:" + std::to_string(port) + path + query);
     socket_.disableAutomaticReconnection();
-    socket_.setOnMessageCallback([this](const ix::WebSocketMessagePtr& message) {
+    socket_.setOnMessageCallback([this, text_on_open](const ix::WebSocketMessagePtr& message) {
       const std::lock_guard<std::mutex> lock{mutex_};
       if (message->type == ix::WebSocketMessageType::Message) {
         texts_.push_back(message->str);
+      } else if (message->type == ix::WebSocketMessageType::Open && !text_on_open.empty()) {
+        socket_.sendText(text_on_open);
       } else if (message->type == ix::WebSocketMessageType::Close) {
         close_code_ = message->closeInfo.code;
       } else if (message->type == ix::WebSocketMessageType::Error) {
@@ -62,7 +67,7 @@ class BareClient {
 
   void send(const std::string& text) { socket_.sendText(text); }
 
-  void close() { socket_.close(); }
+  void close(std::uint16_t code = 1000) { socket_.close(code); }
 
   // The first text the host sent; empty if none came by the deadline
   std::optional<std::string> firstText() { return textAt(0); }
@@ -107,7 +112,6 @@ class WebSocketHostTest : public ::testing::Test {
  protected:
   WebSocketHostTest()
       : host_{shared_screen_,
-              {PLAYER_A, PLAYER_B},
               [](int /* min */, int max) { return max; },
               GameClock{std::chrono::steady_clock::now()},
               ListenEndpoint{},
@@ -116,8 +120,20 @@ class WebSocketHostTest : public ::testing::Test {
 
   // Why a player's link failed; empty if it did not by the deadline
   std::optional<std::string> failureOf(const PlayerId& player) {
-    comesTrue([this, &player] { return host_.linkLogs().at(player).failure.has_value(); });
-    return host_.linkLogs().at(player).failure;
+    std::optional<std::string> failure;
+    comesTrue([this, &player, &failure] {
+      const std::map<PlayerId, PhoneLog> logs = host_.phoneLogs();
+      if (const auto log = logs.find(player); log != logs.end()) {
+        failure = log->second.link.failure;
+      }
+      return failure.has_value();
+    });
+    return failure;
+  }
+
+  // Whether these seats are the free ones by the deadline
+  bool becomeFree(const std::vector<PlayerId>& seats) {
+    return comesTrue([this, &seats] { return host_.freeSeats() == seats; });
   }
 
   RecordingSharedScreen shared_screen_;
@@ -137,7 +153,7 @@ TEST_F(WebSocketHostTest, TellsEveryPhoneOfStart) {
   // Given: both players' phones are connected
   BareClient phone_a{host_.port(), AS_PLAYER_A};
   BareClient phone_b{host_.port(), AS_PLAYER_B};
-  ASSERT_TRUE(comesTrue([&] { return host_.everyPhoneConnected() && phone_a.isOpen(); }));
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats().empty() && phone_a.isOpen(); }));
 
   // When: Player A's phone sends a start
   phone_a.send(encode(Start{PLAYER_A, ROUND}));
@@ -153,7 +169,7 @@ TEST_F(WebSocketHostTest, RunsStepsOnceGameStarted) {
   // Given: both players' phones are connected
   BareClient phone_a{host_.port(), AS_PLAYER_A};
   BareClient phone_b{host_.port(), AS_PLAYER_B};
-  ASSERT_TRUE(comesTrue([&] { return host_.everyPhoneConnected() && phone_a.isOpen(); }));
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats().empty() && phone_a.isOpen(); }));
 
   // When: Player A's phone sends a start and the timer fired for the last step
   phone_a.send(encode(Start{PLAYER_A, ROUND}));
@@ -167,15 +183,6 @@ TEST_F(WebSocketHostTest, RunsStepsOnceGameStarted) {
 
 /// @subsection connections
 
-TEST_F(WebSocketHostTest, RefusesConnectionOfUnknownPlayer) {
-  // When: a phone of nobody in the game connects
-  BareClient phone{host_.port(), "?player=Player%20C"};
-  const std::optional<int> status = phone.refusalStatus();
-
-  // Then: it is refused
-  EXPECT_EQ(status, 400);
-}
-
 TEST_F(WebSocketHostTest, RefusesConnectionThatNamesNoPlayer) {
   // When: a phone connects without naming its player
   BareClient phone{host_.port(), ""};
@@ -185,28 +192,126 @@ TEST_F(WebSocketHostTest, RefusesConnectionThatNamesNoPlayer) {
   EXPECT_EQ(status, 400);
 }
 
-TEST_F(WebSocketHostTest, RefusesSecondConnectionOfPlayer) {
-  // Given: Player A's phone and Player B's phone are connected
-  BareClient phone_a{host_.port(), AS_PLAYER_A};
+/// @subsection joining
+
+TEST_F(WebSocketHostTest, GivesPhoneTheSeatItWants) {
+  // When: a phone connects as Player B
   BareClient phone_b{host_.port(), AS_PLAYER_B};
-  ASSERT_TRUE(comesTrue([&] { return host_.everyPhoneConnected() && phone_a.isOpen(); }));
+  const bool only_a_free = becomeFree({PLAYER_A});
 
-  // When: another phone connects for Player A
-  BareClient second{host_.port(), AS_PLAYER_A};
-  const std::optional<int> status = second.refusalStatus();
-
-  // Then: it is refused
-  EXPECT_EQ(status, 400);
+  // Then: only Player A's seat is still free
+  EXPECT_TRUE(only_a_free);
 }
 
-TEST_F(WebSocketHostTest, ListsPlayersWhosePhoneConnected) {
-  // When: Player B's phone connects
-  BareClient phone_b{host_.port(), AS_PLAYER_B};
-  ASSERT_TRUE(comesTrue([this] { return !host_.playersWhosePhoneConnected().empty(); }));
-  const std::vector<PlayerId> connected = host_.playersWhosePhoneConnected();
+TEST_F(WebSocketHostTest, RefusesPhoneOfUnknownPlayer) {
+  // When: a phone connects as somebody who is not in the game
+  BareClient phone{host_.port(), "?player=Player%20C"};
+  const std::optional<std::uint16_t> close_code = phone.closeCode();
 
-  // Then: only Player B is listed
-  EXPECT_EQ(connected, std::vector<PlayerId>{PLAYER_B});
+  // Then: its join is refused
+  EXPECT_EQ(close_code, JOIN_REFUSED_CLOSE_CODE);
+}
+
+TEST_F(WebSocketHostTest, RefusesTakenSeat) {
+  // Given: Player A's seat is taken
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(becomeFree({PLAYER_B}));
+
+  // When: another phone connects as Player A
+  BareClient second{host_.port(), AS_PLAYER_A};
+  const std::optional<std::uint16_t> close_code = second.closeCode();
+
+  // Then: its join is refused, and the seat stays with the first phone
+  EXPECT_EQ(close_code, JOIN_REFUSED_CLOSE_CODE);
+  EXPECT_TRUE(phone_a.isOpen());
+  EXPECT_EQ(host_.freeSeats(), std::vector<PlayerId>{PLAYER_B});
+}
+
+TEST_F(WebSocketHostTest, RefusesJoinDuringGame) {
+  // Given: a game runs, and Player B's phone left it
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats().empty() && phone_a.isOpen(); }));
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  ASSERT_TRUE(phone_b.firstText().has_value());
+  phone_b.close();
+
+  // When: a phone connects as Player B
+  BareClient second{host_.port(), AS_PLAYER_B};
+  const std::optional<std::uint16_t> close_code = second.closeCode();
+
+  // Then: its join is refused
+  EXPECT_EQ(close_code, JOIN_REFUSED_CLOSE_CODE);
+}
+
+TEST_F(WebSocketHostTest, HandsOnNothingOfRefusedPhone) {
+  // Given: both seats are taken
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(becomeFree({}));
+
+  // When: a third phone sends a start as soon as its connection opens
+  BareClient third{host_.port(), AS_PLAYER_A, "/link", encode(Start{PLAYER_A, ROUND})};
+  const std::optional<std::uint16_t> close_code = third.closeCode();
+
+  // Then: no game has started by the time the connection is closed
+  ASSERT_EQ(close_code, JOIN_REFUSED_CLOSE_CODE);
+  EXPECT_EQ(host_.startedAt(), std::nullopt);
+}
+
+TEST_F(WebSocketHostTest, OpensSeatOfPhoneThatClosesBeforeGame) {
+  // Given: Player A's seat is taken
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(becomeFree({PLAYER_B}));
+
+  // When: the phone closes its connection
+  phone_a.close();
+  const bool both_free = becomeFree({PLAYER_A, PLAYER_B});
+
+  // Then: both seats are free
+  EXPECT_TRUE(both_free);
+}
+
+/// @brief The library reports this failure in another way than a close
+TEST_F(WebSocketHostTest, OpensSeatOfPhoneWhoseTextIsTooLong) {
+  // Given: Player A's seat is taken
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats() == std::vector<PlayerId>{PLAYER_B} && phone_a.isOpen(); }));
+
+  // When: the phone sends a text one byte longer than the limit
+  phone_a.send(std::string(MAX_TEXT_BYTES + 1, ' '));
+  const bool both_free = becomeFree({PLAYER_A, PLAYER_B});
+
+  // Then: both seats are free
+  EXPECT_TRUE(both_free);
+}
+
+TEST_F(WebSocketHostTest, GivesNextPhoneOnSeatWorkingLinkAndClockProbes) {
+  // Given: Player A's first phone failed its link and its clock connection before the game
+  BareClient first{host_.port(), AS_PLAYER_A};
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats() == std::vector<PlayerId>{PLAYER_B} && first.isOpen(); }));
+  BareClient first_clock{host_.port(), AS_PLAYER_A, "/clock"};
+  ASSERT_TRUE(first_clock.firstText().has_value());
+  first_clock.send("hello");
+  ASSERT_TRUE(first_clock.closeCode().has_value());
+  first.send("hello");
+  ASSERT_TRUE(becomeFree({PLAYER_A, PLAYER_B}));
+
+  // When: both players' phones join, Player A's with a clock connection, and a game starts
+  BareClient phone_a{host_.port(), AS_PLAYER_A};
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats().empty() && phone_a.isOpen(); }));
+  BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
+  const std::string probe = clock_a.firstText().value_or("");
+  phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  const std::string told_a = phone_a.firstText().value_or("");
+  const PhoneLog log = host_.phoneLogs().at(PLAYER_A);
+
+  // Then: Player A's new phone was probed and told of the start, and nothing of it failed
+  EXPECT_NE(probe.find(R"("type":"clockProbe")"), std::string::npos);
+  EXPECT_NE(told_a.find(R"("type":"gameStarted")"), std::string::npos);
+  EXPECT_EQ(log.link.failure, std::nullopt);
+  EXPECT_EQ(log.clock_probes.failure, std::nullopt);
 }
 
 /// @subsection failing links
@@ -255,7 +360,7 @@ TEST_F(WebSocketHostTest, ClosesLinkWhoseTextIsTooLong) {
 
   // Then: the link failed without the text reaching the host
   EXPECT_EQ(failure, "Message length exceeds maximum payload.");
-  EXPECT_TRUE(host_.linkLogs().at(PLAYER_A).received.empty());
+  EXPECT_TRUE(host_.phoneLogs().at(PLAYER_A).link.received.empty());
 }
 
 TEST_F(WebSocketHostTest, HandsOnNothingAfterLinkFailed) {
@@ -273,40 +378,39 @@ TEST_F(WebSocketHostTest, HandsOnNothingAfterLinkFailed) {
   EXPECT_EQ(host_.startedAt(), std::nullopt);
 }
 
-TEST_F(WebSocketHostTest, FailsLinkOfPhoneThatMissesStart) {
-  // Given: only Player A's phone is connected
+TEST_F(WebSocketHostTest, FailsLinkOfPhoneThatClosesDuringGame) {
+  // Given: a game runs
   BareClient phone_a{host_.port(), AS_PLAYER_A};
-  ASSERT_TRUE(comesTrue([&phone_a] { return phone_a.isOpen(); }));
-
-  // When: it sends a start
+  BareClient phone_b{host_.port(), AS_PLAYER_B};
+  ASSERT_TRUE(comesTrue([&] { return host_.freeSeats().empty() && phone_a.isOpen(); }));
   phone_a.send(encode(Start{PLAYER_A, ROUND}));
+  ASSERT_TRUE(phone_b.firstText().has_value());
+
+  // When: Player B's page is closed
+  phone_b.close(1001);
   const std::optional<std::string> failure_b = failureOf(PLAYER_B);
 
-  // Then: Player B's link failed for want of a connection, and Player A's works
-  EXPECT_EQ(failure_b, "a message was sent without a connection");
-  EXPECT_EQ(host_.linkLogs().at(PLAYER_A).failure, std::nullopt);
-}
-
-/// @brief A phone that missed the start must not play on from the messages after it
-TEST_F(WebSocketHostTest, ClosesConnectionThatOpensAfterLinkFailed) {
-  // Given: the game started without Player B's phone, so its link failed
-  BareClient phone_a{host_.port(), AS_PLAYER_A};
-  ASSERT_TRUE(comesTrue([&phone_a] { return phone_a.isOpen(); }));
-  phone_a.send(encode(Start{PLAYER_A, ROUND}));
-  ASSERT_TRUE(failureOf(PLAYER_B).has_value());
-
-  // When: Player B's phone connects
-  BareClient phone_b{host_.port(), AS_PLAYER_B};
-  const std::optional<std::uint16_t> close_code = phone_b.closeCode();
-
-  // Then: the connection is closed, and the reason is still the first one
-  EXPECT_EQ(close_code, 1008);
-  EXPECT_EQ(host_.linkLogs().at(PLAYER_B).failure, "a message was sent without a connection");
+  // Then: Player B's link failed, Player A's works, and Player B's seat stays taken
+  EXPECT_TRUE(failure_b.has_value());
+  EXPECT_EQ(host_.phoneLogs().at(PLAYER_A).link.failure, std::nullopt);
+  EXPECT_TRUE(host_.freeSeats().empty());
 }
 
 /// @subsection clock probes
 
 namespace {
+
+/**
+ * @brief A host that Player A's phone has joined
+ */
+class WebSocketHostClockProbeTest : public WebSocketHostTest {
+ protected:
+  WebSocketHostClockProbeTest() : phone_a_{host_.port(), AS_PLAYER_A} {
+    EXPECT_TRUE(comesTrue([this] { return phone_a_.isOpen() && becomeFree({PLAYER_B}); }));
+  }
+
+  BareClient phone_a_;
+};
 
 // The host game clock a probe tells
 std::string probedAtOf(const std::string& probe) {
@@ -317,7 +421,7 @@ std::string probedAtOf(const std::string& probe) {
 
 }  // namespace
 
-TEST_F(WebSocketHostTest, ProbesPhoneClockWhenClockConnectionOpens) {
+TEST_F(WebSocketHostClockProbeTest, ProbesPhoneClockWhenClockConnectionOpens) {
   // When: Player A's phone connects to have its clock probed
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   const std::string probe = clock_a.firstText().value_or("");
@@ -326,7 +430,7 @@ TEST_F(WebSocketHostTest, ProbesPhoneClockWhenClockConnectionOpens) {
   EXPECT_EQ(probe.find(R"({"type":"clockProbe","probedAtMs":)"), 0U);
 }
 
-TEST_F(WebSocketHostTest, ProbesPhoneClockAgainAfterInterval) {
+TEST_F(WebSocketHostClockProbeTest, ProbesPhoneClockAgainAfterInterval) {
   // Given: Player A's phone was probed when it connected
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   ASSERT_TRUE(clock_a.firstText().has_value());
@@ -339,7 +443,7 @@ TEST_F(WebSocketHostTest, ProbesPhoneClockAgainAfterInterval) {
 }
 
 /// @brief A phone that answers at the time of the probe plus 50 s reads ahead by 50 s less half the round trip
-TEST_F(WebSocketHostTest, MeasuresOffsetFromAnswer) {
+TEST_F(WebSocketHostClockProbeTest, MeasuresOffsetFromAnswer) {
   // Given: Player A's phone was probed
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   const std::string probed_at = probedAtOf(clock_a.firstText().value_or(""));
@@ -349,8 +453,8 @@ TEST_F(WebSocketHostTest, MeasuresOffsetFromAnswer) {
   const std::string reading = std::to_string(std::stoll(probed_at) + 50000);
   clock_a.send(R"({"type":"clockProbeAnswer","probedAtMs":)" + probed_at + R"(,"receivedAtMs":)" + reading +
                R"(,"answeredAtMs":)" + reading + R"(,"readsHostClock":true})");
-  ASSERT_TRUE(comesTrue([this] { return !host_.clockProbeLogs().at(PLAYER_A).measured_offsets.empty(); }));
-  const MeasuredOffset measured = host_.clockProbeLogs().at(PLAYER_A).measured_offsets.front();
+  ASSERT_TRUE(comesTrue([this] { return !host_.phoneLogs().at(PLAYER_A).clock_probes.measured_offsets.empty(); }));
+  const MeasuredOffset measured = host_.phoneLogs().at(PLAYER_A).clock_probes.measured_offsets.front();
 
   // Then: the host measured the offset from that answer
   EXPECT_EQ(measured.probed_at, std::chrono::milliseconds{std::stoll(probed_at)});
@@ -359,51 +463,60 @@ TEST_F(WebSocketHostTest, MeasuresOffsetFromAnswer) {
 }
 
 /// @brief The probe is a diagnosis: a broken one must not end the game for the phone
-TEST_F(WebSocketHostTest, ClosesClockConnectionWhoseTextIsNoAnswerButNotLink) {
+TEST_F(WebSocketHostClockProbeTest, ClosesClockConnectionWhoseTextIsNoAnswerButNotLink) {
   // Given: Player A's phone is connected and was probed
-  BareClient phone_a{host_.port(), AS_PLAYER_A};
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   ASSERT_TRUE(clock_a.firstText().has_value());
 
   // When: it sends a text that is no answer
   clock_a.send("no answer");
   const std::optional<std::uint16_t> close_code = clock_a.closeCode();
-  const ClockProbeLog clock_log = host_.clockProbeLogs().at(PLAYER_A);
-  const LinkEndLog link_log = host_.linkLogs().at(PLAYER_A);
+  const ClockProbeLog clock_log = host_.phoneLogs().at(PLAYER_A).clock_probes;
+  const LinkEndLog link_log = host_.phoneLogs().at(PLAYER_A).link;
 
   // Then: the clock connection is closed with the reason in the log, and the link works on
   EXPECT_EQ(close_code, 1008);
   EXPECT_EQ(clock_log.failure, "received no answer to a probe: the text is no JSON object");
-  EXPECT_TRUE(phone_a.isOpen());
+  EXPECT_TRUE(phone_a_.isOpen());
   EXPECT_EQ(link_log.failure, std::nullopt);
 }
 
 /// @brief Otherwise the log could not tell a phone that no longer answers from one that answers
-TEST_F(WebSocketHostTest, EndsProbingWhenPhoneClosesClockConnection) {
+TEST_F(WebSocketHostClockProbeTest, EndsProbingWhenPhoneClosesClockConnection) {
   // Given: Player A's phone was probed
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   ASSERT_TRUE(clock_a.firstText().has_value());
 
   // When: it closes its clock connection
   clock_a.close();
-  ASSERT_TRUE(comesTrue([this] { return host_.clockProbeLogs().at(PLAYER_A).failure.has_value(); }));
-  const ClockProbeLog clock_log = host_.clockProbeLogs().at(PLAYER_A);
+  ASSERT_TRUE(comesTrue([this] { return host_.phoneLogs().at(PLAYER_A).clock_probes.failure.has_value(); }));
+  const ClockProbeLog clock_log = host_.phoneLogs().at(PLAYER_A).clock_probes;
 
   // Then: the log tells why the probing ended
   EXPECT_EQ(clock_log.failure->find("the clock connection was closed with code 1000"), 0U);
 }
 
-TEST_F(WebSocketHostTest, RefusesSecondClockConnectionOfPlayer) {
+TEST_F(WebSocketHostClockProbeTest, ClosesSecondClockConnectionOfPhone) {
   // Given: Player A's phone has a clock connection
   BareClient clock_a{host_.port(), AS_PLAYER_A, "/clock"};
   ASSERT_TRUE(clock_a.firstText().has_value());
 
   // When: a second one connects as Player A
   BareClient second{host_.port(), AS_PLAYER_A, "/clock"};
-  const std::optional<int> status = second.refusalStatus();
+  const std::optional<std::uint16_t> close_code = second.closeCode();
 
-  // Then: it is refused
-  EXPECT_EQ(status, 400);
+  // Then: it is closed, and the first one is still open
+  EXPECT_EQ(close_code, 1008);
+  EXPECT_TRUE(clock_a.isOpen());
+}
+
+TEST_F(WebSocketHostClockProbeTest, ClosesClockConnectionOfPlayerWithoutPhone) {
+  // When: a clock connection opens as Player B, whose seat is free
+  BareClient clock_b{host_.port(), AS_PLAYER_B, "/clock"};
+  const std::optional<std::uint16_t> close_code = clock_b.closeCode();
+
+  // Then: it is closed
+  EXPECT_EQ(close_code, 1008);
 }
 
 namespace {
@@ -430,7 +543,6 @@ class WebSocketHostPageTest : public ::testing::Test {
                ("orbital_websocket_host_page_test_" + std::to_string(std::random_device{}()))},
         page_{files_ / "page"},
         host_{shared_screen_,
-              {PLAYER_A, PLAYER_B},
               [](int /* min */, int max) { return max; },
               GameClock{std::chrono::steady_clock::now()},
               ListenEndpoint{},

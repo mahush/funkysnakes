@@ -49,6 +49,14 @@ std::map<PlayerId, LinkEndLog> linkLogsOf(const PhoneByPlayer& phones) {
   return logs;
 }
 
+std::map<PlayerId, LinkEndLog> linkLogsOf(const WebSocketHost& host) {
+  std::map<PlayerId, LinkEndLog> logs;
+  for (const auto& [player, log] : host.phoneLogs()) {
+    logs.emplace(player, log.link);
+  }
+  return logs;
+}
+
 // How many messages reached an end, or were sent, over all links
 std::size_t countOf(const std::map<PlayerId, LinkEndLog>& logs, std::vector<LoggedText> LinkEndLog::* texts) {
   std::size_t count = 0;
@@ -63,8 +71,9 @@ std::size_t countOf(const std::map<PlayerId, LinkEndLog>& logs, std::vector<Logg
 // in between, and none will follow.
 bool linksAreIdle(const WebSocketHost& host, const PhoneByPlayer& phones) {
   const std::size_t received =
-      countOf(host.linkLogs(), &LinkEndLog::received) + countOf(linkLogsOf(phones), &LinkEndLog::received);
-  const std::size_t sent = countOf(host.linkLogs(), &LinkEndLog::sent) + countOf(linkLogsOf(phones), &LinkEndLog::sent);
+      countOf(linkLogsOf(host), &LinkEndLog::received) + countOf(linkLogsOf(phones), &LinkEndLog::received);
+  const std::size_t sent =
+      countOf(linkLogsOf(host), &LinkEndLog::sent) + countOf(linkLogsOf(phones), &LinkEndLog::sent);
   return received == sent;
 }
 
@@ -117,7 +126,7 @@ RunDiagnosis makeRunDiagnosis(const WebSocketHost& host,
                               const Inputs& script,
                               const std::vector<Tap>& recorded,
                               milliseconds t0) {
-  const std::map<PlayerId, LinkEndLog> host_logs = host.linkLogs();
+  const std::map<PlayerId, LinkEndLog> host_logs = linkLogsOf(host);
   const std::map<PlayerId, LinkEndLog> phone_logs = linkLogsOf(phones);
   RunDiagnosis diagnosis;
   diagnosis.t0 = t0;
@@ -143,7 +152,6 @@ RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
   conformance::SharedScreenRecorder shared_screen{observations.shared_screen};
 
   WebSocketHost host{shared_screen,
-                     playersOfRun(),
                      conformance::makeSeededRandom(script.random_seed),
                      clock,
                      ListenEndpoint{},
@@ -157,7 +165,7 @@ RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
   }
   // The host and a phone each learn of their connection by themselves, in either order
   const bool connected = comesTrue([&host, &phones] {
-    return host.everyPhoneConnected() &&
+    return host.freeSeats().empty() &&
            std::all_of(phones.begin(), phones.end(), [](const auto& phone) { return phone.second->connected(); });
   });
   if (!connected) {
@@ -167,7 +175,7 @@ RealTimeRun playInRealTime(const Inputs& script, const Faults& faults) {
   phones.at(script.starter)->start(script.round);
   if (!comesTrue([&host] { return host.startedAt().has_value(); })) {
     std::string reason = "the game did not start";
-    for (const std::string& failure : linkFailuresOf(host.linkLogs(), linkLogsOf(phones))) {
+    for (const std::string& failure : linkFailuresOf(linkLogsOf(host), linkLogsOf(phones))) {
       reason += "; " + failure;
     }
     throw std::runtime_error{reason};

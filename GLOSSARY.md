@@ -206,6 +206,9 @@ The clock all times of a distributed **game** refer to.
 How long after it fell due something ran.
 _Avoid_: delay, which concerns messages
 
+**Lobby**:
+The time when no **game** runs on the **host**.
+
 **Loopback**:
 The realization in one process and simulated time.
 

@@ -30,7 +30,6 @@ class LinkClientTest : public ::testing::Test {
   LinkClientTest()
       : clock_{std::chrono::steady_clock::now()},
         host_{shared_screen_,
-              {PLAYER_A},
               [](int /* min */, int max) { return max; },
               clock_,
               ListenEndpoint{},
