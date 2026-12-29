@@ -328,11 +328,7 @@ LinkServer::~LinkServer() = default;
 std::uint16_t LinkServer::port() const { return web_sockets_->port(); }
 
 void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message) {
-  const auto joined = joined_links_.find(player);
-  if (joined == joined_links_.end()) {
-    return;
-  }
-  Link& link = *joined->second;
+  Link& link = *joined_links_.at(player);
   std::string text = encode(message);
   link.log.sent.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
   if (link.log.failure) {

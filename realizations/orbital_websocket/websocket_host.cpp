@@ -116,7 +116,9 @@ void WebSocketHost::receive(const PhoneToHostMessage& message) {
   std::visit(
       [this](const auto& fact) {
         if constexpr (std::is_same_v<std::decay_t<decltype(fact)>, game_boundary::Start>) {
-          composition_->start(fact, clock_.at(std::chrono::steady_clock::now()));
+          if (seat_authority::startPossible(seats_)) {
+            composition_->start(fact, clock_.at(std::chrono::steady_clock::now()));
+          }
         } else {
           composition_->forward(fact);
         }

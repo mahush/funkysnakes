@@ -34,7 +34,8 @@ namespace websocket {
  * screen is called too.
  *
  * A phone joins by connecting, as the Seat Authority admits it, and leaves when its connection closes. During a game
- * the link of a phone that left fails; the game goes on, and that player's snake moves without orders.
+ * the link of a phone that left fails; the game goes on, and that player's snake moves without orders. A start that the
+ * Seat Authority does not let go ahead is ignored: it never reaches the composition, and no phone is told.
  *
  * Its functions are called from any thread but that one.
  */
