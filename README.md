@@ -236,15 +236,15 @@ cmake --build build/wasm --target orbital_phone
 
 # Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the WebAssembly phone):
 # serves the phone page from [--page <directory>] on [--port <port>] (8080) and shows the game in the terminal: before
-# it the page's address for each player, then the board, the uplink and the players' panels as orbital_snake draws
+# it the page's address, then the board, the uplink and the players' panels as orbital_snake draws
 # them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
 # (orbital_host.log), whose path it shows, the phones, the start and the conclusion, every step it ran 10 ms late or
 # more, and every 2 s how far each phone's reading of the host game clock is off, as the page's answers to its clock
 # probes show, and the WebSocket library's warnings; a seat whose phone is missing at the start stays idle; Esc or
 # Ctrl-C ends it, a second Ctrl-C at once.
-# Follow the log with tail -f orbital_host.log in another terminal. On the page in web/orbital_phone the player starts
-# the game and orders food by the id the shared screen shows; it shows what happens on the link as text, and downloads
-# the player's recorded inputs.
+# Follow the log with tail -f orbital_host.log in another terminal. On the page in web/orbital_phone a player joins as
+# Player A or Player B, starts the game and orders food by the id the shared screen shows; it shows what happens on the
+# link as text, and downloads the player's recorded inputs.
 # Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
