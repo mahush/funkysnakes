@@ -23,6 +23,9 @@ clang-tidy of LLVM 22 reported 3,036 distinct findings in the 59 sources of `src
 | `bugprone-unchecked-optional-access` | The compositions and Domain Applications keep owner states in optionals that their phase guarantees; `.value()` or checks at 52 sites would add noise, not safety |
 | `cppcoreguidelines-missing-std-forward` | `cpp-style` takes callables as forwarding references and calls them repeatedly, which must not forward them |
 | `performance-inefficient-string-concatenation` | It flags text for reports and output that is not hot, where `+=` chains read worse |
+| `modernize-use-string-view` | Callers build these texts into messages; a `std::string_view` cannot be concatenated in C++17 |
+| `readability-trivial-switch` | A switch over an enum makes the compiler flag a new value that is not handled; an if would not |
+| `readability-redundant-parentheses` | The parentheses in `state.*(get_member<I>::template value<Members...>())` spell out the precedence of `.*` |
 
 ## Options
 

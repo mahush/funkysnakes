@@ -23,6 +23,7 @@ Checks: >
     modernize-*,
     -modernize-concat-nested-namespaces,
     -modernize-use-nodiscard,
+    -modernize-use-string-view,
     -modernize-use-trailing-return-type,
     performance-*,
     -performance-enum-size,
@@ -32,6 +33,8 @@ Checks: >
     readability-*,
     -readability-identifier-length,
     -readability-magic-numbers,
+    -readability-redundant-parentheses,
+    -readability-trivial-switch,
 WarningsAsErrors: '*,-clang-tidy-config'
 HeaderFilterRegex: '.*'
 ExcludeHeaderFilterRegex: '/_deps/'
