@@ -2,8 +2,8 @@
 //
 // Platform code without meaning. It runs the WebSocket host and serves the phone page from a
 // directory on the same port. As the shared screen it draws the game in the terminal from the views it receives, as
-// orbital_snake does: before the game the address to open the page at, then the board, the uplink and the players'
-// panels, and after the conclusion the final board until Esc. No key controls the game.
+// orbital_snake does: before the game the QR code of the page's address and who has joined, then the board, the uplink
+// and the players' panels, and after the conclusion the final board until Esc. No key controls the game.
 //
 // It logs what happens to a file, whose path it shows: the phones that join, the links that fail, the start and the
 // conclusion. It logs, too, how far each phone's reading of the host game clock is off, as its clock probes show, and
@@ -60,6 +60,7 @@
 #include "orbital_websocket/websocket_host.hpp"
 #include "platform/orbital/seat_authority.hpp"
 #include "platform/orbital/timing_assumption.hpp"
+#include "qrcodegen.hpp"
 #include "snake/nul_dropping_cout.hpp"
 #include "snake/orbital_frame.hpp"
 #include "snake/orbital_handover_flashes.hpp"
@@ -67,6 +68,8 @@
 
 namespace {
 
+using snake::PLAYER_A;
+using snake::PLAYER_B;
 using snake::PlayerId;
 using snake::RandomIntGeneratorFn;
 using snake::orbital::ArenaEvents;
@@ -181,13 +184,45 @@ std::string describe(const AddressByInterface& addresses) {
   return text;
 }
 
-// Where the players open the page, or where their phones connect if no page is served, line by line
-std::vector<std::string> addressLines(const std::string& address, std::uint16_t port, bool page_served) {
-  const std::string address_and_port = address + ":" + std::to_string(port);
-  if (!page_served) {
-    return {"No page is served (--page); phones connect at:", "  ws://" + address_and_port + "/link?player=<player>"};
+// The modules of a text's QR code
+orbital_view::QrModules qrModulesOf(const std::string& text) {
+  constexpr int MARGIN = 4;  // Light modules the QR code standard asks for on each side
+  const qrcodegen::QrCode code = qrcodegen::QrCode::encodeText(text.c_str(), qrcodegen::QrCode::Ecc::LOW);
+  const int size = code.getSize() + (2 * MARGIN);
+  orbital_view::QrModules modules(size, std::vector<bool>(size));
+  for (int row = 0; row < size; ++row) {
+    for (int column = 0; column < size; ++column) {
+      modules[row][column] = code.getModule(column - MARGIN, row - MARGIN);  // Light outside the code
+    }
   }
-  return {"Open the page and join at:", "  http://" + address_and_port + "/"};
+  return modules;
+}
+
+// The lobby screen before anyone joined: where the players open the page, or where their phones connect if no page is
+// served
+orbital_view::LobbyScreen makeLobbyScreen(const std::string& address_and_port,
+                                          bool page_served,
+                                          const std::string& log_path) {
+  orbital_view::LobbyScreen lobby_screen;
+  lobby_screen.notes = {"The host logs to " + log_path};
+  if (page_served) {
+    const std::string page_address = "http://" + address_and_port + "/";
+    lobby_screen.page_code = qrModulesOf(page_address);
+    lobby_screen.address_lines = {page_address};
+  } else {
+    lobby_screen.address_lines = {"No page is served (--page).", "Phones connect at:", "ws://" + address_and_port};
+    lobby_screen.notes.insert(lobby_screen.notes.begin(), "A phone's link is /link?player=<player>");
+  }
+  return lobby_screen;
+}
+
+orbital_view::LobbyScreen withSeats(orbital_view::LobbyScreen lobby_screen, std::vector<PlayerId> free_seats) {
+  lobby_screen.joined = {PLAYER_A, PLAYER_B};
+  for (const PlayerId& player : free_seats) {
+    lobby_screen.joined.erase(player);
+  }
+  lobby_screen.awaited = std::move(free_seats);
+  return lobby_screen;
 }
 
 /**
@@ -406,10 +441,8 @@ int main(int argc, char** argv) {
     static_cast<void>(std::signal(SIGINT, SIG_DFL));
   }));
 
-  std::vector<std::string> lines_before_game =
-      addressLines(address->second, host->port(), options->page_directory.has_value());
-  lines_before_game.emplace_back("");
-  lines_before_game.push_back("The host logs to " + log_path);
+  const orbital_view::LobbyScreen lobby_screen = makeLobbyScreen(
+      address->second + ":" + std::to_string(host->port()), options->page_directory.has_value(), log_path);
 
   HostLogger logger{*host, log};
   std::shared_ptr<const game_boundary::Views> views;
@@ -423,7 +456,7 @@ int main(int argc, char** argv) {
     const auto component =
         ftxui::CatchEvent(ftxui::Renderer([&] {
                             if (!views) {
-                              return orbital_view::drawBeforeGame(lines_before_game, key_help);
+                              return orbital_view::draw(withSeats(lobby_screen, host->freeSeats()), key_help);
                             }
                             return orbital_view::draw(
                                 orbital_frame::build(*views, orbital_handover_flashes::bonusesOf(flashes)), key_help);
