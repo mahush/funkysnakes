@@ -32,7 +32,7 @@ dependency; leave `FETCHCONTENT_BASE_DIR` at its default, as sharing the main bu
 ./build/orbital_domain_runner  # Print Orbital Orders domain traces
 ./build/orbital_loopback_runner [seed] [on-time|jitter|late|ahead]  # Compare a simulated loopback game with the Domain Application
 ./build/orbital_snake     # Play Orbital Orders in the terminal
-./build/orbital_host [--port <port>] [--page <directory>] [--log <file>]  # Host a game for phones on the LAN (SNAKE_BUILD_WEBSOCKET)
+./build/orbital_host --interface <name> [--port <port>] [--page <directory>] [--log <file>]  # Host a game for phones on the LAN (SNAKE_BUILD_WEBSOCKET)
 ```
 
 ### Testing

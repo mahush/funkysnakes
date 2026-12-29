@@ -2,7 +2,7 @@
 //
 // Platform code without meaning. It runs the WebSocket host and serves the phone page from a
 // directory on the same port. As the shared screen it draws the game in the terminal from the views it receives, as
-// orbital_snake does: before the game the addresses to open the page at, then the board, the uplink and the players'
+// orbital_snake does: before the game the address to open the page at, then the board, the uplink and the players'
 // panels, and after the conclusion the final board until Esc. No key controls the game.
 //
 // It logs what happens to a file, whose path it shows: the phones that join, the links that fail, the start and the
@@ -13,7 +13,10 @@
 // The views arrive on the host's own thread and are drawn on the main thread: the host hands them over and goes on, so
 // drawing never delays a step.
 //
-// Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]
+// It listens only on the address of the network interface it is told, and shows only that one. Without the name of one
+// it lists the interfaces and ends.
+//
+// Usage: orbital_host --interface <name> [--port <port>] [--page <directory>] [--log <file>]
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -102,6 +105,7 @@ orbital_view::KeyHelp makeKeyHelp() { return {{std::nullopt, "Esc quit"}}; }
  * @brief What the command line asks for
  */
 struct Options {
+  std::string interface_name;  // Empty if none is named
   std::uint16_t port{DEFAULT_PORT};
   std::optional<std::filesystem::path> page_directory;
   std::filesystem::path log_path{DEFAULT_LOG_PATH};
@@ -116,7 +120,9 @@ std::optional<Options> parseOptions(int argc, char* const* argv) {
       return std::nullopt;
     }
     const std::string value = argv[i + 1];
-    if (name == "--port") {
+    if (name == "--interface") {
+      options.interface_name = value;
+    } else if (name == "--port") {
       int port = 0;
       const char* end = value.data() + value.size();
       const std::from_chars_result parsed = std::from_chars(value.data(), end, port);
@@ -135,24 +141,27 @@ std::optional<Options> parseOptions(int argc, char* const* argv) {
   return options;
 }
 
-// The IPv4 addresses of this machine that other devices may reach it at: of interfaces that are up and running (with a
-// link), not loopback
-std::vector<std::string> lanAddresses() {
-  std::vector<std::string> addresses;
+/**
+ * @brief An IPv4 address of this machine by the name of its network interface
+ */
+using AddressByInterface = std::map<std::string, std::string>;
+
+// The interfaces that are up and running (with a link), loopback included; of several addresses of one, the first
+AddressByInterface addressByInterface() {
+  AddressByInterface addresses;
   ifaddrs* interfaces = nullptr;
   if (getifaddrs(&interfaces) != 0) {
     return addresses;
   }
   for (const ifaddrs* interface = interfaces; interface != nullptr; interface = interface->ifa_next) {
-    const bool reachable = interface->ifa_addr != nullptr && interface->ifa_addr->sa_family == AF_INET &&
-                           (interface->ifa_flags & IFF_UP) != 0 && (interface->ifa_flags & IFF_RUNNING) != 0 &&
-                           (interface->ifa_flags & IFF_LOOPBACK) == 0;
-    if (reachable) {
+    const bool usable = interface->ifa_addr != nullptr && interface->ifa_addr->sa_family == AF_INET &&
+                        (interface->ifa_flags & IFF_UP) != 0 && (interface->ifa_flags & IFF_RUNNING) != 0;
+    if (usable) {
       std::array<char, INET_ADDRSTRLEN> text{};
       // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the sockets API hands IPv4 addresses as sockaddr
       const auto* address = reinterpret_cast<const sockaddr_in*>(interface->ifa_addr);
       if (inet_ntop(AF_INET, &address->sin_addr, text.data(), text.size()) != nullptr) {
-        addresses.emplace_back(text.data());
+        addresses.emplace(interface->ifa_name, text.data());
       }
     }
   }
@@ -160,26 +169,25 @@ std::vector<std::string> lanAddresses() {
   return addresses;
 }
 
-// Where the players open the page, or where their phones connect if no page is served, line by line
-std::vector<std::string> addressLines(std::uint16_t port, bool page_served) {
-  const std::vector<std::string> addresses = lanAddresses();
+// The network interfaces to choose from, line by line
+std::string describe(const AddressByInterface& addresses) {
   if (addresses.empty()) {
-    return {"This machine has no IPv4 address on a network, so no other device reaches it"};
+    return "This machine has no network interface with an IPv4 address\n";
   }
-  std::vector<std::string> lines;
+  std::string text = "Name the network interface to listen on with --interface:\n";
+  for (const auto& [name, address] : addresses) {
+    text += "  " + name + " (" + address + ")\n";
+  }
+  return text;
+}
+
+// Where the players open the page, or where their phones connect if no page is served, line by line
+std::vector<std::string> addressLines(const std::string& address, std::uint16_t port, bool page_served) {
+  const std::string address_and_port = address + ":" + std::to_string(port);
   if (!page_served) {
-    lines.push_back("No page is served (--page); phones connect at ws://<address>:" + std::to_string(port) +
-                    "/link?player=<player>, at:");
-    for (const std::string& address : addresses) {
-      lines.push_back("  " + address);
-    }
-    return lines;
+    return {"No page is served (--page); phones connect at:", "  ws://" + address_and_port + "/link?player=<player>"};
   }
-  lines.emplace_back("Open the page and join at:");
-  for (const std::string& address : addresses) {
-    lines.push_back("  http://" + address + ":" + std::to_string(port) + "/");
-  }
-  return lines;
+  return {"Open the page and join at:", "  http://" + address_and_port + "/"};
 }
 
 /**
@@ -351,7 +359,13 @@ class HostLogger {
 int main(int argc, char** argv) {
   const std::optional<Options> options = parseOptions(argc, argv);
   if (!options) {
-    std::cerr << "Usage: orbital_host [--port <port>] [--page <directory>] [--log <file>]\n";
+    std::cerr << "Usage: orbital_host --interface <name> [--port <port>] [--page <directory>] [--log <file>]\n";
+    return 2;
+  }
+  const AddressByInterface addresses = addressByInterface();
+  const auto address = addresses.find(options->interface_name);
+  if (address == addresses.end()) {
+    std::cerr << describe(addresses);
     return 2;
   }
   if (options->page_directory && !std::filesystem::is_regular_file(*options->page_directory / "index.html")) {
@@ -378,10 +392,11 @@ int main(int argc, char** argv) {
     host.emplace(shared_screen,
                  random_int_fn,
                  GameClock{std::chrono::steady_clock::now()},
-                 ListenEndpoint{"0.0.0.0", options->port},
+                 ListenEndpoint{address->second, options->port},
                  options->page_directory);
   } catch (const std::exception& error) {
-    std::cerr << "The host cannot accept connections on port " << options->port << ": " << error.what() << '\n';
+    std::cerr << "The host cannot accept connections at " << address->second << ":" << options->port << ": "
+              << error.what() << '\n';
     return 1;
   }
   // A second Ctrl-C ends the host at once, also if ending it the orderly way hangs. The screen takes the first one
@@ -391,7 +406,8 @@ int main(int argc, char** argv) {
     static_cast<void>(std::signal(SIGINT, SIG_DFL));
   }));
 
-  std::vector<std::string> lines_before_game = addressLines(host->port(), options->page_directory.has_value());
+  std::vector<std::string> lines_before_game =
+      addressLines(address->second, host->port(), options->page_directory.has_value());
   lines_before_game.emplace_back("");
   lines_before_game.push_back("The host logs to " + log_path);
 
