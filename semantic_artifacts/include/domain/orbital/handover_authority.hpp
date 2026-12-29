@@ -232,7 +232,7 @@ enum class HandoverOutlook {
  * @brief What the other owners know about a player's orders, as the handover outlook needs it
  */
 struct OutlookContext {
-  StepId now;                                 // Current step, not before the last observed step
+  StepId now{};                               // Current step, not before the last observed step
   std::optional<StepId> expected_completion;  // Step at which the executing order is expected to complete
   std::optional<StepId> selected_at;          // Submission step of the selected, not yet transmitted order
   bool selection_replaced{false};             // Whether that selection replaced an earlier one

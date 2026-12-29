@@ -235,7 +235,7 @@ std::map<FoodId, Point> identifiedFood(const State& state);
  * @brief A food on the board, with its id if it holds one
  */
 struct Food {
-  Point position;
+  Point position{};
   std::optional<FoodId> id;
 
   bool operator==(const Food& other) const noexcept { return position == other.position && id == other.id; }
