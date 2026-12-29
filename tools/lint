@@ -11,11 +11,12 @@ Runs clang-tidy, in parallel, on the given files, or without any on every tracke
 semantic_artifacts/ and realizations/. It lints only files that build/compile_commands.json compiles and names
 the ones it skips; run tools/build first, with -DSNAKE_BUILD_WEBSOCKET=ON to lint the WebSocket realization too.
 
-Uses the clang-tidy of LLVM 22: $CLANG_TIDY if set, else clang-tidy-22 on PATH, else Homebrew's llvm@22.
+Uses the clang-tidy of LLVM 23: $CLANG_TIDY if set, else clang-tidy-23 on PATH, else a clang-tidy of LLVM 23 on
+PATH (such as Nix's llvmPackages_23.clang-tools), else Homebrew's llvm@23.
 EOF
 }
 
-required_major_version=22
+required_major_version=23
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 build_dir="$repo_dir/build"
 compile_commands="$build_dir/compile_commands.json"
@@ -44,6 +45,9 @@ find_clang_tidy() {
     echo "$CLANG_TIDY"
   elif command -v "clang-tidy-$required_major_version" >/dev/null; then
     command -v "clang-tidy-$required_major_version"
+  elif command -v clang-tidy >/dev/null &&
+    [ "$(major_version_of "$(command -v clang-tidy)")" = "$required_major_version" ]; then
+    command -v clang-tidy
   elif command -v brew >/dev/null && [ -x "$(brew --prefix "llvm@$required_major_version")/bin/clang-tidy" ]; then
     echo "$(brew --prefix "llvm@$required_major_version")/bin/clang-tidy"
   else
@@ -53,6 +57,18 @@ find_clang_tidy() {
 
 major_version_of() {
   "$1" --version | sed -n 's/.*LLVM version \([0-9]*\).*/\1/p'
+}
+
+# The clang-tidy of Nix wraps one and adds a libc++ of its own, whose C headers it finds only through SDKROOT;
+# the one it wraps parses against the SDK of the build compiler, as Homebrew's does
+unwrapped() {
+  local resolved
+  resolved=$(readlink -f "$1" 2>/dev/null || echo "$1")
+  if [[ "$resolved" == /nix/store/* ]] && [ -x "$resolved-unwrapped" ]; then
+    echo "$resolved-unwrapped"
+  else
+    echo "$1"
+  fi
 }
 
 # A clang-tidy of LLVM finds no standard headers on macOS without the SDK of the build compiler, Apple's.
@@ -87,9 +103,11 @@ findings_of() {
 }
 
 clang_tidy=$(find_clang_tidy) || {
-  echo "lint FAILED: no clang-tidy $required_major_version; brew install llvm@$required_major_version, or set CLANG_TIDY" >&2
+  echo "lint FAILED: no clang-tidy $required_major_version; install llvm@$required_major_version by Homebrew or" \
+    "llvmPackages_$required_major_version.clang-tools by Nix, or set CLANG_TIDY" >&2
   exit 1
 }
+clang_tidy=$(unwrapped "$clang_tidy")
 if [ "$(major_version_of "$clang_tidy")" != "$required_major_version" ]; then
   echo "lint FAILED: $clang_tidy is not of LLVM $required_major_version, whose checks .clang-tidy keeps" >&2
   exit 1
