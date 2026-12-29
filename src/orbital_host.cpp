@@ -24,7 +24,6 @@
 #include <netinet/in.h>
 
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -164,25 +163,8 @@ std::vector<std::string> lanAddresses() {
   return addresses;
 }
 
-// A player's id as it goes into a URL query: every byte but the unreserved characters percent-encoded (RFC 3986)
-std::string queryValueOf(const PlayerId& player) {
-  constexpr const char* HEX_DIGITS = "0123456789ABCDEF";
-  std::string value;
-  for (const char c : player) {
-    const auto byte = static_cast<unsigned char>(c);
-    if (std::isalnum(byte) != 0 || c == '-' || c == '.' || c == '_' || c == '~') {
-      value += c;
-    } else {
-      value += '%';
-      value += HEX_DIGITS[byte / 16];
-      value += HEX_DIGITS[byte % 16];
-    }
-  }
-  return value;
-}
-
 // Where the players open the page, or where their phones connect if no page is served, line by line
-std::vector<std::string> addressLines(const std::vector<PlayerId>& players, std::uint16_t port, bool page_served) {
+std::vector<std::string> addressLines(std::uint16_t port, bool page_served) {
   const std::vector<std::string> addresses = lanAddresses();
   if (addresses.empty()) {
     return {"This machine has no IPv4 address on a network, so no other device reaches it"};
@@ -196,12 +178,9 @@ std::vector<std::string> addressLines(const std::vector<PlayerId>& players, std:
     }
     return lines;
   }
-  lines.emplace_back("Open the page for a player at:");
+  lines.emplace_back("Open the page and join at:");
   for (const std::string& address : addresses) {
-    for (const PlayerId& player : players) {
-      lines.push_back("  " + player + ": http://" + address + ":" + std::to_string(port) +
-                      "/?player=" + queryValueOf(player));
-    }
+    lines.push_back("  http://" + address + ":" + std::to_string(port) + "/");
   }
   return lines;
 }
@@ -409,7 +388,7 @@ int main(int argc, char** argv) {
     static_cast<void>(std::signal(SIGINT, SIG_DFL));
   }));
 
-  std::vector<std::string> lines_before_game = addressLines(players, host->port(), options->page_directory.has_value());
+  std::vector<std::string> lines_before_game = addressLines(host->port(), options->page_directory.has_value());
   lines_before_game.emplace_back("");
   lines_before_game.push_back("The host logs to " + log_path);
 
