@@ -269,7 +269,8 @@ std::vector<ftxui::Element> orderLines(const PlayerPanel& panel, ftxui::Color se
     return {ftxui::text("dead")};
   }
   std::vector<ftxui::Element> lines{
-      ftxui::text(panel.executing_target ? "active   " + targetText(*panel.executing_target) : "no active order")};
+      ftxui::text(panel.executing_target ? "active   " + targetText(*panel.executing_target) : "no active order"),
+  };
   if (panel.transmitted_target) {
     lines.push_back(ftxui::text("sent     " + targetText(*panel.transmitted_target)));
   }

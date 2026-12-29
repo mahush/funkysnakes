@@ -26,7 +26,13 @@ std::tuple<State, OrderSubmitted> submit(State state, const Submission& submissi
       submission.player,
       Selection{Order{state.round_, id, submission.player, submission.target}, submission.submitted_at, replaced});
   const OrderSubmitted submitted{
-      state.round_, id, submission.player, submission.target, submission.submitted_at, replaced};
+      state.round_,
+      id,
+      submission.player,
+      submission.target,
+      submission.submitted_at,
+      replaced,
+  };
   return {std::move(state), submitted};
 }
 
@@ -39,13 +45,15 @@ std::tuple<State, std::vector<OrderTransmitted>> transmit(State state, StepId at
       still_selected.emplace(player, std::move(selection));
       continue;
     }
-    transmissions.push_back(OrderTransmitted{state.round_,
-                                             selection.order.id,
-                                             player,
-                                             selection.order.target,
-                                             selection.submitted_at,
-                                             at,
-                                             selection.replaced});
+    transmissions.push_back(OrderTransmitted{
+        state.round_,
+        selection.order.id,
+        player,
+        selection.order.target,
+        selection.submitted_at,
+        at,
+        selection.replaced,
+    });
   }
   state.selections_ = std::move(still_selected);
   return {std::move(state), std::move(transmissions)};

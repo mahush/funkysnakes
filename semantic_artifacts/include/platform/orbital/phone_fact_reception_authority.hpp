@@ -39,7 +39,7 @@ namespace phone_fact_reception_authority {
  */
 enum class Rejection {
   ROUND_NOT_STARTED,  // The round has not started yet
-  ROUND_CONCLUDED     // The round has concluded
+  ROUND_CONCLUDED,    // The round has concluded
 };
 
 /**

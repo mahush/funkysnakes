@@ -37,7 +37,15 @@ std::string contentTypeOf(const std::string& path) {
 // tests and installed packages too, which are not served.
 bool isPageFile(const std::filesystem::path& path) {
   static const std::set<std::string> PAGE_FILE_EXTENSIONS{
-      ".css", ".html", ".ico", ".js", ".mjs", ".png", ".svg", ".wasm"};
+      ".css",
+      ".html",
+      ".ico",
+      ".js",
+      ".mjs",
+      ".png",
+      ".svg",
+      ".wasm",
+  };
   const bool in_hidden_or_package_directory = std::any_of(path.begin(), path.end(), [](const auto& segment) {
     return segment == "node_modules" || segment.string().rfind('.', 0) == 0;
   });

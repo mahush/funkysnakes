@@ -31,7 +31,7 @@ using game_boundary::SubmissionRejectionReason;
 enum class GamePhase {
   NOT_STARTED,  // No game has started yet
   RUNNING,      // The game has started and not concluded (Round Authority)
-  CONCLUDED     // The game has concluded (Round Authority)
+  CONCLUDED,    // The game has concluded (Round Authority)
 };
 
 /**

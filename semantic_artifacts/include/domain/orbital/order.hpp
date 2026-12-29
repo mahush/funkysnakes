@@ -111,7 +111,7 @@ struct OrderActivated {
 enum class RejectionReason {
   SNAKE_DEAD,        // The player's snake is no longer alive
   TARGET_OFF_BOARD,  // The target position lies outside the board
-  ROUND_ENDED        // The order belongs to another round, or execution of this round has ended
+  ROUND_ENDED,       // The order belongs to another round, or execution of this round has ended
 };
 
 /**
@@ -140,7 +140,7 @@ enum class EndReason {
   COMPLETED,    // The snake was at the target when activated, or moved there and survived the step
   INTERRUPTED,  // A newer order was activated before the target was reached
   ELIMINATED,   // The snake died before reaching the target
-  ROUND_ENDED   // Execution of the round ended before the target was reached
+  ROUND_ENDED,  // Execution of the round ended before the target was reached
 };
 
 /**

@@ -34,7 +34,7 @@ enum class CellRole {
   SNAKE_BODY,
   SNAKE_HEAD,
   DEAD_HEAD,  // Head of a dead snake
-  FOOD
+  FOOD,
 };
 
 /**

@@ -89,7 +89,12 @@ std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const Stat
   std::map<PlayerId, round_authority::HandoverOutlook> outlooks;
   for (const PlayerId& player : players) {
     round_authority::OutlookContext context{
-        arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
+        arena_authority::lastCompletedStep(*state.arena),
+        std::nullopt,
+        std::nullopt,
+        false,
+        false,
+    };
     if (const auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
     }
@@ -127,11 +132,13 @@ std::vector<game_boundary::SelectionView> selectionViewsOf(const State& state,
     if (const auto selected = selections.selections.find(player); selected != selections.selections.end()) {
       selection = selected->second;
     }
-    views.push_back(game_boundary::SelectionView{player,
-                                                 std::move(selection),
-                                                 step,
-                                                 transmission_schedule_policy::opportunityOfSubmission(step),
-                                                 pacing_policy::STEP_INTERVAL});
+    views.push_back(game_boundary::SelectionView{
+        player,
+        std::move(selection),
+        step,
+        transmission_schedule_policy::opportunityOfSubmission(step),
+        pacing_policy::STEP_INTERVAL,
+    });
   }
   return views;
 }
@@ -154,17 +161,19 @@ std::tuple<State, Observations> withViews(State state, Observations observations
       observations.outlook_views.push_back(game_boundary::HandoverOutlookView{player, step, outlook});
     }
     observations.food_views.push_back(FoodView{arena_authority::identifiedFood(*state.arena)});
-    observations.views = Views{arena_authority::view(*state.arena),
-                               std::move(selections),
-                               state.transmitted,
-                               round_authority::view(*state.game),
-                               pacing_policy::STEP_INTERVAL,
-                               pacing_policy::LAST_STEP,
-                               transmission_schedule_policy::opportunitiesOfRound(),
-                               std::move(completions),
-                               std::move(selected_routes),
-                               std::move(transmitted_routes),
-                               std::move(outlooks)};
+    observations.views = Views{
+        arena_authority::view(*state.arena),
+        std::move(selections),
+        state.transmitted,
+        round_authority::view(*state.game),
+        pacing_policy::STEP_INTERVAL,
+        pacing_policy::LAST_STEP,
+        transmission_schedule_policy::opportunitiesOfRound(),
+        std::move(completions),
+        std::move(selected_routes),
+        std::move(transmitted_routes),
+        std::move(outlooks),
+    };
   }
   return {std::move(state), std::move(observations)};
 }

@@ -74,12 +74,14 @@ std::tuple<GameState, RenderableStateMsg, std::optional<PlayerAliveStatesMsg>> h
   state = state_with_updated_alive;
 
   // Project the arena to the boundary's arena view
-  const RenderableStateMsg renderable{game_boundary::ArenaView{
-      state.arena.board,
-      state.arena.snakes,
-      state.arena.food_positions,
-      state.arena.scores,
-  }};
+  const RenderableStateMsg renderable{
+      game_boundary::ArenaView{
+          state.arena.board,
+          state.arena.snakes,
+          state.arena.food_positions,
+          state.arena.scores,
+      },
+  };
 
   return std::make_tuple(state, renderable, alive_msg);
 }
@@ -256,10 +258,12 @@ GameEngineActor::GameEngineActor(ActorContext ctx,
       reposition_sub_{create_sub(std::move(reposition_topic))},
       summary_req_sub_{create_sub(std::move(summary_req_topic))},
       random_int_fn_{makeRandomIntGenerator()},
-      game_state_{"game_001",
-                  classic_arena_authority::initial(random_int_fn_, board_setup_policy::startLayout()),
-                  difficulty_policy::stepIntervalMs(1),  // Initially for level 1
-                  {}},
+      game_state_{
+          "game_001",
+          classic_arena_authority::initial(random_int_fn_, board_setup_policy::startLayout()),
+          difficulty_policy::stepIntervalMs(1),  // Initially for level 1
+          {},
+      },
       game_loop_timer_{create_timer<GameTimer>(std::move(timer_factory))} {
   Logger::log("[GameEngineActor] Initialized " + std::to_string(game_state_.arena.food_positions.size()) +
               " food items\n");

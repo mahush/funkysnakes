@@ -17,7 +17,7 @@ namespace snake {
  */
 enum class CollisionMode {
   BITE_REMOVE_TAIL,  // Cut tail is simply removed
-  BITE_DROP_FOOD     // Cut tail segments become food items
+  BITE_DROP_FOOD,    // Cut tail segments become food items
 };
 
 // Domain type alias for snake_authority::Snake

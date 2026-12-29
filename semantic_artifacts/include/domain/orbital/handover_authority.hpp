@@ -223,9 +223,9 @@ View view(const State& state);
  * @brief What choosing a successor would earn a player now
  */
 enum class HandoverOutlook {
-  NONE,            // No handover window is open, or nothing chosen now could hand over
-  CHOOSE_NOW,      // A successor chosen now would hand over
-  SUCCESSOR_READY  // The selected successor hands over if it takes over as expected
+  NONE,             // No handover window is open, or nothing chosen now could hand over
+  CHOOSE_NOW,       // A successor chosen now would hand over
+  SUCCESSOR_READY,  // The selected successor hands over if it takes over as expected
 };
 
 /**

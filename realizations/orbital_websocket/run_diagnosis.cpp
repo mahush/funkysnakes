@@ -51,9 +51,11 @@ Margin latestFiringOf(const TimerRecord& timer) {
   for (const FiringLateness& firing : timer.firings) {
     const milliseconds due = pacing_policy::timeOfStep(firing.step);
     latest = larger(latest,
-                    Margin{firing.late_by,
-                           timer.name + " fired for step " + std::to_string(firing.step.value) + " at " +
-                               describe(due + firing.late_by) + ", due at " + describe(due)});
+                    Margin{
+                        firing.late_by,
+                        timer.name + " fired for step " + std::to_string(firing.step.value) + " at " +
+                            describe(due + firing.late_by) + ", due at " + describe(due),
+                    });
   }
   return latest;
 }
@@ -75,9 +77,11 @@ Margin slowestMessage(const RunDiagnosis& diagnosis, milliseconds allowed_delay)
       const milliseconds received = link.received[i].at - diagnosis.t0;
       slowest =
           larger(slowest,
-                 Margin{received - sent,
-                        link.name + ": sent at " + describe(sent) + ", due before " + describe(sent + allowed_delay) +
-                            ", received at " + describe(received) + ": " + link.sent[i].text});
+                 Margin{
+                     received - sent,
+                     link.name + ": sent at " + describe(sent) + ", due before " + describe(sent + allowed_delay) +
+                         ", received at " + describe(received) + ": " + link.sent[i].text,
+                 });
     }
   }
   return slowest;

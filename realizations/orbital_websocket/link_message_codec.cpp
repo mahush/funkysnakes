@@ -117,7 +117,10 @@ const char* nameOf(StartRejectionReason reason) {
 }
 
 constexpr std::array<HandoverOutlook, 3> HANDOVER_OUTLOOKS{
-    HandoverOutlook::NONE, HandoverOutlook::CHOOSE_NOW, HandoverOutlook::SUCCESSOR_READY};
+    HandoverOutlook::NONE,
+    HandoverOutlook::CHOOSE_NOW,
+    HandoverOutlook::SUCCESSOR_READY,
+};
 
 const char* nameOf(HandoverOutlook outlook) {
   switch (outlook) {
@@ -165,16 +168,20 @@ OrderedJson toJson(const std::optional<TId>& id) {
 OrderedJson toJson(const Point& point) { return OrderedJson::object({{"x", point.x}, {"y", point.y}}); }
 
 OrderedJson toJson(const Order& order) {
-  return OrderedJson::object({{"round", order.round.value},
-                              {"id", order.id.value},
-                              {"player", order.player},
-                              {"target", toJson(order.target)}});
+  return OrderedJson::object({
+      {"round", order.round.value},
+      {"id", order.id.value},
+      {"player", order.player},
+      {"target", toJson(order.target)},
+  });
 }
 
 OrderedJson toJson(const order_selection_authority::Selection& selection) {
-  return OrderedJson::object({{"order", toJson(selection.order)},
-                              {"submittedAt", selection.submitted_at.value},
-                              {"replaced", toJson(selection.replaced)}});
+  return OrderedJson::object({
+      {"order", toJson(selection.order)},
+      {"submittedAt", selection.submitted_at.value},
+      {"replaced", toJson(selection.replaced)},
+  });
 }
 
 // ============================================================================
@@ -202,21 +209,25 @@ struct Format<OrderSubmitted> {
   static constexpr const char* TYPE = "orderSubmitted";
 
   static OrderedJson write(const OrderSubmitted& submitted) {
-    return OrderedJson::object({{"round", submitted.round.value},
-                                {"order", submitted.order.value},
-                                {"player", submitted.player},
-                                {"target", toJson(submitted.target)},
-                                {"submittedAt", submitted.submitted_at.value},
-                                {"replaced", toJson(submitted.replaced)}});
+    return OrderedJson::object({
+        {"round", submitted.round.value},
+        {"order", submitted.order.value},
+        {"player", submitted.player},
+        {"target", toJson(submitted.target)},
+        {"submittedAt", submitted.submitted_at.value},
+        {"replaced", toJson(submitted.replaced)},
+    });
   }
 
   static OrderSubmitted read(const Json& fields) {
-    return OrderSubmitted{idAt<RoundId>(fields, "round"),
-                          idAt<OrderNumber>(fields, "order"),
-                          stringAt(fields, "player"),
-                          pointAt(fields, "target"),
-                          idAt<StepId>(fields, "submittedAt"),
-                          optionalIdAt<OrderNumber>(fields, "replaced")};
+    return OrderSubmitted{
+        idAt<RoundId>(fields, "round"),
+        idAt<OrderNumber>(fields, "order"),
+        stringAt(fields, "player"),
+        pointAt(fields, "target"),
+        idAt<StepId>(fields, "submittedAt"),
+        optionalIdAt<OrderNumber>(fields, "replaced"),
+    };
   }
 };
 
@@ -225,23 +236,27 @@ struct Format<OrderTransmitted> {
   static constexpr const char* TYPE = "orderTransmitted";
 
   static OrderedJson write(const OrderTransmitted& transmitted) {
-    return OrderedJson::object({{"round", transmitted.round.value},
-                                {"order", transmitted.order.value},
-                                {"player", transmitted.player},
-                                {"target", toJson(transmitted.target)},
-                                {"submittedAt", transmitted.submitted_at.value},
-                                {"transmittedAt", transmitted.transmitted_at.value},
-                                {"replaced", toJson(transmitted.replaced)}});
+    return OrderedJson::object({
+        {"round", transmitted.round.value},
+        {"order", transmitted.order.value},
+        {"player", transmitted.player},
+        {"target", toJson(transmitted.target)},
+        {"submittedAt", transmitted.submitted_at.value},
+        {"transmittedAt", transmitted.transmitted_at.value},
+        {"replaced", toJson(transmitted.replaced)},
+    });
   }
 
   static OrderTransmitted read(const Json& fields) {
-    return OrderTransmitted{idAt<RoundId>(fields, "round"),
-                            idAt<OrderNumber>(fields, "order"),
-                            stringAt(fields, "player"),
-                            pointAt(fields, "target"),
-                            idAt<StepId>(fields, "submittedAt"),
-                            idAt<StepId>(fields, "transmittedAt"),
-                            optionalIdAt<OrderNumber>(fields, "replaced")};
+    return OrderTransmitted{
+        idAt<RoundId>(fields, "round"),
+        idAt<OrderNumber>(fields, "order"),
+        stringAt(fields, "player"),
+        pointAt(fields, "target"),
+        idAt<StepId>(fields, "submittedAt"),
+        idAt<StepId>(fields, "transmittedAt"),
+        optionalIdAt<OrderNumber>(fields, "replaced"),
+    };
   }
 };
 
@@ -268,7 +283,10 @@ struct Format<HandoverOutlookView> {
 
   static HandoverOutlookView read(const Json& fields) {
     return HandoverOutlookView{
-        stringAt(fields, "player"), idAt<StepId>(fields, "step"), enumAt(fields, "outlook", HANDOVER_OUTLOOKS)};
+        stringAt(fields, "player"),
+        idAt<StepId>(fields, "step"),
+        enumAt(fields, "outlook", HANDOVER_OUTLOOKS),
+    };
   }
 };
 
@@ -306,18 +324,21 @@ struct Format<GameStarted> {
   static constexpr const char* TYPE = "gameStarted";
 
   static OrderedJson write(const GameStarted& started) {
-    return OrderedJson::object(
-        {{"round", started.round.value},
-         {"t0Ms", started.t0.count()},
-         {"outlook", started.outlook ? Format<HandoverOutlookView>::write(*started.outlook) : OrderedJson(nullptr)},
-         {"foodView", Format<FoodView>::write(started.food_view)}});
+    return OrderedJson::object({
+        {"round", started.round.value},
+        {"t0Ms", started.t0.count()},
+        {"outlook", started.outlook ? Format<HandoverOutlookView>::write(*started.outlook) : OrderedJson(nullptr)},
+        {"foodView", Format<FoodView>::write(started.food_view)},
+    });
   }
 
   static GameStarted read(const Json& fields) {
-    return GameStarted{idAt<RoundId>(fields, "round"),
-                       std::chrono::milliseconds{integerAt<std::chrono::milliseconds::rep>(fields, "t0Ms")},
-                       outlookAt(fields),
-                       Format<FoodView>::read(objectAt(fields, "foodView"))};
+    return GameStarted{
+        idAt<RoundId>(fields, "round"),
+        std::chrono::milliseconds{integerAt<std::chrono::milliseconds::rep>(fields, "t0Ms")},
+        outlookAt(fields),
+        Format<FoodView>::read(objectAt(fields, "foodView")),
+    };
   }
 
  private:
@@ -335,14 +356,17 @@ struct Format<RoundConcluded> {
 
   static OrderedJson write(const RoundConcluded& concluded) {
     const std::optional<PlayerId>& winner = concluded.result.winner;
-    return OrderedJson::object(
-        {{"round", concluded.round.value},
-         {"result", OrderedJson::object({{"winner", winner ? OrderedJson(*winner) : OrderedJson(nullptr)}})}});
+    return OrderedJson::object({
+        {"round", concluded.round.value},
+        {"result", OrderedJson::object({{"winner", winner ? OrderedJson(*winner) : OrderedJson(nullptr)}})},
+    });
   }
 
   static RoundConcluded read(const Json& fields) {
-    return RoundConcluded{idAt<RoundId>(fields, "round"),
-                          round_authority::Result{winnerAt(objectAt(fields, "result"))}};
+    return RoundConcluded{
+        idAt<RoundId>(fields, "round"),
+        round_authority::Result{winnerAt(objectAt(fields, "result"))},
+    };
   }
 
  private:
@@ -380,11 +404,13 @@ struct Format<game_boundary::SelectionView> {
   static constexpr const char* TYPE = "selectionView";
 
   static OrderedJson write(const game_boundary::SelectionView& view) {
-    return OrderedJson::object({{"player", view.player},
-                                {"selection", view.selection ? toJson(*view.selection) : OrderedJson(nullptr)},
-                                {"step", view.step.value},
-                                {"opportunityOfSubmission", view.opportunity_of_submission.value},
-                                {"stepIntervalMs", view.step_interval.count()}});
+    return OrderedJson::object({
+        {"player", view.player},
+        {"selection", view.selection ? toJson(*view.selection) : OrderedJson(nullptr)},
+        {"step", view.step.value},
+        {"opportunityOfSubmission", view.opportunity_of_submission.value},
+        {"stepIntervalMs", view.step_interval.count()},
+    });
   }
 };
 

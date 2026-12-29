@@ -74,7 +74,7 @@ using PointEffect = std::variant<Bank, Hold>;
  */
 enum class Settlement {
   BANK,  // Added to the player's banked points
-  DROP   // Dropped
+  DROP,  // Dropped
 };
 
 /**

@@ -41,18 +41,20 @@ milliseconds atStep(int step) { return pacing_policy::timeOfStep(StepId{step}); 
 
 // Both players tap on step boundaries and within steps, replace selections and chain handovers
 Inputs makeGame(unsigned seed) {
-  return Inputs{RoundId{1},
-                seed,
-                {
-                    {PLAYER_A, Point{3, 11}, atStep(1)},
-                    {PLAYER_B, Point{14, 20}, atStep(5) + milliseconds{37}},
-                    {PLAYER_A, Point{24, 11}, atStep(23)},
-                    {PLAYER_B, Point{2, 2}, atStep(45) + milliseconds{120}},
-                    {PLAYER_A, Point{14, 11}, atStep(45) + milliseconds{120}},
-                    {PLAYER_A, Point{2, 25}, atStep(130) + milliseconds{199}},
-                    {PLAYER_B, Point{25, 25}, atStep(131) + milliseconds{60}},
-                    {PLAYER_B, Point{10, 10}, atStep(590)},
-                }};
+  return Inputs{
+      RoundId{1},
+      seed,
+      {
+          {PLAYER_A, Point{3, 11}, atStep(1)},
+          {PLAYER_B, Point{14, 20}, atStep(5) + milliseconds{37}},
+          {PLAYER_A, Point{24, 11}, atStep(23)},
+          {PLAYER_B, Point{2, 2}, atStep(45) + milliseconds{120}},
+          {PLAYER_A, Point{14, 11}, atStep(45) + milliseconds{120}},
+          {PLAYER_A, Point{2, 25}, atStep(130) + milliseconds{199}},
+          {PLAYER_B, Point{25, 25}, atStep(131) + milliseconds{60}},
+          {PLAYER_B, Point{10, 10}, atStep(590)},
+      },
+  };
 }
 
 std::optional<Timing> makeTiming(const std::string& name, unsigned seed) {

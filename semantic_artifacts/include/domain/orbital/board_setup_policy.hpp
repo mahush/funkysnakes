@@ -28,9 +28,13 @@ constexpr Board BOARD{28, 28};
 inline StartLayout startLayout() {
   constexpr Direction START_HEADING = Direction::RIGHT;
   constexpr int START_LENGTH = 7;
-  return StartLayout{BOARD,
-                     {{PLAYER_A, SnakeSetup{Point{6, 11}, START_HEADING, START_LENGTH}},
-                      {PLAYER_B, SnakeSetup{Point{6, 16}, START_HEADING, START_LENGTH}}}};
+  return StartLayout{
+      BOARD,
+      {
+          {PLAYER_A, SnakeSetup{Point{6, 11}, START_HEADING, START_LENGTH}},
+          {PLAYER_B, SnakeSetup{Point{6, 16}, START_HEADING, START_LENGTH}},
+      },
+  };
 }
 
 }  // namespace board_setup_policy
