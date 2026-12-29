@@ -73,14 +73,17 @@ Lines compareLines(const std::string& label, const Lines& reference, const Lines
   const std::size_t common = std::min(reference.size(), realization.size());
   for (std::size_t i = 0; i < common; ++i) {
     if (reference[i] != realization[i]) {
-      return {label + ", item " + std::to_string(i + 1) + ": reference `" + reference[i] + "`, realization `" +
-              realization[i] + "`"};
+      return {
+          label + ", item " + std::to_string(i + 1) + ": reference `" + reference[i] + "`, realization `" +
+              realization[i] + "`",
+      };
     }
   }
   const Lines& longer = reference.size() > realization.size() ? reference : realization;
   const Lines extra{longer.begin() + static_cast<std::ptrdiff_t>(common), longer.end()};
-  return {label + ": only the " + (&longer == &reference ? "reference" : "realization") + " has `" + joined(extra) +
-          "`"};
+  return {
+      label + ": only the " + (&longer == &reference ? "reference" : "realization") + " has `" + joined(extra) + "`",
+  };
 }
 
 Lines compareLinesByPlayer(const std::string& label, const LinesByPlayer& reference, const LinesByPlayer& realization) {
@@ -321,8 +324,10 @@ std::string routeText(const std::vector<Direction>& route) {
 
 Lines worldLines(const game_boundary::Views& views) {
   const arena_authority::View& arena = views.arena;
-  Lines lines{"step " + std::to_string(arena.step.value) + (arena.ended ? ", ended" : "") + ", board " +
-              std::to_string(arena.board.width) + "x" + std::to_string(arena.board.height)};
+  Lines lines{
+      "step " + std::to_string(arena.step.value) + (arena.ended ? ", ended" : "") + ", board " +
+          std::to_string(arena.board.width) + "x" + std::to_string(arena.board.height),
+  };
   for (const auto& [player, snake] : arena.snakes) {
     std::string body = pointText(snake_authority::head(snake));
     for (const Point point : snake_authority::tail(snake)) {
@@ -523,9 +528,11 @@ const PhoneObservations& phoneOf(const Observations& observations, const PlayerI
 
 // The parts of a view of a player's selection that do not depend on the phones' facts
 Lines selectionViewTimingLines(const game_boundary::SelectionView& view) {
-  return {"player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
+  return {
+      "player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
           std::to_string(view.opportunity_of_submission.value) + ", steps of " +
-          std::to_string(view.step_interval.count()) + "ms"};
+          std::to_string(view.step_interval.count()) + "ms",
+  };
 }
 
 // The part of a view of a player's selection that depends on the phones' facts: the selection

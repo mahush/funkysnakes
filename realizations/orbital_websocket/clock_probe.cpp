@@ -64,19 +64,23 @@ std::variant<ClockProbeAnswer, DecodingError> decodeClockProbeAnswer(const std::
   if (problem) {
     return *problem;
   }
-  return ClockProbeAnswer{milliseconds{answer["probedAtMs"].get<std::int64_t>()},
-                          FractionalMilliseconds{answer["receivedAtMs"].get<double>()},
-                          FractionalMilliseconds{answer["answeredAtMs"].get<double>()},
-                          answer["readsHostClock"].get<bool>()};
+  return ClockProbeAnswer{
+      milliseconds{answer["probedAtMs"].get<std::int64_t>()},
+      FractionalMilliseconds{answer["receivedAtMs"].get<double>()},
+      FractionalMilliseconds{answer["answeredAtMs"].get<double>()},
+      answer["readsHostClock"].get<bool>(),
+  };
 }
 
 MeasuredOffset measuredOffsetOf(const ClockProbeAnswer& answer, milliseconds answer_arrived_at) {
   const FractionalMilliseconds t1 = answer.probed_at;
   const FractionalMilliseconds t4 = answer_arrived_at;
-  return MeasuredOffset{answer.probed_at,
-                        ((answer.received_at - t1) + (answer.answered_at - t4)) / 2.0,
-                        (t4 - t1) - (answer.answered_at - answer.received_at),
-                        answer.reads_host_clock};
+  return MeasuredOffset{
+      answer.probed_at,
+      ((answer.received_at - t1) + (answer.answered_at - t4)) / 2.0,
+      (t4 - t1) - (answer.answered_at - answer.received_at),
+      answer.reads_host_clock,
+  };
 }
 
 }  // namespace websocket

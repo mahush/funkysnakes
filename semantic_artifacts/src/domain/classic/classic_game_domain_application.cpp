@@ -128,9 +128,11 @@ State advanceClock(State state, milliseconds duration) {
 }  // namespace
 
 State initial(const RandomIntGeneratorFn& random_int_fn) {
-  State state{lifecycle::State{},
-              classic_arena_authority::initial(random_int_fn, board_setup_policy::startLayout()),
-              VirtualClock{}};
+  State state{
+      lifecycle::State{},
+      classic_arena_authority::initial(random_int_fn, board_setup_policy::startLayout()),
+      VirtualClock{},
+  };
   state.clock.step_interval = milliseconds{difficulty_policy::stepIntervalMs(1)};
   return state;
 }

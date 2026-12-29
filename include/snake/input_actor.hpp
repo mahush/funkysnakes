@@ -58,9 +58,9 @@ class InputActor : public Actor<InputActor> {
  private:
   // Key parser state
   enum class KeyParseState {
-    NORMAL,      // Waiting for any key
-    SAW_ESC,     // Saw ESC (27), waiting for '['
-    SAW_BRACKET  // Saw ESC + '[', waiting for arrow key code
+    NORMAL,       // Waiting for any key
+    SAW_ESC,      // Saw ESC (27), waiting for '['
+    SAW_BRACKET,  // Saw ESC + '[', waiting for arrow key code
   };
 
   // Imperative shell: apply effects

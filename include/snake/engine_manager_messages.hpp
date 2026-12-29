@@ -18,10 +18,10 @@ namespace snake {
  * @brief Game clock state for controlling timer
  */
 enum class GameClockState {
-  START,  // Start running the clock
-  STOP,   // Stop and reset
-  PAUSE,  // Pause (can resume)
-  RESUME  // Resume from pause
+  START,   // Start running the clock
+  STOP,    // Stop and reset
+  PAUSE,   // Pause (can resume)
+  RESUME,  // Resume from pause
 };
 
 /**

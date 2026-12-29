@@ -144,7 +144,8 @@ game_boundary::SelectionView PhoneComposition::selectionViewAt(StepId step) cons
       selection != selections.selections.end() ? std::optional{selection->second} : std::nullopt,
       step,
       transmission_schedule_policy::opportunityOfSubmission(step),
-      pacing_policy::STEP_INTERVAL};
+      pacing_policy::STEP_INTERVAL,
+  };
 }
 
 void PhoneComposition::reportSelectionViewIfChanged(const game_boundary::SelectionView& view) {

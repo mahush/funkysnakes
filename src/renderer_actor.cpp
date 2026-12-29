@@ -202,7 +202,7 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
         "#       #  #  ## ## #       #    # #   # #    #   # ",
         "#  ##  ###### # # # ###     #    # #   # ###  ####  ",
         "#   #  #    # #   # #       #    #  # #  #    #  #  ",
-        " ####  #    # #   # ####     ####    #   #### #   # "
+        " ####  #    # #   # ####     ####    #   #### #   # ",
     };
     // clang-format on
     cells = overlaid(std::move(cells), game_over_text, 2, 2);
@@ -217,7 +217,7 @@ void RendererActor::renderBoard(const game_boundary::ArenaView& state, bool show
         "|||||||  |||||||",
         "|||||||  |||||||",
         "|||||||  |||||||",
-        "|||||||  |||||||"
+        "|||||||  |||||||",
     };
     // clang-format on
     cells = overlaid(std::move(cells), pause_symbol, 3, 1);

@@ -106,7 +106,12 @@ std::map<PlayerId, round_authority::HandoverOutlook> outlooksOf(const State& sta
   std::map<PlayerId, round_authority::HandoverOutlook> outlooks;
   for (const PlayerId& player : players) {
     round_authority::OutlookContext context{
-        arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
+        arena_authority::lastCompletedStep(*state.arena),
+        std::nullopt,
+        std::nullopt,
+        false,
+        false,
+    };
     if (const auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
     }
@@ -142,17 +147,19 @@ Observations withViews(Observations observations, const State& state) {
   observations.food_views.push_back(game_boundary::FoodView{arena_authority::identifiedFood(*state.arena)});
   std::map<PlayerId, std::vector<Direction>> selected_routes = routesNowTo(*state.arena, targetsOf(state.selections));
   std::map<PlayerId, std::vector<Direction>> transmitted_routes = routesNowTo(*state.arena, targetsOf(waiting));
-  observations.views = game_boundary::Views{arena_authority::view(*state.arena),
-                                            state.selections,
-                                            std::move(waiting),
-                                            round_authority::view(*state.game),
-                                            pacing_policy::STEP_INTERVAL,
-                                            pacing_policy::LAST_STEP,
-                                            transmission_schedule_policy::opportunitiesOfRound(),
-                                            std::move(completions),
-                                            std::move(selected_routes),
-                                            std::move(transmitted_routes),
-                                            std::move(outlooks)};
+  observations.views = game_boundary::Views{
+      arena_authority::view(*state.arena),
+      state.selections,
+      std::move(waiting),
+      round_authority::view(*state.game),
+      pacing_policy::STEP_INTERVAL,
+      pacing_policy::LAST_STEP,
+      transmission_schedule_policy::opportunitiesOfRound(),
+      std::move(completions),
+      std::move(selected_routes),
+      std::move(transmitted_routes),
+      std::move(outlooks),
+  };
   return observations;
 }
 
@@ -256,7 +263,8 @@ std::tuple<State, Observations> selected(State state, const OrderSubmitted& subm
     state.selections.selections[submitted.player] = order_selection_authority::Selection{
         Order{submitted.round, submitted.order, submitted.player, submitted.target},
         submitted.submitted_at,
-        submitted.replaced};
+        submitted.replaced,
+    };
   }
   Observations observations;
   if (!rejection) {

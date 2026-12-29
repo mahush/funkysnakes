@@ -69,7 +69,7 @@ struct Submit {
  * @brief Why a start was rejected
  */
 enum class StartRejectionReason {
-  ALREADY_STARTED  // A game has already started; a new game needs a new Domain Application
+  ALREADY_STARTED,  // A game has already started; a new game needs a new Domain Application
 };
 
 /**
@@ -96,7 +96,7 @@ struct SubmissionAccepted {
  */
 enum class SubmissionRejectionReason {
   NOT_STARTED,  // No game has started yet
-  CONCLUDED     // The game has concluded
+  CONCLUDED,    // The game has concluded
 };
 
 /**
