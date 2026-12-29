@@ -363,6 +363,7 @@ class HostLogger {
 
 }  // namespace
 
+// NOLINTNEXTLINE(misc-const-correctness): the standard fixes the signature of main
 int main(int argc, char** argv) {
   const std::optional<Options> options = parseOptions(argc, argv);
   if (!options) {
