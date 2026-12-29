@@ -163,7 +163,7 @@ jobs:
         python-version: "3.12"
 
     - name: Install clang-format
-      run: pip install clang-format==19.1.7
+      run: pip install clang-format==23.1.8
 
     - name: Check Format
       run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run -Werror

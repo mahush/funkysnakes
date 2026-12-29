@@ -78,7 +78,7 @@ GTEST_BRIEF=0 ./build/test_snake
 # Generate compile_commands.json for clangd (automatic with current CMakeLists.txt)
 cmake -S . -B build
 
-# Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 19.1.7, as other versions differ
+# Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 23.1.8, as other versions differ
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
 
 # Lint with the clang-tidy of LLVM 23 (uses .clang-tidy), on what tools/build compiled
