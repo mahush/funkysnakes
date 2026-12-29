@@ -68,7 +68,7 @@ cmake -S . -B build
 # Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 19.1.7, as other versions differ
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
 
-# Lint with the clang-tidy of LLVM 22 (uses .clang-tidy), on what tools/build compiled
+# Lint with the clang-tidy of LLVM 23 (uses .clang-tidy), on what tools/build compiled
 tools/lint                   # Every tracked source of src/, semantic_artifacts/ and realizations/
 tools/lint src/logger.cpp    # Only the given files
 ```

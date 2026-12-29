@@ -42,5 +42,8 @@ clang-tidy of LLVM 22 reported 3,036 distinct findings in the 59 sources of `src
 
 ## Version
 
-`tools/lint` and CI use the clang-tidy of LLVM 22: the Nix clang-tidy 19 on macOS found no standard headers, and
-versions differ in their checks. On macOS, `tools/lint` passes Apple's SDK, which the build compiler uses.
+`tools/lint` and CI use the clang-tidy of LLVM 23, the clang that CI builds with; versions differ in their checks.
+LLVM 22 cannot compile `lens` of `generic_lens.hpp` against libstdc++, which CI uses, while clang 23 and GCC 16 can.
+On macOS, `tools/lint` passes Apple's SDK, which the build compiler uses. From Nix (`llvmPackages_23.clang-tools`) it
+takes the clang-tidy the wrapper wraps, as the wrapper adds a libc++ of its own that finds its C headers only through
+`SDKROOT`.
