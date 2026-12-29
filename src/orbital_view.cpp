@@ -1,6 +1,7 @@
 #include "snake/orbital_view.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <iomanip>
 #include <iterator>
 #include <sstream>
@@ -8,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "domain/common/game_primitives.hpp"
+#include "domain/orbital/board_setup_policy.hpp"
 #include "domain/orbital/food_policy.hpp"
 
 namespace snake {
@@ -17,6 +20,7 @@ namespace {
 
 using orbital::round_authority::HandoverOutlook;
 using orbital_frame::Cell;
+using orbital_frame::CellGrid;
 using orbital_frame::CellRole;
 using orbital_frame::Frame;
 using orbital_frame::LaneSlot;
@@ -159,9 +163,10 @@ std::string statusText(const Frame& frame) {
   return "Game over: " + *frame.conclusion->winner + " wins";
 }
 
-ftxui::Element board(const Frame& frame) {
+// The board in its box
+ftxui::Element board(const std::string& title, const CellGrid& grid, ftxui::Color border) {
   std::vector<ftxui::Element> rows;
-  for (const auto& row : frame.cells) {
+  for (const auto& row : grid) {
     std::vector<ftxui::Element> cells;
     cells.reserve(row.size());
     for (const Cell& cell : row) {
@@ -169,10 +174,61 @@ ftxui::Element board(const Frame& frame) {
     }
     rows.push_back(ftxui::hbox(std::move(cells)));
   }
+  return box(ftxui::text(title), ftxui::vbox(std::move(rows)), border);
+}
+
+ftxui::Element board(const Frame& frame) {
   const std::optional<PlayerId> flashing = flashingPlayer(frame);
-  return box(ftxui::text("Orbital Orders · " + statusText(frame)),
-             ftxui::vbox(std::move(rows)),
-             flashing ? playerColor(*flashing) : borderColor());
+  return board("Orbital Orders · " + statusText(frame), frame.cells, flashing ? playerColor(*flashing) : borderColor());
+}
+
+ftxui::Element emptyBoard() {
+  using orbital::board_setup_policy::BOARD;
+  return board("Orbital Orders", CellGrid(BOARD.height, std::vector<Cell>(BOARD.width)), borderColor());
+}
+
+// A QR code, two rows of modules per line of text, so that a module looks square. Always black on white, whatever the
+// terminal's colours: many scanners read no light code on a dark ground.
+ftxui::Element qrCode(const QrModules& modules) {
+  const auto color_of_module = [](bool dark) {
+    return dark ? ftxui::Color::RGB(0, 0, 0) : ftxui::Color::RGB(255, 255, 255);
+  };
+  std::vector<ftxui::Element> lines;
+  for (std::size_t row = 0; row < modules.size(); row += 2) {
+    std::vector<ftxui::Element> line;
+    line.reserve(modules[row].size());
+    for (std::size_t column = 0; column < modules[row].size(); ++column) {
+      const bool lower_dark = row + 1 < modules.size() && modules[row + 1][column];
+      line.push_back(ftxui::text("▀") | ftxui::color(color_of_module(modules[row][column])) |
+                     ftxui::bgcolor(color_of_module(lower_dark)));
+    }
+    lines.push_back(ftxui::hbox(std::move(line)));
+  }
+  return ftxui::vbox(std::move(lines));
+}
+
+ftxui::Element textLines(const std::vector<std::string>& lines) {
+  std::vector<ftxui::Element> elements;
+  elements.reserve(lines.size());
+  for (const std::string& line : lines) {
+    elements.push_back(ftxui::text(line));
+  }
+  return ftxui::vbox(std::move(elements));
+}
+
+// Who has joined and whom the game waits for, a line per player
+ftxui::Element seatLines(const LobbyScreen& lobby_screen) {
+  std::vector<ftxui::Element> lines;
+  const auto add_line_fn = [&lines](const PlayerId& player, const std::string& text) {
+    lines.push_back(ftxui::hbox({ftxui::text("● ") | ftxui::color(playerColor(player)), ftxui::text(text)}));
+  };
+  for (const PlayerId& player : lobby_screen.joined) {
+    add_line_fn(player, player + " has joined");
+  }
+  for (const PlayerId& player : lobby_screen.awaited) {
+    add_line_fn(player, "Waiting for " + player);
+  }
+  return ftxui::vbox(std::move(lines));
 }
 
 // Shade of an overview stretch by the share of its steps that are opportunities, e.g. "▓▓"
@@ -325,15 +381,19 @@ ftxui::Element keyHelpLine(const KeyHelp& key_help) {
 
 }  // namespace
 
-ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHelp& key_help) {
-  std::vector<ftxui::Element> elements;
-  elements.reserve(lines.size());
-  for (const std::string& line : lines) {
-    elements.push_back(ftxui::text(line));
-  }
-  elements.push_back(ftxui::text(""));
-  elements.push_back(keyHelpLine(key_help));
-  return ftxui::vbox(std::move(elements));
+ftxui::Element draw(const LobbyScreen& lobby_screen, const KeyHelp& key_help) {
+  ftxui::Element joining = ftxui::vbox({
+      qrCode(lobby_screen.page_code),
+      ftxui::text(""),
+      textLines(lobby_screen.address_lines),
+      ftxui::text(""),
+      seatLines(lobby_screen),
+  });
+  return ftxui::vbox({
+      ftxui::hbox({emptyBoard(), std::move(joining)}),
+      textLines(lobby_screen.notes),
+      keyHelpLine(key_help),
+  });
 }
 
 ftxui::Element draw(const Frame& frame, const KeyHelp& key_help) {

@@ -224,7 +224,7 @@ tools/build --test
 
 # Test the parts of the WebSocket realization over sockets of this machine, then play Orbital Orders games over
 # WebSocket in real time, a host and two test phones on this machine, and compare them with the Domain Application
-# (about 20 s; optional, as it downloads two more libraries)
+# (about 20 s; optional, as it downloads three more libraries)
 cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
 cmake --build build --target test_orbital_websocket test_orbital_real_time
 ./build/test_orbital_websocket
@@ -236,7 +236,7 @@ cmake --build build/wasm --target orbital_phone
 
 # Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the WebAssembly phone):
 # serves the phone page from [--page <directory>] at the address of the network interface --interface <name> on
-# [--port <port>] (8080) and shows the game in the terminal: before it the page's address, then the board, the uplink
+# [--port <port>] (8080) and shows the game in the terminal: before it the page's address as a QR code and who has joined, then the board, the uplink
 # and the players' panels as orbital_snake draws them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
 # (orbital_host.log), whose path it shows, the phones, the start and the conclusion, every step it ran 10 ms late or
 # more, and every 2 s how far each phone's reading of the host game clock is off, as the page's answers to its clock
@@ -264,6 +264,7 @@ What the levels of tests are for and how they build on each other: [tests/README
 - **FTXUI 7.0.3** — terminal UI of `orbital_snake` and `orbital_host`, auto-downloaded via FetchContent from [github.com/ArthurSonzogni/FTXUI](https://github.com/ArthurSonzogni/FTXUI)
 - **nlohmann/json 3.12.0** — JSON messages of the Orbital WebSocket realization, auto-downloaded via FetchContent from [github.com/nlohmann/json](https://github.com/nlohmann/json)
 - **Crow 1.3.5** — WebSocket server of the Orbital host (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/CrowCpp/Crow](https://github.com/CrowCpp/Crow)
+- **QR Code generator 1.8.0** (Nayuki) — QR code of the page's address on the Orbital host's screen (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/nayuki/QR-Code-generator](https://github.com/nayuki/QR-Code-generator)
 - **IXWebSocket 13.0.0** — WebSocket client of the C++ test phone (optional, with `SNAKE_BUILD_WEBSOCKET`), auto-downloaded via FetchContent from [github.com/machinezone/IXWebSocket](https://github.com/machinezone/IXWebSocket)
 - **Standalone Asio 1.30.2** (bundled with funkyactors)
 - **Emscripten** (optional, for the WebAssembly phone, tested with 7.0.5; not downloaded)

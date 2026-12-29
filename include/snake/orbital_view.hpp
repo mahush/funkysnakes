@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -40,13 +41,30 @@ struct KeyHelpEntry {
 using KeyHelp = std::vector<KeyHelpEntry>;
 
 /**
- * @brief Draw the screen before a game, while there is no frame to draw
- *
- * @param lines Lines of text, one below the other
- * @param key_help Key help below the lines, as a frame shows it
- * @return The lines with the key help
+ * @brief Whether each module of a QR code is dark, row by row, with the light margin a scanner needs around it
  */
-ftxui::Element drawBeforeGame(const std::vector<std::string>& lines, const KeyHelp& key_help);
+using QrModules = std::vector<std::vector<bool>>;
+
+/**
+ * @brief What the screen shows before a game, while there is no frame to draw
+ */
+struct LobbyScreen {
+  QrModules page_code;                     // Empty if there is no page to open
+  std::vector<std::string> address_lines;  // Where to join, below the code
+  std::set<PlayerId> joined;
+  std::vector<PlayerId> awaited;
+  std::vector<std::string> notes;  // Lines of text below the board
+};
+
+/**
+ * @brief Draw the screen before a game
+ *
+ * @param lobby_screen What to show
+ * @param key_help Key help below the notes, as a frame shows it
+ * @return The whole screen: the empty board, right of it in place of the uplink the code, the address and who has
+ *         joined, below them the notes and the key help
+ */
+ftxui::Element draw(const LobbyScreen& lobby_screen, const KeyHelp& key_help);
 
 /**
  * @brief Draw one frame

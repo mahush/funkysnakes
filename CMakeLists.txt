@@ -201,7 +201,7 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(orbital_real_time PUBLIC platform_orbital asio PRIVATE snake_compile_options)
 endif()
 
-# Optional: the WebSocket realization, which needs two more libraries, and its test in real time
+# Optional: the WebSocket realization, which needs three more libraries, and its test in real time
 option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders with its tests" OFF)
 if(SNAKE_BUILD_WEBSOCKET)
   # Only the headers of Crow are used, as its own CMake project looks for an installed Asio. The empty SOURCE_SUBDIR
@@ -217,6 +217,17 @@ if(SNAKE_BUILD_WEBSOCKET)
   add_library(crow_headers INTERFACE)
   target_include_directories(crow_headers SYSTEM INTERFACE ${crow_SOURCE_DIR}/include)
   target_link_libraries(crow_headers INTERFACE asio)
+
+  # QR code of the page's address. The library's C++ sources come without a CMake project.
+  FetchContent_Declare(
+    qrcodegen
+    GIT_REPOSITORY https://github.com/nayuki/QR-Code-generator.git
+    GIT_TAG v1.8.0
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(qrcodegen)
+  add_library(qrcodegen STATIC ${qrcodegen_SOURCE_DIR}/cpp/qrcodegen.cpp)
+  target_include_directories(qrcodegen SYSTEM PUBLIC ${qrcodegen_SOURCE_DIR}/cpp)
 
   # Host of the WebSocket realization
   add_library(orbital_websocket_host STATIC
@@ -281,7 +292,7 @@ if(NOT EMSCRIPTEN)
   # Orbital Orders host for phones over the LAN
   if(SNAKE_BUILD_WEBSOCKET)
     add_executable(orbital_host src/orbital_host.cpp)
-    target_link_libraries(orbital_host PRIVATE orbital_websocket_host orbital_terminal_view snake_compile_options)
+    target_link_libraries(orbital_host PRIVATE orbital_websocket_host orbital_terminal_view qrcodegen snake_compile_options)
   endif()
 endif()
 

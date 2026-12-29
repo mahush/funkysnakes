@@ -58,7 +58,7 @@ GTEST_BRIEF=0 ./build/test_snake --gtest_filter='TestName.*'
 - `test_orbital_websocket` tests the host, the test phone and the link client of the WebSocket realization over sockets
   of this machine (about 3 s); `test_orbital_real_time` plays scripted Orbital games in real time over WebSocket and
   compares them with the Domain Application (about 20 s). Both are built only with `-DSNAKE_BUILD_WEBSOCKET=ON`, which
-  downloads two more libraries. Run them when a change touches `realizations/orbital_websocket/` or
+  downloads three more libraries. Run them when a change touches `realizations/orbital_websocket/` or
   `realizations/orbital_placements/` and before such a PR, `test_orbital_real_time` with
   `tools/build --test -L real_time_conformance` and nothing else running: a busy machine makes the games late, which fails the
   test. It prints how late they were.
@@ -191,8 +191,9 @@ skills already loaded.
 - **Standalone Asio 1.30.2**: Auto-downloaded via CMake FetchContent
 - **FTXUI 7.0.3**: Auto-downloaded via CMake FetchContent, terminal UI of `orbital_snake` and `orbital_host`
 - **nlohmann/json 3.12.0**: Auto-downloaded via CMake FetchContent, JSON messages of the Orbital WebSocket realization
-- **Crow 1.3.5** and **IXWebSocket 13.0.0**: Auto-downloaded via CMake FetchContent with `SNAKE_BUILD_WEBSOCKET` only;
-  WebSocket server of the Orbital host, and WebSocket client of its C++ test phone
+- **Crow 1.3.5**, **QR Code generator 1.8.0** (Nayuki) and **IXWebSocket 13.0.0**: Auto-downloaded via CMake
+  FetchContent with `SNAKE_BUILD_WEBSOCKET` only; WebSocket server and QR code of the Orbital host, and WebSocket client
+  of its C++ test phone
 - **GoogleTest 1.15.2**: Auto-downloaded for tests (optional)
 - **Emscripten**: Installed separately, builds the Orbital phone as WebAssembly (optional; build command in the README)
 - **TypeScript 7.1.2**: Installed by npm in `web/orbital_phone`, compiles the Orbital phone page (optional; needs Node.js)
