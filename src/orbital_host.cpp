@@ -1,11 +1,11 @@
 // Orbital Orders host: plays one game with the players' phones over the LAN.
 //
-// Platform code without meaning. It runs the WebSocket host for Player A and Player B and serves the phone page from a
+// Platform code without meaning. It runs the WebSocket host and serves the phone page from a
 // directory on the same port. As the shared screen it draws the game in the terminal from the views it receives, as
 // orbital_snake does: before the game the addresses to open the page at, then the board, the uplink and the players'
 // panels, and after the conclusion the final board until Esc. No key controls the game.
 //
-// It logs what happens to a file, whose path it shows: the phones that connect, the links that fail, the start and the
+// It logs what happens to a file, whose path it shows: the phones that join, the links that fail, the start and the
 // conclusion. It logs, too, how far each phone's reading of the host game clock is off, as its clock probes show, and
 // each step the host ran late; nothing the game does depends on these. The WebSocket library's warnings and errors go
 // there too, so that nothing writes into the drawn screen. It ends on Esc or Ctrl-C, at once on a second Ctrl-C.
@@ -40,7 +40,6 @@
 #include <mutex>
 #include <optional>
 #include <random>
-#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -59,6 +58,7 @@
 #include "orbital_websocket/link_server.hpp"
 #include "orbital_websocket/step_timer.hpp"
 #include "orbital_websocket/websocket_host.hpp"
+#include "platform/orbital/seat_authority.hpp"
 #include "platform/orbital/timing_assumption.hpp"
 #include "snake/nul_dropping_cout.hpp"
 #include "snake/orbital_frame.hpp"
@@ -67,17 +67,17 @@
 
 namespace {
 
-using snake::PLAYER_A;
-using snake::PLAYER_B;
 using snake::PlayerId;
 using snake::RandomIntGeneratorFn;
 using snake::orbital::ArenaEvents;
 using snake::orbital::OrderSubmitted;
 using snake::orbital::OrderTransmitted;
+using snake::orbital::platform::seat_authority::PhoneId;
 using snake::orbital::websocket::FiringLateness;
 using snake::orbital::websocket::GameClock;
 using snake::orbital::websocket::ListenEndpoint;
 using snake::orbital::websocket::MeasuredOffset;
+using snake::orbital::websocket::PhoneLog;
 using snake::orbital::websocket::WebSocketHost;
 namespace game_boundary = snake::orbital::game_boundary;
 namespace round_authority = snake::orbital::round_authority;
@@ -296,19 +296,17 @@ class HostLogger {
   HostLogger(const WebSocketHost& host, LogFile& log) : host_{host}, log_{log} {}
 
   void logChanges() {
-    for (const PlayerId& player : host_.playersWhosePhoneConnected()) {
-      if (connected_.insert(player).second) {
-        log_.writeLine("The phone of " + player + " connected");
+    const std::map<PlayerId, PhoneLog> phone_logs = host_.phoneLogs();
+    for (const auto& [player, log] : phone_logs) {
+      const auto logged = logged_.find(player);
+      if (logged == logged_.end() || logged->second.phone != log.phone) {
+        logged_.insert_or_assign(player, LoggedOfPhone{log.phone});
+        log_.writeLine("The phone of " + player + " joined");
       }
     }
     if (!started_ && host_.startedAt()) {
       started_ = true;
       log_.writeLine("The game started");
-    }
-    for (const auto& [player, log] : host_.linkLogs()) {
-      if (log.failure && failed_.insert(player).second) {
-        log_.writeLine("The link to " + player + "'s phone failed: " + *log.failure);
-      }
     }
     const std::vector<FiringLateness> step_lateness = host_.stepLateness();
     for (; firings_looked_at_ < step_lateness.size(); ++firings_looked_at_) {
@@ -316,13 +314,18 @@ class HostLogger {
         log_.writeLine(describe(step_lateness[firings_looked_at_]));
       }
     }
-    for (const auto& [player, log] : host_.clockProbeLogs()) {
-      std::size_t& logged = offsets_logged_[player];
-      for (; logged < log.measured_offsets.size(); ++logged) {
-        log_.writeLine(describe(player, log.measured_offsets[logged]));
+    for (const auto& [player, log] : phone_logs) {
+      LoggedOfPhone& logged = logged_.at(player);
+      if (log.link.failure && !logged.link_failure) {
+        logged.link_failure = true;
+        log_.writeLine("The link to " + player + "'s phone failed: " + *log.link.failure);
       }
-      if (log.failure && probes_ended_.insert(player).second) {
-        log_.writeLine("The clock probes of " + player + "'s phone ended: " + *log.failure);
+      for (; logged.offsets < log.clock_probes.measured_offsets.size(); ++logged.offsets) {
+        log_.writeLine(describe(player, log.clock_probes.measured_offsets[logged.offsets]));
+      }
+      if (log.clock_probes.failure && !logged.probes_end) {
+        logged.probes_end = true;
+        log_.writeLine("The clock probes of " + player + "'s phone ended: " + *log.clock_probes.failure);
       }
     }
   }
@@ -330,14 +333,19 @@ class HostLogger {
   void logConclusion(const game_boundary::Views& views) { log_.writeLine(describeConclusion(views)); }
 
  private:
+  // What it logged of one phone
+  struct LoggedOfPhone {
+    PhoneId phone;
+    bool link_failure{false};
+    std::size_t offsets{0};
+    bool probes_end{false};
+  };
+
   const WebSocketHost& host_;
   LogFile& log_;
-  std::set<PlayerId> connected_;
   bool started_{false};
-  std::set<PlayerId> failed_;
   std::size_t firings_looked_at_{0};
-  std::map<PlayerId, std::size_t> offsets_logged_;
-  std::set<PlayerId> probes_ended_;
+  std::map<PlayerId, LoggedOfPhone> logged_;
 };
 
 }  // namespace
@@ -366,13 +374,11 @@ int main(int argc, char** argv) {
   RandomIntGeneratorFn random_int_fn = [&engine](int min, int max) {
     return std::uniform_int_distribution<int>{min, max}(engine);
   };
-  const std::vector<PlayerId> players{PLAYER_A, PLAYER_B};
 
   HandingOverSharedScreen shared_screen;
   std::optional<WebSocketHost> host;
   try {
     host.emplace(shared_screen,
-                 players,
                  random_int_fn,
                  GameClock{std::chrono::steady_clock::now()},
                  ListenEndpoint{"0.0.0.0", options->port},

@@ -10,15 +10,16 @@
 
 #include "domain/common/players.hpp"
 #include "domain/common/random_source.hpp"
+#include "domain/orbital/admission_policy.hpp"
 #include "domain/orbital/game_boundary.hpp"
 #include "domain/orbital/identities.hpp"
 #include "domain/orbital/pacing_policy.hpp"
 #include "orbital_placements/host_composition.hpp"
 #include "orbital_websocket/game_clock.hpp"
-#include "orbital_websocket/link_end_log.hpp"
 #include "orbital_websocket/link_server.hpp"
 #include "orbital_websocket/placement_thread.hpp"
 #include "orbital_websocket/step_timer.hpp"
+#include "platform/orbital/seat_authority.hpp"
 
 namespace snake {
 namespace orbital {
@@ -32,8 +33,10 @@ namespace websocket {
  * the phones. The composition, the timer and the link ends share one thread of the host's own, on which the shared
  * screen is called too.
  *
- * Its functions are called from any thread but that one. The link to a phone that is not connected when the game starts
- * fails, as the phone misses the start; the game goes on, and that player's snake moves without orders.
+ * A phone joins by connecting, as the Seat Authority admits it, and leaves when its connection closes. During a game
+ * the link of a phone that left fails; the game goes on, and that player's snake moves without orders.
+ *
+ * Its functions are called from any thread but that one.
  */
 class WebSocketHost {
  public:
@@ -41,7 +44,6 @@ class WebSocketHost {
    * @brief Accept the phones' connections from now on (LinkServer)
    *
    * @param shared_screen The shared screen; must outlive the host, its callbacks must not throw
-   * @param players The players of the game, one phone each
    * @param random_int_fn Random number source the owners draw from
    * @param clock Host game clock, the one the phones read
    * @param endpoint Where phones connect
@@ -52,7 +54,6 @@ class WebSocketHost {
    * @throws std::runtime_error if the host cannot accept connections
    */
   WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_screen,
-                const std::vector<PlayerId>& players,
                 RandomIntGeneratorFn random_int_fn,
                 GameClock clock,
                 const ListenEndpoint& endpoint,
@@ -70,14 +71,9 @@ class WebSocketHost {
   std::uint16_t port() const;
 
   /**
-   * @brief Whether every player's phone has connected
+   * @brief The seats no phone has taken (Seat Authority)
    */
-  bool everyPhoneConnected() const;
-
-  /**
-   * @brief The players whose phone has connected, also if its connection ended since, in player order
-   */
-  std::vector<PlayerId> playersWhosePhoneConnected() const;
+  std::vector<PlayerId> freeSeats() const;
 
   /**
    * @brief Host game clock when the game started; empty before
@@ -85,14 +81,9 @@ class WebSocketHost {
   std::optional<std::chrono::milliseconds> startedAt() const;
 
   /**
-   * @brief What happened so far at the host's end of each player's link
+   * @brief The log of the phone that joined last for each player (LinkServer)
    */
-  std::map<PlayerId, LinkEndLog> linkLogs() const;
-
-  /**
-   * @brief What the host measured so far from the answers of each player's phone to its clock probes (LinkServer)
-   */
-  std::map<PlayerId, ClockProbeLog> clockProbeLogs() const;
+  std::map<PlayerId, PhoneLog> phoneLogs() const;
 
   /**
    * @brief How late each firing of the step timer was so far, oldest first
@@ -107,6 +98,9 @@ class WebSocketHost {
  private:
   class Downlink;
 
+  // A phone wants to join; whether the Seat Authority admits it
+  bool join(platform::seat_authority::PhoneId phone, const PlayerId& seat);
+
   // The game started: run its steps from t0 on
   void runStepsFrom(std::chrono::milliseconds t0);
 
@@ -115,6 +109,8 @@ class WebSocketHost {
 
   const GameClock clock_;
   const StepId last_step_;
+  platform::seat_authority::State seats_{platform::seat_authority::initial()};
+  admission_policy::GamePhase phase_{admission_policy::GamePhase::NOT_STARTED};  // As the composition told the phones
   mutable PlacementThread thread_;  // Reading what the host holds takes place on it, too
   std::map<PlayerId, std::unique_ptr<Downlink>> downlinks_;
   std::unique_ptr<placements::HostComposition> composition_;

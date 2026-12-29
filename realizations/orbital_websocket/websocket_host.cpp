@@ -1,5 +1,6 @@
 #include "orbital_websocket/websocket_host.hpp"
 
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -9,6 +10,9 @@ namespace orbital {
 namespace websocket {
 
 namespace placement_link = placements::placement_link;
+namespace seat_authority = platform::seat_authority;
+using admission_policy::GamePhase;
+using seat_authority::PhoneId;
 using std::chrono::milliseconds;
 
 // The host's end of its link to a phone: sends what the composition tells the phone
@@ -27,7 +31,10 @@ class WebSocketHost::Downlink : public placement_link::HostToPhone {
 
   void foodViewUpdated(const game_boundary::FoodView& view) override { send(view); }
 
-  void concluded(const round_authority::RoundConcluded& concluded) override { send(concluded); }
+  void concluded(const round_authority::RoundConcluded& concluded) override {
+    send(concluded);
+    host_.phase_ = GamePhase::CONCLUDED;
+  }
 
  private:
   void send(const HostToPhoneMessage& message) { host_.link_server_->send(phone_, message); }
@@ -37,7 +44,6 @@ class WebSocketHost::Downlink : public placement_link::HostToPhone {
 };
 
 WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_screen,
-                             const std::vector<PlayerId>& players,
                              RandomIntGeneratorFn random_int_fn,
                              GameClock clock,
                              const ListenEndpoint& endpoint,
@@ -46,7 +52,7 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
                              milliseconds step_clock_ahead)
     : clock_{std::move(clock)}, last_step_{last_step} {
   placement_link::HostToPhoneByPlayer phones;
-  for (const PlayerId& player : players) {
+  for (const PlayerId& player : seat_authority::freeSeats(seats_)) {
     downlinks_[player] = std::make_unique<Downlink>(*this, player);
     phones.emplace(player, *downlinks_[player]);
   }
@@ -56,9 +62,13 @@ WebSocketHost::WebSocketHost(game_boundary::SharedScreenEndOutbound& shared_scre
     composition_->runDueSteps(now + step_clock_ahead);
   });
   link_server_ = std::make_unique<LinkServer>(
-      thread_.ioContext(), clock_, endpoint, page_directory, players, [this](const PhoneToHostMessage& message) {
-        receive(message);
-      });
+      thread_.ioContext(),
+      clock_,
+      endpoint,
+      page_directory,
+      [this](PhoneId phone, const PlayerId& seat) { return join(phone, seat); },
+      [this](const PhoneToHostMessage& message) { receive(message); },
+      [this](PhoneId phone) { seats_ = seat_authority::leave(std::move(seats_), phase_, phone); });
   thread_.start();
 }
 
@@ -66,24 +76,16 @@ WebSocketHost::~WebSocketHost() { stop(); }
 
 std::uint16_t WebSocketHost::port() const { return link_server_->port(); }
 
-bool WebSocketHost::everyPhoneConnected() const {
-  return thread_.call([this] { return link_server_->everyPhoneConnected(); });
-}
-
-std::vector<PlayerId> WebSocketHost::playersWhosePhoneConnected() const {
-  return thread_.call([this] { return link_server_->playersWhosePhoneConnected(); });
+std::vector<PlayerId> WebSocketHost::freeSeats() const {
+  return thread_.call([this] { return seat_authority::freeSeats(seats_); });
 }
 
 std::optional<milliseconds> WebSocketHost::startedAt() const {
   return thread_.call([this] { return t0_; });
 }
 
-std::map<PlayerId, LinkEndLog> WebSocketHost::linkLogs() const {
+std::map<PlayerId, PhoneLog> WebSocketHost::phoneLogs() const {
   return thread_.call([this] { return link_server_->logs(); });
-}
-
-std::map<PlayerId, ClockProbeLog> WebSocketHost::clockProbeLogs() const {
-  return thread_.call([this] { return link_server_->clockProbeLogs(); });
 }
 
 std::vector<FiringLateness> WebSocketHost::stepLateness() const {
@@ -95,10 +97,17 @@ void WebSocketHost::stop() {
   thread_.stop();
 }
 
+bool WebSocketHost::join(PhoneId phone, const PlayerId& seat) {
+  std::optional<seat_authority::JoinRejection> rejection;
+  std::tie(seats_, rejection) = seat_authority::join(std::move(seats_), phase_, phone, seat);
+  return !rejection;
+}
+
 void WebSocketHost::runStepsFrom(milliseconds t0) {
   // Every phone is told of the same start
   if (!t0_) {
     t0_ = t0;
+    phase_ = GamePhase::RUNNING;
     step_timer_->start(t0, last_step_);
   }
 }

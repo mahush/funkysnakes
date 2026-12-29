@@ -15,6 +15,7 @@
 #include <system_error>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace snake {
 namespace orbital {
@@ -96,31 +97,67 @@ void routeLibraryLog(std::function<void(const std::string&)> log_line_fn) {
   crow::logger::setHandler(handler.get());
 }
 
+namespace {
+
+// The connection to a phone while there is one: opened and closed by the WebSocket library's thread, used by the thread
+// that runs the io_context
+class PhoneSocket {
+ public:
+  void opened(crow::websocket::connection& connection) {
+    const std::scoped_lock lock{mutex_};
+    connection_ = &connection;
+  }
+
+  // The library destroys the connection only after this call
+  void closed() {
+    const std::scoped_lock lock{mutex_};
+    connection_ = nullptr;
+  }
+
+  // Whether there was a connection to send the text on
+  bool sendText(std::string text) {
+    const std::scoped_lock lock{mutex_};
+    if (connection_ == nullptr) {
+      return false;
+    }
+    connection_->send_text(std::move(text));
+    return true;
+  }
+
+  void close(const std::string& reason, std::uint16_t code) {
+    const std::scoped_lock lock{mutex_};
+    if (connection_ != nullptr) {
+      connection_->close(reason, code);
+    }
+  }
+
+ private:
+  std::mutex mutex_;
+  crow::websocket::connection* connection_{nullptr};
+};
+
+}  // namespace
+
 struct LinkServer::Link {
-  explicit Link(PlayerId player_of_phone) : player{std::move(player_of_phone)} {}
+  Link(PhoneId id_of_phone, PlayerId wanted_player) : phone{id_of_phone}, player{std::move(wanted_player)} {}
 
+  const PhoneId phone;
   const PlayerId player;
-  bool taken{false};  // Whether a phone claimed the link; used by the WebSocket library's thread only
-
-  // The phone's connection while there is one; set by the WebSocket library's thread, which destroys the connection
-  // only after it cleared it here
-  std::mutex connection_mutex;
-  crow::websocket::connection* connection{nullptr};
+  PhoneSocket socket;
 
   // Used by the thread that runs the io_context only
-  bool connected_once{false};
+  bool joined{false};
   LinkEndLog log;
+  ClockConnection* clock_connection{nullptr};  // The phone's first one, also once it closed
+  ClockProbeLog clock_probe_log;
 };
 
 struct LinkServer::ClockConnection {
-  bool taken{false};  // Whether a phone claimed the clock connection; used by the WebSocket library's thread only
+  explicit ClockConnection(PlayerId player_of_phone) : player{std::move(player_of_phone)} {}
 
-  // The phone's connection while there is one; set by the WebSocket library's thread, which destroys the connection
-  // only after it cleared it here
-  std::mutex connection_mutex;
-  crow::websocket::connection* connection{nullptr};
-
-  ClockProbeLog log;  // Used by the thread that runs the io_context only
+  const PlayerId player;
+  PhoneSocket socket;
+  Link* link{nullptr};  // Of the phone it probes, if any; used by the thread that runs the io_context only
 };
 
 // The WebSocket library: accepts the phones' connections and posts what happens on them to the io_context
@@ -134,28 +171,19 @@ class LinkServer::WebSockets {
 
     CROW_WEBSOCKET_ROUTE(app_, "/link")
         .max_payload(MAX_TEXT_BYTES)
-        .onaccept([&server](const crow::request& request, void** userdata) {
+        .onaccept([this](const crow::request& request, void** userdata) {
           const char* player = request.url_params.get("player");
-          const auto link = player != nullptr ? server.links_.find(player) : server.links_.end();
-          if (link == server.links_.end() || link->second->taken) {
+          if (player == nullptr) {
             return false;
           }
-          link->second->taken = true;
-          *userdata = link->second.get();
+          const PhoneId phone{static_cast<int>(links_.size())};
+          *userdata = links_.emplace_back(std::make_unique<Link>(phone, player)).get();
           return true;
         })
         .onopen([&server](crow::websocket::connection& connection) {
           Link& link = linkOf(connection);
-          {
-            const std::scoped_lock lock{link.connection_mutex};
-            link.connection = &connection;
-          }
-          asio::post(server.io_context_, [&link] {
-            link.connected_once = true;
-            if (link.log.failure) {
-              closeFailed(link);
-            }
-          });
+          link.socket.opened(connection);
+          asio::post(server.io_context_, [&server, &link] { server.askToJoin(link); });
         })
         .onmessage([&server](crow::websocket::connection& connection, const std::string& text, bool /* is_binary */) {
           Link& link = linkOf(connection);
@@ -167,37 +195,29 @@ class LinkServer::WebSockets {
         })
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
           Link& link = linkOf(connection);
-          {
-            const std::scoped_lock lock{link.connection_mutex};
-            link.connection = nullptr;
-          }
-          if (code != crow::websocket::CloseStatusCode::NormalClosure) {
-            asio::post(server.io_context_, [&link, reason, code] {
+          link.socket.closed();
+          asio::post(server.io_context_, [&server, &link, reason, code] {
+            if (code != crow::websocket::CloseStatusCode::NormalClosure) {
               LinkServer::fail(link, "the connection was closed with code " + std::to_string(code) + ": " + reason);
-            });
-          }
+            }
+            server.leave_fn_(link.phone);
+          });
         });
 
     CROW_WEBSOCKET_ROUTE(app_, "/clock")
         .max_payload(MAX_TEXT_BYTES)
-        .onaccept([&server](const crow::request& request, void** userdata) {
+        .onaccept([this](const crow::request& request, void** userdata) {
           const char* player = request.url_params.get("player");
-          const auto clock_connection =
-              player != nullptr ? server.clock_connections_.find(player) : server.clock_connections_.end();
-          if (clock_connection == server.clock_connections_.end() || clock_connection->second->taken) {
+          if (player == nullptr) {
             return false;
           }
-          clock_connection->second->taken = true;
-          *userdata = clock_connection->second.get();
+          *userdata = clock_connections_.emplace_back(std::make_unique<ClockConnection>(player)).get();
           return true;
         })
         .onopen([&server](crow::websocket::connection& connection) {
           ClockConnection& clock_connection = clockConnectionOf(connection);
-          {
-            const std::scoped_lock lock{clock_connection.connection_mutex};
-            clock_connection.connection = &connection;
-          }
-          asio::post(server.io_context_, [&server, &clock_connection] { server.probe(clock_connection); });
+          clock_connection.socket.opened(connection);
+          asio::post(server.io_context_, [&server, &clock_connection] { server.attach(clock_connection); });
         })
         .onmessage([&server](crow::websocket::connection& connection, const std::string& text, bool /* is_binary */) {
           // Read here, as the time the answer waits for the io_context's thread is no part of its way
@@ -209,13 +229,10 @@ class LinkServer::WebSockets {
         })
         .onclose([&server](crow::websocket::connection& connection, const std::string& reason, std::uint16_t code) {
           ClockConnection& clock_connection = clockConnectionOf(connection);
-          {
-            const std::scoped_lock lock{clock_connection.connection_mutex};
-            clock_connection.connection = nullptr;
-          }
+          clock_connection.socket.closed();
           asio::post(server.io_context_, [&clock_connection, reason, code] {
-            if (!clock_connection.log.failure) {
-              clock_connection.log.failure =
+            if (clock_connection.link != nullptr && !clock_connection.link->clock_probe_log.failure) {
+              clock_connection.link->clock_probe_log.failure =
                   "the clock connection was closed with code " + std::to_string(code) + ": " + reason;
             }
           });
@@ -280,6 +297,10 @@ class LinkServer::WebSockets {
     return *static_cast<ClockConnection*>(connection.userdata());
   }
 
+  // Every connection so far, as the handlers posted for one may run after it closed. Added to by the library's one
+  // serving thread only.
+  std::vector<std::unique_ptr<Link>> links_;
+  std::vector<std::unique_ptr<ClockConnection>> clock_connections_;
   crow::SimpleApp app_;
   std::future<void> running_;
   std::uint16_t port_{0};
@@ -289,17 +310,16 @@ LinkServer::LinkServer(asio::io_context& io_context,
                        GameClock clock,
                        const ListenEndpoint& endpoint,
                        const std::optional<std::filesystem::path>& page_directory,
-                       const std::vector<PlayerId>& players,
-                       ReceiveFn receive_fn)
+                       JoinFn join_fn,
+                       ReceiveFn receive_fn,
+                       LeaveFn leave_fn)
     : io_context_{io_context},
       clock_{std::move(clock)},
+      join_fn_{std::move(join_fn)},
       receive_fn_{std::move(receive_fn)},
-      clock_probe_timer_{io_context} {
-  for (const PlayerId& player : players) {
-    links_.emplace(player, std::make_unique<Link>(player));
-    clock_connections_.emplace(player, std::make_unique<ClockConnection>());
-  }
-  web_sockets_ = std::make_unique<WebSockets>(*this, endpoint, page_directory);
+      leave_fn_{std::move(leave_fn)},
+      clock_probe_timer_{io_context},
+      web_sockets_{std::make_unique<WebSockets>(*this, endpoint, page_directory)} {
   waitToProbeClocks();
 }
 
@@ -307,35 +327,20 @@ LinkServer::~LinkServer() = default;
 
 std::uint16_t LinkServer::port() const { return web_sockets_->port(); }
 
-bool LinkServer::everyPhoneConnected() const {
-  return std::all_of(links_.begin(), links_.end(), [](const auto& link) { return link.second->connected_once; });
-}
-
-std::vector<PlayerId> LinkServer::playersWhosePhoneConnected() const {
-  std::vector<PlayerId> players;
-  for (const auto& [player, link] : links_) {
-    if (link->connected_once) {
-      players.push_back(player);
-    }
-  }
-  return players;
-}
-
 void LinkServer::send(const PlayerId& player, const HostToPhoneMessage& message) {
-  Link& link = *links_.at(player);
+  const auto joined = joined_links_.find(player);
+  if (joined == joined_links_.end()) {
+    return;
+  }
+  Link& link = *joined->second;
   std::string text = encode(message);
   link.log.sent.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
   if (link.log.failure) {
     return;
   }
-  {
-    const std::scoped_lock lock{link.connection_mutex};
-    if (link.connection != nullptr) {
-      link.connection->send_text(std::move(text));
-      return;
-    }
+  if (!link.socket.sendText(std::move(text))) {
+    fail(link, "a message was sent without a connection");
   }
-  fail(link, "a message was sent without a connection");
 }
 
 void LinkServer::stop() {
@@ -343,24 +348,25 @@ void LinkServer::stop() {
   web_sockets_->stop();
 }
 
-std::map<PlayerId, LinkEndLog> LinkServer::logs() const {
-  std::map<PlayerId, LinkEndLog> logs;
-  for (const auto& [player, link] : links_) {
-    logs.emplace(player, link->log);
+std::map<PlayerId, PhoneLog> LinkServer::logs() const {
+  std::map<PlayerId, PhoneLog> logs;
+  for (const auto& [player, link] : joined_links_) {
+    logs.emplace(player, PhoneLog{link->phone, link->log, link->clock_probe_log});
   }
   return logs;
 }
 
-std::map<PlayerId, ClockProbeLog> LinkServer::clockProbeLogs() const {
-  std::map<PlayerId, ClockProbeLog> logs;
-  for (const auto& [player, clock_connection] : clock_connections_) {
-    logs.emplace(player, clock_connection->log);
+void LinkServer::askToJoin(Link& link) {
+  if (!join_fn_(link.phone, link.player)) {
+    link.socket.close("the join was refused", JOIN_REFUSED_CLOSE_CODE);
+    return;
   }
-  return logs;
+  link.joined = true;
+  joined_links_[link.player] = &link;
 }
 
 void LinkServer::receive(Link& link, const std::string& text) {
-  if (link.log.failure) {
+  if (!link.joined || link.log.failure) {
     return;
   }
   link.log.received.push_back(LoggedText{text, clock_.at(std::chrono::steady_clock::now())});
@@ -381,14 +387,7 @@ void LinkServer::fail(Link& link, const std::string& reason) {
   if (!link.log.failure) {
     link.log.failure = reason;
   }
-  closeFailed(link);
-}
-
-void LinkServer::closeFailed(Link& link) {
-  const std::scoped_lock lock{link.connection_mutex};
-  if (link.connection != nullptr) {
-    link.connection->close("the link failed", crow::websocket::CloseStatusCode::PolicyViolated);
-  }
+  link.socket.close("the link failed", crow::websocket::CloseStatusCode::PolicyViolated);
 }
 
 void LinkServer::waitToProbeClocks() {
@@ -400,40 +399,46 @@ void LinkServer::waitToProbeClocks() {
     if (error) {
       return;
     }
-    for (auto& [player, clock_connection] : clock_connections_) {
-      probe(*clock_connection);
+    for (const auto& [player, link] : joined_links_) {
+      probe(*link);
     }
     waitToProbeClocks();
   });
 }
 
-void LinkServer::probe(ClockConnection& clock_connection) {
-  if (clock_connection.log.failure) {
+void LinkServer::attach(ClockConnection& clock_connection) {
+  const auto joined = joined_links_.find(clock_connection.player);
+  if (joined == joined_links_.end() || joined->second->clock_connection != nullptr) {
+    clock_connection.socket.close("no phone to probe", crow::websocket::CloseStatusCode::PolicyViolated);
     return;
   }
-  const std::scoped_lock lock{clock_connection.connection_mutex};
-  if (clock_connection.connection != nullptr) {
+  Link& link = *joined->second;
+  link.clock_connection = &clock_connection;
+  clock_connection.link = &link;
+  probe(link);
+}
+
+void LinkServer::probe(Link& link) {
+  if (link.clock_connection != nullptr && !link.clock_probe_log.failure) {
     // Read last, so that the probe tells the time it left as closely as it can
-    clock_connection.connection->send_text(encodeClockProbe(clock_.at(std::chrono::steady_clock::now())));
+    link.clock_connection->socket.sendText(encodeClockProbe(clock_.at(std::chrono::steady_clock::now())));
   }
 }
 
 void LinkServer::receiveAnswer(ClockConnection& clock_connection,
                                const std::string& text,
                                std::chrono::milliseconds arrived_at) {
-  if (clock_connection.log.failure) {
+  if (clock_connection.link == nullptr || clock_connection.link->clock_probe_log.failure) {
     return;
   }
+  ClockProbeLog& log = clock_connection.link->clock_probe_log;
   const std::variant<ClockProbeAnswer, DecodingError> decoded = decodeClockProbeAnswer(text);
   if (const auto* error = std::get_if<DecodingError>(&decoded)) {
-    clock_connection.log.failure = "received no answer to a probe: " + error->reason;
-    const std::scoped_lock lock{clock_connection.connection_mutex};
-    if (clock_connection.connection != nullptr) {
-      clock_connection.connection->close("no answer to a probe", crow::websocket::CloseStatusCode::PolicyViolated);
-    }
+    log.failure = "received no answer to a probe: " + error->reason;
+    clock_connection.socket.close("no answer to a probe", crow::websocket::CloseStatusCode::PolicyViolated);
     return;
   }
-  clock_connection.log.measured_offsets.push_back(measuredOffsetOf(std::get<ClockProbeAnswer>(decoded), arrived_at));
+  log.measured_offsets.push_back(measuredOffsetOf(std::get<ClockProbeAnswer>(decoded), arrived_at));
 }
 
 }  // namespace websocket
