@@ -65,7 +65,7 @@ GTEST_BRIEF=0 ./build/test_snake
 cmake -S . -B build
 # Symlink already exists: compile_commands.json -> build/compile_commands.json
 
-# Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 19.1.7, as other versions differ
+# Format every tracked C++ file (uses .clang-format); CI checks it with clang-format 23.1.8, as other versions differ
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
 
 # Lint with the clang-tidy of LLVM 23 (uses .clang-tidy), on what tools/build compiled
