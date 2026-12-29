@@ -380,6 +380,13 @@ elseif(SNAKE_BUILD_TESTS)
   # Labelled, so that ctest -L simulated_conformance runs them alone and in parallel
   gtest_discover_tests(test_orbital_conformance PROPERTIES LABELS simulated_conformance)
 
+  # The ESA model's unittests as one test, skipped without the model's virtual environment, which is set up by hand
+  set(ESA_MODEL_PYTHON ${PROJECT_SOURCE_DIR}/tools/esa_model/.venv/bin/python)
+  add_test(NAME EsaModel
+    COMMAND sh -c "test -x '${ESA_MODEL_PYTHON}' || exit 77; exec '${ESA_MODEL_PYTHON}' -m unittest discover tools/esa_model"
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+  set_tests_properties(EsaModel PROPERTIES LABELS esa_model SKIP_RETURN_CODE 77)
+
   if(SNAKE_BUILD_WEBSOCKET)
     # C++ test phone of the WebSocket realization; the phones of the product are browsers
     # Neither TLS nor compression is needed on one machine
