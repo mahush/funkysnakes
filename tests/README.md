@@ -32,15 +32,15 @@ realization to compare.
 
 | Executable | What it holds | Built | Run with |
 |---|---|---|---|
-| `test_snake` | Owner, Domain Application and platform tests that need no sockets, the comparison's own tests, the classic snake's actors | always | `tools/build --test` |
-| `test_orbital_conformance` | Conformance in simulated time, labelled `simulated_conformance` | always | `tools/build --simulated-conformance` |
-| `test_orbital_websocket` | Platform tests over sockets of this machine: the WebSocket host and its page, the test phone, the link client | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `./build/test_orbital_websocket`, or as part of `ctest` |
-| `test_orbital_real_time` | Conformance in real time, labelled `real_time_conformance`; one test at a time, on an otherwise idle machine | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --real-time-conformance` |
+| `test_snake` | Owner, Domain Application and platform tests that need no sockets, the comparison's own tests, the classic snake's actors | always | `tools/build --test -LE simulated_conformance`, with the other fast tests |
+| `test_orbital_conformance` | Conformance in simulated time, labelled `simulated_conformance` | always | `tools/build --test -L simulated_conformance` |
+| `test_orbital_websocket` | Platform tests over sockets of this machine: the WebSocket host and its page, the test phone, the link client | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --test -LE simulated_conformance`, with the other fast tests |
+| `test_orbital_real_time` | Conformance in real time, labelled `real_time_conformance`; one test at a time, on an otherwise idle machine | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --test -L real_time_conformance` |
 | `test_orbital_json_phone` | The phone as WebAssembly, with the tests of its JavaScript bindings, in Node | in `build/wasm`, by the WebAssembly command of the [README](../README.md#build-and-run) with tests on | `ctest --test-dir build/wasm` |
 | `npm test` in `web/orbital_phone` | The phone page, on its TypeScript as it is | after `npm ci` there | `npm test`, and `npm run check` for the types |
 
-Every executable of `build/` at once, the real-time runs included if built:
-`ctest --test-dir build -j10 --output-on-failure`; all but the real-time runs: add `-LE real_time_conformance`.
+`tools/build --test` runs every executable of `build/` but the real-time runs, and the ESA model's unittests, labelled
+`esa_model`. The options after `--test` go to ctest, so `-R <regex>` selects tests by name.
 
 ## Where the details are
 

@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Builds build/ and runs the chosen test suites, printing only results and failures.
+# Builds build/ and runs tests through ctest, printing only results and failures.
 # The whole build log goes to build/last-build.log.
 set -uo pipefail
 
 usage() {
   cat <<'EOF'
-usage: tools/build [--test] [--simulated-conformance] [--real-time-conformance] [--esa] [target...]
+usage: tools/build [target...]
+       tools/build --test [ctest option...]
 
-Configures build/ if it has no cache yet, builds the given targets (all without any) together with the
-targets of the chosen suites, and runs the suites only after a successful build.
+Configures build/ if it has no cache yet and builds the given targets, all without any.
 
-  --test                   run test_snake
-  --simulated-conformance  run the conformance runs in simulated time through ctest, in parallel
-  --real-time-conformance  run the conformance runs in real time through ctest, one at a time, on a machine
-                           that is otherwise idle; needs -DSNAKE_BUILD_WEBSOCKET=ON, which a new build/ gets
-  --esa                    run the ESA model's unittests
+  --test  build everything, then run the tests through ctest, in parallel; the options after it go to ctest:
+            -R <regex>    only the tests whose name matches
+            -L <label>    only the tests with the label
+            -LE <label>   all but the tests with the label
+          Labels: simulated_conformance (slow), real_time_conformance, esa_model.
+          The real-time conformance runs need an otherwise idle machine and -DSNAKE_BUILD_WEBSOCKET=ON, so they run
+          only with -L real_time_conformance.
 EOF
 }
 
@@ -24,27 +26,22 @@ log_file="$build_dir/last-build.log"
 excerpt_lines=30
 jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
 
-run_test=false
-run_simulated_conformance=false
-run_real_time_conformance=false
-run_esa=false
+run_tests=false
 targets=()
-for arg in "$@"; do
-  case "$arg" in
-    --test) run_test=true ;;
-    --simulated-conformance) run_simulated_conformance=true ;;
-    --real-time-conformance) run_real_time_conformance=true ;;
-    --esa) run_esa=true ;;
+ctest_options=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --test) run_tests=true; shift; ctest_options=("$@"); break ;;
     -h | --help) usage; exit 0 ;;
-    -*) echo "unknown option: $arg" >&2; usage >&2; exit 2 ;;
-    *) targets+=("$arg") ;;
+    -*) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *) targets+=("$1"); shift ;;
   esac
 done
-# Without explicit targets everything is built, which includes the suites' targets
-if [ ${#targets[@]} -gt 0 ]; then
-  $run_test && targets+=(test_snake)
-  $run_simulated_conformance && targets+=(test_orbital_conformance)
-  $run_real_time_conformance && targets+=(test_orbital_real_time)
+# ctest ignores a word that is no option, so a target right after --test would run every test
+if [[ ${ctest_options[0]:-} == [!-]* ]]; then targets+=("${ctest_options[0]}"); fi
+if $run_tests && [ ${#targets[@]} -gt 0 ]; then
+  echo "--test builds everything, so that no test runs on an old binary; leave out: ${targets[*]}" >&2
+  exit 2
 fi
 
 # The commit the build is from, +dirty if tracked files differ from it; untracked files don't count
@@ -58,11 +55,6 @@ cached_source_dir() {
   sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build_dir/CMakeCache.txt"
 }
 
-websocket_configured() {
-  # The values CMake takes as true, in any case; cmake keeps the value as it was given
-  grep -q -i -E '^SNAKE_BUILD_WEBSOCKET:BOOL=(ON|TRUE|YES|Y|1)$' "$build_dir/CMakeCache.txt"
-}
-
 configure_if_needed() {
   if [ -f "$build_dir/CMakeCache.txt" ]; then
     local cached
@@ -74,9 +66,7 @@ configure_if_needed() {
     return 0
   fi
   echo "configuring build/" >&2
-  local options=(-DCMAKE_RULE_MESSAGES=OFF)
-  $run_real_time_conformance && options+=(-DSNAKE_BUILD_WEBSOCKET=ON)
-  if ! cmake -S "$repo_dir" -B "$build_dir" "${options[@]}" >>"$log_file" 2>&1; then
+  if ! cmake -S "$repo_dir" -B "$build_dir" -DCMAKE_RULE_MESSAGES=OFF >>"$log_file" 2>&1; then
     print_build_failure
     return 1
   fi
@@ -103,11 +93,6 @@ build() {
   mkdir -p "$build_dir"
   : >"$log_file"
   configure_if_needed || return 1
-  if $run_real_time_conformance && ! websocket_configured; then
-    echo "build FAILED: --real-time-conformance needs build/ configured with -DSNAKE_BUILD_WEBSOCKET=ON:" >&2
-    echo "  cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON" >&2
-    return 1
-  fi
   local target_args=()
   # Bash before 4.4, such as the 3.2 of macOS, fails on an empty array under set -u unless it is expanded so
   for target in ${targets[@]+"${targets[@]}"}; do target_args+=(--target "$target"); done
@@ -122,53 +107,38 @@ build() {
   echo "build OK $(source_stamp) ${built:-all}$warnings_note"
 }
 
-# Prints a suite's output, which GTEST_BRIEF keeps to its failures and summary
-run_test_snake() {
-  GTEST_BRIEF=1 "$build_dir/test_snake" | grep -v '^Running main() from '
+# Sets selection to the given ctest options, leaving out the real-time conformance runs unless -L names them.
+# ctest excludes only the tests that match every -LE, so the labels to exclude are joined into one.
+select_tests() {
+  local real_time=real_time_conformance excluded_labels="" real_time_named=false
+  selection=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -LE | --label-exclude) excluded_labels+="|${2:?$1 needs a label}"; shift 2 ;;
+      -L | --label-regex)
+        [[ ${2:?$1 needs a label} == *"$real_time"* ]] && real_time_named=true
+        selection+=("$1" "$2"); shift 2 ;;
+      *) selection+=("$1"); shift ;;
+    esac
+  done
+  $real_time_named || excluded_labels+="|$real_time"
+  if [ -n "$excluded_labels" ]; then selection+=(-LE "${excluded_labels#|}"); fi
 }
 
-# Prints the output of ctest on the tests of the label without the line of each passing test; finding no test fails
-run_labelled_tests() {
-  local label=$1
-  local noise='^ *Start +[0-9]+: |Passed +[0-9.]+ sec$|^Test project |^$'
-  noise+="|^Label Time Summary:|^$label += "
-  ctest --test-dir "$build_dir" -L "$label" -j "$jobs" --no-tests=error --output-on-failure 2>&1 |
-    grep -v -E "$noise"
-}
-
-run_esa_model_tests() {
-  local python="$repo_dir/tools/esa_model/.venv/bin/python"
-  if [ ! -x "$python" ]; then
-    echo "no virtual environment of the ESA model; create it as CLAUDE.md says under ESA model" >&2
-    return 1
-  fi
-  # Verbose, so that a skipped test says why; without the lines of each passing test, which are two for a test with a
-  # docstring: its name, then the docstring with the result
-  (cd "$repo_dir" && "$python" -m unittest discover -v tools/esa_model 2>&1) | awk '
-    /^test[A-Za-z0-9_]* \(.*\)$/ { held = $0; next }
-    / \.\.\. ok$/ { held = ""; next }
-    /^$/ { next }
-    { if (held != "") print held; held = ""; print }
-    END { if (held != "") print held }
-  '
-}
-
-# Runs one suite, passing it the arguments after its function, and says how it ended
-run_suite() {
-  local name=$1 suite_fn=$2
-  shift 2
-  if "$suite_fn" "$@"; then
-    echo "$name OK"
-  else
-    echo "$name FAILED"
-    return 1
-  fi
+# Prints ctest's output without the lines of each passing test; finding no test fails
+run_selected_tests() {
+  local noise='^ *Start +[0-9]+: |Passed +[0-9.]+ sec$|^Test project |^Running main\(\) from |^$'
+  noise+='|^Label Time Summary:|^[a-z_]+ += +[0-9.]+ sec'
+  GTEST_BRIEF=${GTEST_BRIEF:-1} ctest --test-dir "$build_dir" -j "$jobs" --no-tests=error --output-on-failure \
+    ${selection[@]+"${selection[@]}"} 2>&1 | grep -v -E "$noise"
 }
 
 build || exit 1
-failed=0
-$run_test && { run_suite test_snake run_test_snake || failed=1; }
-$run_simulated_conformance && { run_suite simulated_conformance run_labelled_tests simulated_conformance || failed=1; }
-$run_real_time_conformance && { run_suite real_time_conformance run_labelled_tests real_time_conformance || failed=1; }
-$run_esa && { run_suite esa_model run_esa_model_tests || failed=1; }
-exit $failed
+$run_tests || exit 0
+select_tests ${ctest_options[@]+"${ctest_options[@]}"}
+if run_selected_tests; then
+  echo "tests OK"
+else
+  echo "tests FAILED"
+  exit 1
+fi
