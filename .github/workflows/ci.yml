@@ -176,9 +176,9 @@ jobs:
     - name: Install clang and clang-tidy
       run: |
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
-        echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm-22.list
+        echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
         sudo apt-get update
-        sudo apt-get install -y clang-22 clang-tidy-22
+        sudo apt-get install -y clang-23 clang-tidy-23
 
     - name: Setup CMake
       uses: lukka/get-cmake@latest
@@ -186,7 +186,7 @@ jobs:
         cmakeVersion: 3.31.2
 
     - name: Configure CMake
-      run: cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON -DCMAKE_CXX_COMPILER=clang++-22
+      run: cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON -DCMAKE_CXX_COMPILER=clang++-23
 
     - name: Lint
       run: tools/lint
