@@ -12,7 +12,7 @@ bool isOpposite(Direction a, Direction b) {
 
 State tryAdd(State state, const PerPlayerSnakes& snakes, const DirectionCommand& cmd) {
   // Look up player's snake
-  auto snake_it = snakes.find(cmd.player);
+  const auto snake_it = snakes.find(cmd.player);
   if (snake_it == snakes.end()) {
     return state;  // Player not found, no change
   }

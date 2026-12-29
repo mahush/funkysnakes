@@ -39,7 +39,7 @@ std::optional<RejectionReason> rejectionOf(
   if (ended || order.round != round) {
     return RejectionReason::ROUND_ENDED;
   }
-  auto snake = snakes.find(order.player);
+  const auto snake = snakes.find(order.player);
   if (snake == snakes.end() || !snake_authority::alive(snake->second)) {
     return RejectionReason::SNAKE_DEAD;
   }
@@ -66,7 +66,7 @@ std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(Executin
 
   ArenaEvents events;
   std::optional<OrderNumber> interrupted;
-  auto older = executing.find(order.player);
+  const auto older = executing.find(order.player);
   if (older != executing.end()) {
     interrupted = older->second.id;
     events.emplace_back(OrderEnded{older->second.id, order.player, EndReason::INTERRUPTED, order.id});
@@ -146,7 +146,7 @@ std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
   ArenaEvents events;
   for (const FoodEaten& eaten : eating_events) {
     const PlayerId& player = eaten.player;
-    auto order = executing.find(player);
+    const auto order = executing.find(player);
     const std::optional<OrderNumber> during =
         order != executing.end() ? std::optional<OrderNumber>{order->second.id} : std::nullopt;
     events.emplace_back(FoodCollected{player, snake_authority::head(snakes.at(player)), during});
@@ -281,7 +281,7 @@ StepId lastCompletedStep(const State& state) { return state.step_; }
 StepId upcomingStep(const State& state) { return nextStep(state.step_); }
 
 std::optional<StepId> expectedCompletionStep(const State& state, const PlayerId& player) {
-  auto executing = state.executing_.find(player);
+  const auto executing = state.executing_.find(player);
   if (executing == state.executing_.end() || executing->second.remaining_route.empty()) {
     return std::nullopt;
   }
@@ -289,7 +289,7 @@ std::optional<StepId> expectedCompletionStep(const State& state, const PlayerId&
 }
 
 std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, const PlayerId& player, Point target) {
-  auto snake = state.snakes_.find(player);
+  const auto snake = state.snakes_.find(player);
   if (state.ended_ || snake == state.snakes_.end() || !snake_authority::alive(snake->second) ||
       !isOnBoard(target, state.board_)) {
     return std::nullopt;

@@ -150,7 +150,7 @@ int main() {
     }
   };
   const orbital_view::KeyHelp key_help = makeKeyHelp();
-  auto component = ftxui::CatchEvent(
+  const auto component = ftxui::CatchEvent(
       ftxui::Renderer([&] {
         return orbital_view::draw(
             orbital_frame::build(shared_screen.views(), orbital_handover_flashes::bonusesOf(flashes)), key_help);

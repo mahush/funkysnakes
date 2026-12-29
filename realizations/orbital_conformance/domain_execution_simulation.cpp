@@ -27,7 +27,7 @@ Observations simulateDomainExecution(const Inputs& inputs) {
 
   // Time passes up to each step's time in turn, so every step has its checkpoint
   milliseconds now{0};
-  auto elapse_until_fn = [&reference, &now](milliseconds until) {
+  const auto elapse_until_fn = [&reference, &now](milliseconds until) {
     while (now < until) {
       // The next multiple of the step interval; also past the time limit, where no step falls due any more
       const milliseconds next_step =

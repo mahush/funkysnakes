@@ -37,9 +37,9 @@ void InputActor::processInputs() {
 
     // Stage 2: If we got a key, interpret it in game context and apply effects
     if (maybe_key) {
-      auto quit = tryConvertKeyToQuit(*maybe_key);
-      auto pause = tryConvertKeyToPauseToggle(*maybe_key);
-      auto direction = tryConvertKeyToDirectionMsg(*maybe_key);
+      const auto quit = tryConvertKeyToQuit(*maybe_key);
+      const auto pause = tryConvertKeyToPauseToggle(*maybe_key);
+      const auto direction = tryConvertKeyToDirectionMsg(*maybe_key);
       applyEffects(direction, pause, quit);
     }
   }

@@ -128,7 +128,7 @@ class LinkServer::WebSockets {
         .max_payload(MAX_TEXT_BYTES)
         .onaccept([&server](const crow::request& request, void** userdata) {
           const char* player = request.url_params.get("player");
-          auto link = player != nullptr ? server.links_.find(player) : server.links_.end();
+          const auto link = player != nullptr ? server.links_.find(player) : server.links_.end();
           if (link == server.links_.end() || link->second->taken) {
             return false;
           }
@@ -174,7 +174,7 @@ class LinkServer::WebSockets {
         .max_payload(MAX_TEXT_BYTES)
         .onaccept([&server](const crow::request& request, void** userdata) {
           const char* player = request.url_params.get("player");
-          auto clock_connection =
+          const auto clock_connection =
               player != nullptr ? server.clock_connections_.find(player) : server.clock_connections_.end();
           if (clock_connection == server.clock_connections_.end() || clock_connection->second->taken) {
             return false;

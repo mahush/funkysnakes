@@ -107,10 +107,11 @@ std::map<PlayerId, round_authority::HandoverOutlook> outlooksOf(const State& sta
   for (const PlayerId& player : players) {
     round_authority::OutlookContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
-    if (auto completion = completions.find(player); completion != completions.end()) {
+    if (const auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
     }
-    if (auto selection = state.selections.selections.find(player); selection != state.selections.selections.end()) {
+    if (const auto selection = state.selections.selections.find(player);
+        selection != state.selections.selections.end()) {
       context.selected_at = selection->second.submitted_at;
       context.selection_replaced = selection->second.replaced.has_value();
     }
@@ -290,7 +291,7 @@ std::map<PlayerId, round_authority::HandoverOutlook> toldOutlooks(
     const placement_link::HostToPhoneByPlayer& phones,
     std::map<PlayerId, round_authority::HandoverOutlook> told) {
   for (const auto& [player, phone] : phones) {
-    auto view = observations.outlooks.find(player);
+    const auto view = observations.outlooks.find(player);
     if (view == observations.outlooks.end()) {
       continue;
     }
@@ -298,7 +299,7 @@ std::map<PlayerId, round_authority::HandoverOutlook> toldOutlooks(
       told[player] = view->second.outlook;  // Told with the start
       continue;
     }
-    auto last = told.find(player);
+    const auto last = told.find(player);
     if (last == told.end() || last->second != view->second.outlook) {
       phone.get().handoverOutlookUpdated(view->second);
       told[player] = view->second.outlook;
@@ -357,7 +358,7 @@ void deliver(const Observations& observations,
   for (const auto& [player, phone] : phones) {
     if (observations.started) {
       placement_link::GameStarted started = *observations.started;
-      if (auto outlook = observations.outlooks.find(player); outlook != observations.outlooks.end()) {
+      if (const auto outlook = observations.outlooks.find(player); outlook != observations.outlooks.end()) {
         started.outlook = outlook->second;
       }
       started.food_view = observations.food_views.back();

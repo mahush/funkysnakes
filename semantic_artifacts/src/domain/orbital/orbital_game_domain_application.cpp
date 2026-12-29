@@ -90,10 +90,10 @@ std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const Stat
   for (const PlayerId& player : players) {
     round_authority::OutlookContext context{
         arena_authority::lastCompletedStep(*state.arena), std::nullopt, std::nullopt, false, false};
-    if (auto completion = completions.find(player); completion != completions.end()) {
+    if (const auto completion = completions.find(player); completion != completions.end()) {
       context.expected_completion = completion->second;
     }
-    if (auto selection = selections.selections.find(player); selection != selections.selections.end()) {
+    if (const auto selection = selections.selections.find(player); selection != selections.selections.end()) {
       context.selected_at = selection->second.submitted_at;
       context.selection_replaced = selection->second.replaced.has_value();
     }
@@ -124,7 +124,7 @@ std::vector<game_boundary::SelectionView> selectionViewsOf(const State& state,
   std::vector<game_boundary::SelectionView> views;
   for (const PlayerId& player : players) {
     std::optional<order_selection_authority::Selection> selection;
-    if (auto selected = selections.selections.find(player); selected != selections.selections.end()) {
+    if (const auto selected = selections.selections.find(player); selected != selections.selections.end()) {
       selection = selected->second;
     }
     views.push_back(game_boundary::SelectionView{player,
@@ -343,7 +343,7 @@ void DomainApplication::requireSidesOfExactlyPlayersOf(const StartLayout& layout
 
 void DomainApplication::reportChangedSelectionViews(const std::vector<game_boundary::SelectionView>& views) {
   for (const game_boundary::SelectionView& view : views) {
-    auto last = reported_selection_views_.find(view.player);
+    const auto last = reported_selection_views_.find(view.player);
     if (last == reported_selection_views_.end() || !(last->second.selection == view.selection) ||
         last->second.opportunity_of_submission != view.opportunity_of_submission) {
       players_.at(view.player).get().selectionViewUpdated(view);
@@ -354,7 +354,7 @@ void DomainApplication::reportChangedSelectionViews(const std::vector<game_bound
 
 void DomainApplication::reportChangedOutlooks(const std::vector<game_boundary::HandoverOutlookView>& views) {
   for (const game_boundary::HandoverOutlookView& view : views) {
-    auto last = reported_outlooks_.find(view.player);
+    const auto last = reported_outlooks_.find(view.player);
     if (last == reported_outlooks_.end() || last->second != view.outlook) {
       players_.at(view.player).get().handoverOutlookUpdated(view);
       reported_outlooks_[view.player] = view.outlook;  // Only once its report returned

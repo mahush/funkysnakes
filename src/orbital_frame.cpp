@@ -96,14 +96,14 @@ CellGrid buildCells(const Views& views) {
 
 PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
   PlayerPanel panel;
-  if (auto score = views.game.players.find(player); score != views.game.players.end()) {
+  if (const auto score = views.game.players.find(player); score != views.game.players.end()) {
     panel.banked = score->second.banked;
     panel.held = score->second.held;
     panel.chain = score->second.chain_length;
     panel.next_handover = score->second.next_handover_bonus;
   }
   panel.alive = snake_authority::alive(views.arena.snakes.at(player));
-  if (auto executing = views.arena.executing.find(player); executing != views.arena.executing.end()) {
+  if (const auto executing = views.arena.executing.find(player); executing != views.arena.executing.end()) {
     panel.executing_target = executing->second.target;
   }
   for (const OrderTransmitted& transmitted : views.transmitted) {
@@ -111,7 +111,7 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
       panel.transmitted_target = transmitted.target;
     }
   }
-  if (auto selection = views.selections.selections.find(player); selection != views.selections.selections.end()) {
+  if (const auto selection = views.selections.selections.find(player); selection != views.selections.selections.end()) {
     panel.selected_target = selection->second.order.target;
   }
   return panel;
@@ -176,10 +176,10 @@ Frame build(const Views& views, const std::map<PlayerId, int>& flashing_bonuses)
   }
   for (const auto& [player, snake] : views.arena.snakes) {
     frame.players[player] = buildPanel(views, player);
-    if (auto outlook = views.handover_outlooks.find(player); outlook != views.handover_outlooks.end()) {
+    if (const auto outlook = views.handover_outlooks.find(player); outlook != views.handover_outlooks.end()) {
       frame.players[player].handover_outlook = outlook->second;
     }
-    if (auto flash = flashing_bonuses.find(player); flash != flashing_bonuses.end()) {
+    if (const auto flash = flashing_bonuses.find(player); flash != flashing_bonuses.end()) {
       frame.players[player].handover_flash = flash->second;
     }
   }

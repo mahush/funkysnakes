@@ -130,7 +130,7 @@ std::map<std::decay_t<std::invoke_result_t<TKeyFn, const TElement&>>, TElement> 
  */
 template <typename TKey, typename TValue>
 TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, const TValue& fallback) {
-  auto found = map.find(key);
+  const auto found = map.find(key);
   return found == map.end() ? std::move(fallback) : found->second;
 }
 
@@ -143,7 +143,7 @@ TValue valueOr(const std::map<TKey, TValue>& map, const TKey& key, const TValue&
  */
 template <typename TKey, typename TValue>
 std::optional<TValue> valueAt(const std::map<TKey, TValue>& map, const TKey& key) {
-  auto found = map.find(key);
+  const auto found = map.find(key);
   if (found == map.end()) {
     return std::nullopt;
   }
@@ -197,7 +197,7 @@ std::vector<std::pair<TOuterKey, TInnerKey>> nestedKeysOf(const std::map<TOuterK
  */
 template <typename TKey, typename TValue>
 std::pair<std::map<TKey, TValue>, std::optional<TValue>> takeEntry(std::map<TKey, TValue> map, const TKey& key) {
-  auto found = map.find(key);
+  const auto found = map.find(key);
   if (found == map.end()) {
     return {std::move(map), std::nullopt};
   }
@@ -219,7 +219,7 @@ std::pair<std::map<TKey, TValue>, std::optional<TValue>> takeEntry(std::map<TKey
 template <typename TOuterKey, typename TInnerKey, typename TValue>
 std::pair<std::map<TOuterKey, std::map<TInnerKey, TValue>>, std::optional<TValue>> takeEntry(
     std::map<TOuterKey, std::map<TInnerKey, TValue>> map, const TOuterKey& outer_key, const TInnerKey& inner_key) {
-  auto inner = map.find(outer_key);
+  const auto inner = map.find(outer_key);
   if (inner == map.end()) {
     return {std::move(map), std::nullopt};
   }
@@ -248,7 +248,7 @@ template <typename TKey, typename TValue>
 std::vector<TValue> changedValues(const std::map<TKey, TValue>& earlier, const std::map<TKey, TValue>& later) {
   std::vector<TValue> changed;
   for (const auto& [key, value] : later) {
-    auto found = earlier.find(key);
+    const auto found = earlier.find(key);
     if (found == earlier.end() || !(found->second == value)) {
       changed.push_back(value);
     }

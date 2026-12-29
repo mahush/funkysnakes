@@ -69,7 +69,7 @@ PerPlayerSnakes moveSnakes(PerPlayerSnakes snakes,
       continue;
     }
 
-    auto dir_it = consumed_directions.find(player_id);
+    const auto dir_it = consumed_directions.find(player_id);
     const Direction dir =
         (dir_it != consumed_directions.end()) ? dir_it->second : snake_authority::currentDirection(snake);
 
@@ -120,8 +120,8 @@ std::tuple<PerPlayerSnakes, CollisionEvents, std::vector<Point>> handleCollision
     return {snakes, events, dropped_segments};
   }
 
-  auto it1 = snakes.find(PLAYER_A);
-  auto it2 = snakes.find(PLAYER_B);
+  const auto it1 = snakes.find(PLAYER_A);
+  const auto it2 = snakes.find(PLAYER_B);
 
   if (it1 == snakes.end() || it2 == snakes.end()) {
     return {snakes, events, dropped_segments};
@@ -212,7 +212,7 @@ std::tuple<FoodPositions, std::vector<FoodEaten>> handleFoodEating(FoodPositions
       continue;
     }
 
-    auto it = std::find(food_positions.begin(), food_positions.end(), snake_authority::head(snake));
+    const auto it = std::find(food_positions.begin(), food_positions.end(), snake_authority::head(snake));
 
     if (it != food_positions.end()) {
       food_positions.erase(it);
