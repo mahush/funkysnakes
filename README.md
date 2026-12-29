@@ -235,9 +235,9 @@ emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSNAKE_BUILD_TESTS=
 cmake --build build/wasm --target orbital_phone
 
 # Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the WebAssembly phone):
-# serves the phone page from [--page <directory>] on [--port <port>] (8080) and shows the game in the terminal: before
-# it the page's address, then the board, the uplink and the players' panels as orbital_snake draws
-# them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
+# serves the phone page from [--page <directory>] at the address of the network interface --interface <name> on
+# [--port <port>] (8080) and shows the game in the terminal: before it the page's address, then the board, the uplink
+# and the players' panels as orbital_snake draws them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
 # (orbital_host.log), whose path it shows, the phones, the start and the conclusion, every step it ran 10 ms late or
 # more, and every 2 s how far each phone's reading of the host game clock is off, as the page's answers to its clock
 # probes show, and the WebSocket library's warnings. A start before both seats are taken is ignored. Esc or Ctrl-C
@@ -249,7 +249,8 @@ cmake --build build/wasm --target orbital_phone
 cmake --build build --target orbital_host
 cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
 (cd web/orbital_phone && npm ci && npm run build)  # its tests: npm run check && npm test
-./build/orbital_host --page web/orbital_phone
+./build/orbital_host  # lists the network interfaces
+./build/orbital_host --interface en0 --page web/orbital_phone  # lo0 or lo for this machine only
 ```
 
 What the levels of tests are for and how they build on each other: [tests/README.md](tests/README.md).
