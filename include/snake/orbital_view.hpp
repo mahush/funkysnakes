@@ -46,7 +46,7 @@ using KeyHelp = std::vector<KeyHelpEntry>;
 using QrModules = std::vector<std::vector<bool>>;
 
 /**
- * @brief What the screen shows before a game, while there is no frame to draw
+ * @brief What the screen shows in the lobby before the game starts, while there is no frame to draw
  */
 struct LobbyScreen {
   QrModules page_code;                     // Empty if there is no page to open
@@ -57,7 +57,7 @@ struct LobbyScreen {
 };
 
 /**
- * @brief Draw the screen before a game
+ * @brief Draw the screen of the lobby before the game starts
  *
  * @param lobby_screen What to show
  * @param key_help Key help below the notes, as a frame shows it
