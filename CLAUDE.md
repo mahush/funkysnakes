@@ -19,6 +19,10 @@ cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DCMAKE_CXX_COMPILER=g++-16
 the tests only on binaries it just built. The whole log is in `build/last-build.log`. The script decides how tests run,
 ctest and the labels in `CMakeLists.txt` decide which: `docs/decisions/test-runs-through-ctest.md`.
 
+**In Claude sessions a pipe fails if any command in it fails**, as `.claude/settings.json` sets `pipefail` for every
+Bash command; so `tools/build | tail` still tells a failed build. Two harmless cases fail a pipe, too: `grep` without a
+match (1), and a command that `head` cuts off (141).
+
 **Configure a new worktree before editing C++ code in it**, with `tools/build` or a configure by hand: clangd reads
 `build/compile_commands.json` of the tree it is in, and without one it takes the main checkout's and reports false
 errors on every file new in the worktree. Until a configure after adding it to `CMakeLists.txt`, a new file gets the
