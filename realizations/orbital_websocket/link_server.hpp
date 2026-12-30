@@ -168,8 +168,7 @@ class LinkServer {
   // Probe the clocks of the phones at every interval, until stopped
   void waitToProbeClocks();
 
-  // Probe the phone that a clock connection that opened belongs to; close the connection if there is none to probe
-  void attach(ClockConnection& clock_connection);
+  void probeJoinedPhoneOrClose(ClockConnection& clock_connection);
 
   // Send a probe on the clock connection of a link, if there is one and the probing has not ended
   void probe(Link& link);

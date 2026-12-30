@@ -217,7 +217,8 @@ class LinkServer::WebSockets {
         .onopen([&server](crow::websocket::connection& connection) {
           ClockConnection& clock_connection = clockConnectionOf(connection);
           clock_connection.socket.opened(connection);
-          asio::post(server.io_context_, [&server, &clock_connection] { server.attach(clock_connection); });
+          asio::post(server.io_context_,
+                     [&server, &clock_connection] { server.probeJoinedPhoneOrClose(clock_connection); });
         })
         .onmessage([&server](crow::websocket::connection& connection, const std::string& text, bool /* is_binary */) {
           // Read here, as the time the answer waits for the io_context's thread is no part of its way
@@ -402,7 +403,7 @@ void LinkServer::waitToProbeClocks() {
   });
 }
 
-void LinkServer::attach(ClockConnection& clock_connection) {
+void LinkServer::probeJoinedPhoneOrClose(ClockConnection& clock_connection) {
   const auto joined = joined_links_.find(clock_connection.player);
   if (joined == joined_links_.end() || joined->second->clock_connection != nullptr) {
     clock_connection.socket.close("no phone to probe", crow::websocket::CloseStatusCode::PolicyViolated);
