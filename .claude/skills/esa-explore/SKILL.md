@@ -1,6 +1,6 @@
 ---
 name: esa-explore
-description: Answer what a product does, and find where that is decided, through the owners of an ESA (Executable Semantic Architecture) codebase instead of broad search. Use first for any behavioral question - how, when or why something happens in the game, what a rule is, which component decides it, where a behavior would change - in a repo with semantic artifacts (Domain Authorities, Policies, a Domain Application), such as funkysnakes' Orbital Orders and classic snake. Read-only; not for designing, reviewing or classifying changes.
+description: Answer what a product does, and find where that is decided, through the owners of an ESA (Executable Semantic Architecture) codebase instead of broad search. Use first for any behavioral question, also one that comes up while planning, changing or reviewing code - how, when or why something happens in the game, what a rule is, which component decides it, where a behavior would change - in a repo with semantic artifacts (Domain Authorities, Policies, a Domain Application), such as funkysnakes' Orbital Orders and classic snake. Read-only: it answers the question; the design, review or classification itself follows other skills.
 ---
 
 # ESA Explore
