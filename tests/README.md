@@ -36,7 +36,7 @@ realization to compare.
 | `test_orbital_conformance` | Conformance in simulated time, labelled `simulated_conformance` | always | `tools/build --test -L simulated_conformance` |
 | `test_orbital_websocket` | Platform tests over sockets of this machine: the WebSocket host and its page, the test phone, the link client | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --test -LE simulated_conformance`, with the other fast tests |
 | `test_orbital_real_time` | Conformance in real time, labelled `real_time_conformance`; one test at a time, on an otherwise idle machine | with `-DSNAKE_BUILD_WEBSOCKET=ON` | `tools/build --test -L real_time_conformance` |
-| `test_orbital_json_phone` | The phone as WebAssembly, with the tests of its JavaScript bindings, in Node | in `build/wasm`, by the WebAssembly command of the [README](../README.md#build-and-run) with tests on | `ctest --test-dir build/wasm` |
+| `test_orbital_json_phone` | The phone as WebAssembly, with the tests of its JavaScript bindings, in Node | in `build/wasm`: `tools/build --phone-page`, then `cmake --build build/wasm --target test_orbital_json_phone` | `ctest --test-dir build/wasm` |
 | `npm test` in `web/orbital_phone` | The phone page, on its TypeScript as it is | after `npm ci` there | `npm test`, and `npm run check` for the types |
 
 `tools/build --test` runs every executable of `build/` but the real-time runs, and the ESA model's unittests, labelled

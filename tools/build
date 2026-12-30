@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/ and runs tests through ctest, printing only results and failures.
+# Builds build/ and runs its tests through ctest, or builds the phone page, printing only results and failures.
 # The whole build log goes to build/last-build.log.
 set -uo pipefail
 
@@ -7,6 +7,7 @@ usage() {
   cat <<'EOF'
 usage: tools/build [target...]
        tools/build --test [ctest option...]
+       tools/build --phone-page
 
 Configures build/ if it has no cache yet and builds the given targets, all without any.
 
@@ -17,21 +18,29 @@ Configures build/ if it has no cache yet and builds the given targets, all witho
           Labels: simulated_conformance (slow), real_time_conformance, esa_model.
           The real-time conformance runs need an otherwise idle machine and -DSNAKE_BUILD_WEBSOCKET=ON, so they run
           only with -L real_time_conformance.
+
+  --phone-page  build what orbital_host serves from web/orbital_phone, and nothing else: the phone as a WebAssembly
+                module, built in build/wasm and copied there, and the page's JavaScript; needs Emscripten, Node.js
+                and npm
 EOF
 }
 
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 build_dir="$repo_dir/build"
+wasm_build_dir="$build_dir/wasm"
+phone_page_dir="$repo_dir/web/orbital_phone"
 log_file="$build_dir/last-build.log"
 excerpt_lines=30
 jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
 
 run_tests=false
+phone_page=false
 targets=()
 ctest_options=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) run_tests=true; shift; ctest_options=("$@"); break ;;
+    --phone-page) phone_page=true; shift ;;
     -h | --help) usage; exit 0 ;;
     -*) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
     *) targets+=("$1"); shift ;;
@@ -41,6 +50,11 @@ done
 if [[ ${ctest_options[0]:-} == [!-]* ]]; then targets+=("${ctest_options[0]}"); fi
 if $run_tests && [ ${#targets[@]} -gt 0 ]; then
   echo "--test builds everything, so that no test runs on an old binary; leave out: ${targets[*]}" >&2
+  exit 2
+fi
+
+if $phone_page && { $run_tests || [ ${#targets[@]} -gt 0 ]; }; then
+  echo "--phone-page can't be combined with targets or --test" >&2
   exit 2
 fi
 
@@ -75,7 +89,7 @@ configure_if_needed() {
 # Prints the first error with up to excerpt_lines lines of context, ending at make's first failure line
 print_build_failure() {
   local error_pattern first_error
-  error_pattern='error:|error [A-Z][0-9]+|CMake Error|Undefined symbols|undefined reference'
+  error_pattern='error:|error [A-Z]+[0-9]+|npm error|CMake Error|Undefined symbols|undefined reference'
   error_pattern+='|ld: (error|symbol|library|framework|cannot)'
   first_error=$(grep -n -m1 -E "$error_pattern" "$log_file" | cut -d: -f1)
   if [ -n "$first_error" ]; then
@@ -107,6 +121,27 @@ build() {
   echo "build OK $(source_stamp) ${built:-all}$warnings_note"
 }
 
+# Compiles the page and copies the module last, so that a failed build leaves the previous page in place, both parts of
+# it. Configures every time, as a build/wasm configured without tests would keep them off; the dependencies stay as
+# downloaded, so that this needs no network and does not move one that follows a branch.
+phone_page_steps() {
+  emcmake cmake -S "$repo_dir" -B "$wasm_build_dir" -DCMAKE_RULE_MESSAGES=OFF -DCMAKE_BUILD_TYPE=Release \
+    -DSNAKE_BUILD_TESTS=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON &&
+    cmake --build "$wasm_build_dir" --parallel "$jobs" --target orbital_phone &&
+    npm --prefix "$phone_page_dir" ci --prefer-offline --no-audit --no-fund &&
+    npm --prefix "$phone_page_dir" run build &&
+    cp "$wasm_build_dir/orbital_phone.mjs" "$wasm_build_dir/orbital_phone.wasm" "$phone_page_dir/"
+}
+
+build_phone_page() {
+  mkdir -p "$build_dir"
+  if ! phone_page_steps >"$log_file" 2>&1; then
+    print_build_failure
+    return 1
+  fi
+  echo "build OK $(source_stamp) phone page"
+}
+
 # Sets selection to the given ctest options, leaving out the real-time conformance runs unless -L names them.
 # ctest excludes only the tests that match every -LE, so the labels to exclude are joined into one.
 select_tests() {
@@ -133,6 +168,10 @@ run_selected_tests() {
     ${selection[@]+"${selection[@]}"} 2>&1 | grep -v -E "$noise"
 }
 
+if $phone_page; then
+  build_phone_page
+  exit
+fi
 build || exit 1
 $run_tests || exit 0
 select_tests ${ctest_options[@]+"${ctest_options[@]}"}

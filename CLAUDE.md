@@ -9,6 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tools/build                  # Build everything in parallel
 tools/build orbital_snake    # Build only the given targets
 tools/build --test           # Build everything, then run the tests; see Testing
+tools/build --phone-page     # Build only the page orbital_host serves, with the WebAssembly phone
 
 # Configure by hand for other options, then build with tools/build
 cmake -S . -B build -DCMAKE_RULE_MESSAGES=OFF -DSNAKE_BUILD_WEBSOCKET=ON
@@ -67,10 +68,13 @@ GTEST_BRIEF=0 ./build/test_snake --gtest_filter='TestName.*'
   `tools/build --test -L real_time_conformance` and nothing else running: a busy machine makes the games late, which fails the
   test. It prints how late they were.
 - `test_orbital_json_phone` runs the JSON phone's tests as WebAssembly in Node, beside the tests of its JavaScript
-  bindings; CI runs them. Build it with the WebAssembly command of the README, with tests on, when a change touches
-  `realizations/orbital_websocket/json_phone*` or the phone composition, and run `ctest --test-dir build/wasm`.
+  bindings; CI runs them. When a change touches `realizations/orbital_websocket/json_phone*` or the phone composition,
+  run `tools/build --phone-page`, `cmake --build build/wasm --target test_orbital_json_phone` and
+  `ctest --test-dir build/wasm`.
 - The phone page's tests run in Node, on its TypeScript as it is: `npm test` in `web/orbital_phone` (after `npm ci`),
   with `npm run check` for the types. Run them when a change touches `web/orbital_phone/`.
+- Run `tools/build --phone-page` before opening the phone page in a browser: `orbital_host` serves the page and the
+  WebAssembly phone as they were last built.
 - Claude sessions get `GTEST_BRIEF=1` from `.claude/settings.json`: an executable run directly prints the summary and
   failures only. If it stops without a failure report, run it through `tools/build --test`, which names a crashed test.
 
