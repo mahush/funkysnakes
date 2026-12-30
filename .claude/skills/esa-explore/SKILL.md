@@ -46,9 +46,10 @@ before step 1 unless it is already in context.
    boundary; for time and randomness, the execution interface.
 7. **Platform, only as needed.** For questions of realization, read the platform owners and the realization's
    declared contracts. The domain owners stay primary.
-8. **Affected neighbours, when the question asks where a behavior would change.** Name the owners that depend on the
-   deciding owner (the reverse dependency query). Weighing what a change would do to them is change work, not
-   exploration (see Failure handling).
+8. **Affected neighbours, when the question asks where a behavior would change or where a change would reach.** Name
+   the owners that depend on the deciding owner (the reverse dependency query). Then search the whole repository for
+   uses of its types and constants: outside the semantic artifacts, the query names only the files that call its
+   functions. Weighing what a change would do to them is change work, not exploration (see Failure handling).
 9. **Stop** when every part of the answer rests on an owner's statement or contract.
 
 ## Do not
@@ -67,7 +68,7 @@ before step 1 unless it is already in context.
 2. **Owners:** a table of owner (kind, domain or platform), what it decides for this question, and `file:line`.
 3. **Connections:** how the owners relate (e.g. applies, composes, nests, references), the facts passed between
    them and, where it matters, the declared sequence with its composition sites.
-4. **Affected neighbours:** only when the question asks where a behavior would change (step 8).
+4. **Affected neighbours:** only when step 8 applies.
 5. **Open:** unresolved decisions, stale names mapped to owners, suspected leaks, anything not verified. Suspected
    leaks include a plain reference between two Authorities, which may couple peers, and code on the path that belongs
    to no semantic artifact.
