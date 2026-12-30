@@ -111,9 +111,10 @@ tools/build --test -L esa_model  # its tests (fast), skipped without the virtual
   | the owner of a concern | `semantic-artifacts`, then `context` |
   | the case that shows a behavior | `tests <semantic-artifact>` |
   | the function that decides | `calltree <semantic-artifact or function>`, one level at a time |
-  | who a change to an owner may affect | `deps <semantic-artifact> --reverse`, realizations and front ends included; grep for uses of its types |
+  | who a change to an owner may affect | first `deps <semantic-artifact> --reverse`, which shows how the owners relate and who calls its functions; then grep the whole repository for its types and constants, which it misses outside the semantic artifacts |
 
-- Read directly instead: a small policy, and the code you change or review. Uses of a type or field: grep or LSP.
+- Read directly instead: a small policy, and the code you change or review. Uses of a type or field: grep or LSP, for
+  one of a semantic artifact after its `deps --reverse`.
 - Details and limits: `tools/esa_model/README.md`.
 - Run its tests when a change touches `tools/esa_model/` or an `@esa role` declaration.
 
