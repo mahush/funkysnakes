@@ -187,20 +187,21 @@ ftxui::Element emptyBoard() {
   return board("Orbital Orders", CellGrid(BOARD.height, std::vector<Cell>(BOARD.width)), borderColor());
 }
 
-// A QR code, two rows of modules per line of text, so that a module looks square. Always black on white, whatever the
-// terminal's colours: many scanners read no light code on a dark ground.
+// A QR code, one row of modules per line of text and two columns per module, so that a module looks square. Drawn from
+// background colour only: a terminal fills a cell's background exactly, but may draw a half block such as '▀' short of
+// half the cell, which cuts the modules apart so that a camera reads no code (Terminal.app). Always black on white,
+// whatever the terminal's colours: many scanners read no light code on a dark ground.
 ftxui::Element qrCode(const QrModules& modules) {
   const auto color_of_module = [](bool dark) {
     return dark ? ftxui::Color::RGB(0, 0, 0) : ftxui::Color::RGB(255, 255, 255);
   };
   std::vector<ftxui::Element> lines;
-  for (std::size_t row = 0; row < modules.size(); row += 2) {
+  lines.reserve(modules.size());
+  for (const std::vector<bool>& row : modules) {
     std::vector<ftxui::Element> line;
-    line.reserve(modules[row].size());
-    for (std::size_t column = 0; column < modules[row].size(); ++column) {
-      const bool lower_dark = row + 1 < modules.size() && modules[row + 1][column];
-      line.push_back(ftxui::text("▀") | ftxui::color(color_of_module(modules[row][column])) |
-                     ftxui::bgcolor(color_of_module(lower_dark)));
+    line.reserve(row.size());
+    for (const bool dark : row) {
+      line.push_back(ftxui::text("  ") | ftxui::bgcolor(color_of_module(dark)));
     }
     lines.push_back(ftxui::hbox(std::move(line)));
   }
