@@ -51,6 +51,8 @@ before step 1 unless it is already in context.
    uses of its types and constants: outside the semantic artifacts, the query names only the files that call its
    functions. Weighing what a change would do to them is change work, not exploration (see Failure handling).
 9. **Stop** when every part of the answer rests on an owner's statement or contract.
+10. **Reflect.** After the owner report, write one line in your visible text, from what happened in this run:
+    `REFLECT esa-explore | settled by: <the step or query that gave the answer, or none> | wasted: <steps or reads that added nothing, or none> | worked around: <where you left the procedure, and why, or none> | would have helped: <one concrete change to the skill, navigation or model, or none>`
 
 ## Do not
 
