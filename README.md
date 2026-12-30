@@ -230,11 +230,12 @@ cmake --build build --target test_orbital_websocket test_orbital_real_time
 ./build/test_orbital_websocket
 ./build/test_orbital_real_time
 
-# Build the Orbital Orders phone as a WebAssembly module for the browser (optional, needs Emscripten)
-emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release -DSNAKE_BUILD_TESTS=OFF
-cmake --build build/wasm --target orbital_phone
+# Build the page for the phones: the Orbital Orders phone as a WebAssembly module for the browser and the page's
+# TypeScript around it (optional, needs Emscripten, Node.js and npm). Run it after each change to either, as the host
+# serves whatever was built last.
+tools/build --phone-page
 
-# Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the WebAssembly phone):
+# Host one Orbital Orders game for phones on the LAN (needs -DSNAKE_BUILD_WEBSOCKET=ON and the page for the phones):
 # serves the phone page from [--page <directory>] at the address of the network interface --interface <name> on
 # [--port <port>] (8080) and shows the game in the terminal: before it the page's address as a QR code and who has joined, then the board, the uplink
 # and the players' panels as orbital_snake draws them, and after the conclusion the final board until Esc; no key controls the game. It logs to [--log <file>]
@@ -245,10 +246,7 @@ cmake --build build/wasm --target orbital_phone
 # Follow the log with tail -f orbital_host.log in another terminal. On the page in web/orbital_phone a player joins as
 # Player A or Player B, starts the game and orders food by the id the shared screen shows; it shows what happens on the
 # link as text, and downloads the player's recorded inputs.
-# Its TypeScript is compiled with tsc (needs Node.js and npm).
 cmake --build build --target orbital_host
-cp build/wasm/orbital_phone.mjs build/wasm/orbital_phone.wasm web/orbital_phone/
-(cd web/orbital_phone && npm ci && npm run build)  # its tests: npm run check && npm test
 ./build/orbital_host  # lists the network interfaces
 ./build/orbital_host --interface en0 --page web/orbital_phone  # lo0 or lo for this machine only
 ```

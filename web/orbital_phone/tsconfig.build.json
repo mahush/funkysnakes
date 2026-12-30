@@ -3,6 +3,7 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "js",
+    "noEmitOnError": true,
     "types": []
   },
   "include": ["src"]
