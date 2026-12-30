@@ -224,7 +224,7 @@ tools/build --test
 
 # Test the parts of the WebSocket realization over sockets of this machine, then play Orbital Orders games over
 # WebSocket in real time, a host and two test phones on this machine, and compare them with the Domain Application
-# (about 20 s; optional, as it downloads three more libraries)
+# (about 20 s; optional, as it downloads more libraries)
 cmake -S . -B build -DSNAKE_BUILD_WEBSOCKET=ON
 cmake --build build --target test_orbital_websocket test_orbital_real_time
 ./build/test_orbital_websocket

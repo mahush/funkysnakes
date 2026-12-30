@@ -201,7 +201,7 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(orbital_real_time PUBLIC platform_orbital asio PRIVATE snake_compile_options)
 endif()
 
-# Optional: the WebSocket realization, which needs three more libraries, and its test in real time
+# Optional: the WebSocket realization, which needs more libraries, and its test in real time
 option(SNAKE_BUILD_WEBSOCKET "Build the WebSocket realization of Orbital Orders with its tests" OFF)
 if(SNAKE_BUILD_WEBSOCKET)
   # Only the headers of Crow are used, as its own CMake project looks for an installed Asio. The empty SOURCE_SUBDIR
