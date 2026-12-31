@@ -23,7 +23,6 @@ Order orderOf(const OrderTransmitted& transmitted) {
   return Order{transmitted.round, transmitted.order, transmitted.player, transmitted.target};
 }
 
-// A fact takes effect only while the round runs
 std::optional<Rejection> rejectionIfAny(bool started, bool concluded) {
   if (!started) {
     return Rejection::ROUND_NOT_STARTED;
