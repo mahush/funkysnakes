@@ -64,7 +64,7 @@ auto viewedOutcome(const Views& views) {
                          targets,
                          views.arena.step,
                          views.selections.selections,
-                         views.transmitted,
+                         views.transmitted_waiting,
                          points,
                          views.game.steps_to_time_limit);
 }
@@ -1433,7 +1433,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsStepAndOpportunityThatSendsSelection
 
   // Then: A's view holds from step 1, with the opportunity in step 21 and 200 ms steps
   ASSERT_TRUE(player_a_.selection_view.has_value());
-  EXPECT_EQ(player_a_.selection_view->step, StepId{1});
+  EXPECT_EQ(player_a_.selection_view->holds_since, StepId{1});
   EXPECT_EQ(player_a_.selection_view->opportunity_of_submission, StepId{21});
   EXPECT_EQ(player_a_.selection_view->step_interval, milliseconds{200});
 }

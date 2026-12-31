@@ -231,13 +231,14 @@ std::string describe(const game_boundary::SelectionView& view) {
                 " in step " + stepText(view.selection->submitted_at) + " replacing " +
                 optionalOrderText(view.selection->replaced);
   }
-  return "selection view of " + view.player + " after step " + stepText(view.step) + ": " + selection +
+  return "selection view of " + view.player + " after step " + stepText(view.holds_since) + ": " + selection +
          ", opportunity in step " + stepText(view.opportunity_of_submission) + ", steps of " +
          std::to_string(view.step_interval.count()) + "ms";
 }
 
 std::string describe(const game_boundary::HandoverOutlookView& view) {
-  return "handover outlook of " + view.player + " from step " + stepText(view.step) + ": " + describe(view.outlook);
+  return "handover outlook of " + view.player + " from step " + stepText(view.holds_since) + ": " +
+         describe(view.outlook);
 }
 
 std::string describe(const game_boundary::FoodView& view) {

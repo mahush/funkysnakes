@@ -226,7 +226,7 @@ StepId firstSettledCheckpointWithHandoverOutlookOfA(const Observations& observat
 // The first view of A's selection that was settled and shows a selection
 ShownSelectionView& firstSettledSelectionOfA(Observations& observations) {
   for (ShownSelectionView& shown : observations.phones.at(PLAYER_A).selection_views) {
-    if (settled(shown.view.step, observations) && shown.view.selection) {
+    if (settled(shown.view.holds_since, observations) && shown.view.selection) {
       return shown;
     }
   }
@@ -244,8 +244,8 @@ std::string numberOfSelectionViewOfA(const Observations& observations, const Sho
 game_boundary::HandoverOutlookView& firstSettledChangedOutlookOfA(Observations& observations) {
   std::vector<game_boundary::HandoverOutlookView>& outlooks = observations.phones.at(PLAYER_A).outlooks;
   for (std::size_t i = 1; i < outlooks.size(); ++i) {
-    const bool last_of_step = i + 1 == outlooks.size() || outlooks[i + 1].step != outlooks[i].step;
-    if (last_of_step && settled(outlooks[i].step, observations)) {
+    const bool last_of_step = i + 1 == outlooks.size() || outlooks[i + 1].holds_since != outlooks[i].holds_since;
+    if (last_of_step && settled(outlooks[i].holds_since, observations)) {
       return outlooks[i];
     }
   }
@@ -986,8 +986,8 @@ TEST(OrbitalConformanceRuns, ReportsWaitingTransmissionsOfPlayerInOtherOrderAsDi
   const OrderTransmitted earlier = transmissionRecordsOf(reference.phones.at(PLAYER_A).records).front();
   OrderTransmitted later = earlier;
   later.order = OrderNumber{earlier.order.value + 1};
-  reference.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted = {earlier, later};
-  realization.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted = {later, earlier};
+  reference.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted_waiting = {earlier, later};
+  realization.shared_screen.checkpoints.at(earlier.transmitted_at).views.transmitted_waiting = {later, earlier};
 
   // When: the runs are compared
   const Comparison comparison = compare(reference, realization);
@@ -1105,9 +1105,9 @@ TEST(OrbitalConformanceRuns, IgnoresOtherSelectionInUnsettledSelectionView) {
   Observations realization = playInPlatformApplication(inputs, Timing{});
   ShownSelectionView& shown = firstSettledSelectionOfA(realization);
   shown.view.selection.reset();
-  realization.shared_screen.checkpoints.at(shown.view.step).records_before =
+  realization.shared_screen.checkpoints.at(shown.view.holds_since).records_before =
       realization.shared_screen.records.size();  // Also later steps' records before the views
-  ASSERT_FALSE(settled(shown.view.step, realization));
+  ASSERT_FALSE(settled(shown.view.holds_since, realization));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1123,9 +1123,9 @@ TEST(OrbitalConformanceRuns, ReportsOtherOpportunityInUnsettledSelectionViewAsDi
   Observations realization = playInPlatformApplication(inputs, Timing{});
   ShownSelectionView& shown = firstSettledSelectionOfA(realization);
   shown.view.opportunity_of_submission = StepId{shown.view.opportunity_of_submission.value + 1};
-  realization.shared_screen.checkpoints.at(shown.view.step).records_before =
+  realization.shared_screen.checkpoints.at(shown.view.holds_since).records_before =
       realization.shared_screen.records.size();  // Also later steps' records before the views
-  ASSERT_FALSE(settled(shown.view.step, realization));
+  ASSERT_FALSE(settled(shown.view.holds_since, realization));
   const std::string number = numberOfSelectionViewOfA(realization, shown);
 
   // When: it is compared with the Domain Application's run
@@ -1142,7 +1142,7 @@ TEST(OrbitalConformanceRuns, ReportsSelectionViewOfOtherStepAsDivergence) {
   const Inputs inputs = makeHandoverChain(3);
   Observations realization = playInPlatformApplication(inputs, Timing{});
   ShownSelectionView& shown = firstSettledSelectionOfA(realization);
-  shown.view.step = StepId{shown.view.step.value + 1};
+  shown.view.holds_since = StepId{shown.view.holds_since.value + 1};
   const std::string number = numberOfSelectionViewOfA(realization, shown);
 
   // When: it is compared with the Domain Application's run
@@ -1210,7 +1210,7 @@ TEST(OrbitalConformanceRuns, ReportsOtherHandoverOutlookAsDivergence) {
   Observations realization = playInPlatformApplication(inputs, Timing{});
   game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
   view.outlook = makeOtherOutlook(view.outlook);
-  const StepId step = view.step;
+  const StepId step = view.holds_since;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1229,7 +1229,7 @@ TEST(OrbitalConformanceRuns, ReportsOutlookOfOtherPlayerAsDivergence) {
   Observations realization = playInPlatformApplication(inputs, Timing{});
   game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
   view.player = PLAYER_B;
-  const StepId step = view.step;
+  const StepId step = view.holds_since;
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
@@ -1264,9 +1264,9 @@ TEST(OrbitalConformanceRuns, IgnoresOtherHandoverOutlookAtUnsettledStep) {
   Observations realization = playInPlatformApplication(inputs, Timing{});
   game_boundary::HandoverOutlookView& view = firstSettledChangedOutlookOfA(realization);
   view.outlook = makeOtherOutlook(view.outlook);
-  realization.shared_screen.checkpoints.at(view.step).records_before =
+  realization.shared_screen.checkpoints.at(view.holds_since).records_before =
       realization.shared_screen.records.size();  // Also later steps' records before the views
-  ASSERT_FALSE(settled(view.step, realization));
+  ASSERT_FALSE(settled(view.holds_since, realization));
 
   // When: it is compared with the Domain Application's run
   const Comparison comparison = compare(playInDomainApplication(inputs), realization);
