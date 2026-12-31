@@ -39,7 +39,7 @@ struct Bounds {
  *
  * @return The shortest such time over the opportunities of a round
  */
-std::chrono::milliseconds transmissionWindow();
+std::chrono::milliseconds shortestTransmissionWindow();
 
 /**
  * @brief Whether a platform's timing keeps the assumption

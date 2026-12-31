@@ -12,7 +12,7 @@ namespace timing_assumption {
 
 using std::chrono::milliseconds;
 
-milliseconds transmissionWindow() {
+milliseconds shortestTransmissionWindow() {
   milliseconds transmission_window = milliseconds::max();
   for (const StepId opportunity : transmission_schedule_policy::opportunitiesOfRound()) {
     const StepId scheduled = transmission_schedule_policy::scheduledStepOf(opportunity);
@@ -24,7 +24,7 @@ milliseconds transmissionWindow() {
 
 bool holds(const Bounds& bounds) {
   // Compared without adding the bounds, which could overflow
-  const milliseconds transmission_window = transmissionWindow();
+  const milliseconds transmission_window = shortestTransmissionWindow();
   return bounds.max_timer_lateness < transmission_window &&
          bounds.max_link_delay < transmission_window - bounds.max_timer_lateness &&
          bounds.max_step_lateness < pacing_policy::STEP_INTERVAL;

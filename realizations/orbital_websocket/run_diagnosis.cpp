@@ -120,7 +120,7 @@ std::vector<std::string> timingViolations(const RunDiagnosis& diagnosis) {
 
   const Margin host_firing = latestFiringOf(diagnosis.host_timer);
   const Margin phone_firing = latestPhoneFiring(diagnosis);
-  const Margin message = slowestMessage(diagnosis, timing_assumption::transmissionWindow() - phone_firing.used);
+  const Margin message = slowestMessage(diagnosis, timing_assumption::shortestTransmissionWindow() - phone_firing.used);
   const milliseconds none{0};
   if (!timing_assumption::holds(timing_assumption::Bounds{none, none, host_firing.used})) {
     violations.push_back("broke the Timing Assumption: " + host_firing.description);
@@ -158,7 +158,7 @@ std::string describeMargins(const RunDiagnosis& diagnosis) {
          describe(pacing_policy::STEP_INTERVAL) + "; latest opportunity " +
          describe(latestPhoneFiring(diagnosis).used) + " and slowest message " +
          describe(slowestMessage(diagnosis, milliseconds{0}).used) + ", together of less than " +
-         describe(timing_assumption::transmissionWindow());
+         describe(timing_assumption::shortestTransmissionWindow());
 }
 
 }  // namespace websocket
