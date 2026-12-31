@@ -10,7 +10,7 @@ namespace {
 
 std::vector<PointEffect> effectsOfEvent(const FoodCollected& collected) {
   if (collected.during) {
-    return {Hold{*collected.during, collected.player, FOOD_POINTS}};
+    return {Hold{*collected.during, collected.player, FOOD_POINTS_DURING_ORDER}};
   }
   return {Bank{collected.player, FOOD_POINTS_NO_ORDER}};
 }
@@ -45,9 +45,9 @@ Settlement settlementOf(EndReason reason) {
   return Settlement::DROP;
 }
 
-int handoverBonus(int handover) {
+int handoverBonus(int position_in_chain) {
   int bonus = HANDOVER_BONUS_BASE;
-  for (int i = 1; i < handover && bonus < HANDOVER_BONUS_CAP; ++i) {
+  for (int i = 1; i < position_in_chain && bonus < HANDOVER_BONUS_CAP; ++i) {
     bonus *= 2;
   }
   return std::min(bonus, HANDOVER_BONUS_CAP);
