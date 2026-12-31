@@ -102,8 +102,8 @@ std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const Stat
       context.selection_submitted_at = selection->second.submitted_at;
       context.selection_replaced_another = selection->second.replaced.has_value();
     }
-    context.transmitted_order_waiting =
-        std::any_of(state.transmitted.begin(), state.transmitted.end(), [&player](const OrderTransmitted& sent) {
+    context.transmitted_order_waiting = std::any_of(
+        state.transmitted_waiting.begin(), state.transmitted_waiting.end(), [&player](const OrderTransmitted& sent) {
           return sent.player == player;
         });
     outlooks[player] = round_authority::handoverOutlook(*state.game, player, context);
@@ -150,7 +150,7 @@ std::tuple<State, Observations> withViews(State state, Observations observations
     std::map<PlayerId, std::vector<Direction>> selected_routes =
         routesTo(*state.arena, mechanics::selectedTargets(selections));
     std::map<PlayerId, std::vector<Direction>> transmitted_routes =
-        routesTo(*state.arena, mechanics::transmittedTargets(state.transmitted));
+        routesTo(*state.arena, mechanics::transmittedTargets(state.transmitted_waiting));
     std::map<PlayerId, StepId> completions = expectedCompletions(*state.arena);
     std::map<PlayerId, round_authority::HandoverOutlook> outlooks =
         handoverOutlooks(state, arena_authority::alivePlayers(*state.arena), selections, completions);
@@ -164,7 +164,7 @@ std::tuple<State, Observations> withViews(State state, Observations observations
     observations.views = Views{
         arena_authority::view(*state.arena),
         std::move(selections),
-        state.transmitted,
+        state.transmitted_waiting,
         round_authority::view(*state.game),
         pacing_policy::STEP_INTERVAL,
         pacing_policy::LAST_STEP,
@@ -203,7 +203,7 @@ std::tuple<State, std::vector<OrderTransmitted>, std::vector<round_authority::Ha
     State state, StepId opportunity) {
   auto [selections, transmissions] = order_selection_authority::transmit(std::move(*state.selections), opportunity);
   state.selections = std::move(selections);
-  state.transmitted.insert(state.transmitted.end(), transmissions.begin(), transmissions.end());
+  state.transmitted_waiting.insert(state.transmitted_waiting.end(), transmissions.begin(), transmissions.end());
 
   std::vector<round_authority::HandoverGranted> handovers;
   for (const OrderTransmitted& transmitted : transmissions) {
@@ -219,8 +219,8 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   state.clock.next_step += pacing_policy::STEP_INTERVAL;
 
   const StepId step = arena_authority::upcomingStep(*state.arena);
-  auto [taking_part, waiting] = ordersTakingPart(std::move(state.transmitted), step);
-  state.transmitted = std::move(waiting);
+  auto [taking_part, waiting] = ordersTakingPart(std::move(state.transmitted_waiting), step);
+  state.transmitted_waiting = std::move(waiting);
   auto [arena, activations, events] = arena_authority::tick(random_int_fn, std::move(*state.arena), taking_part);
   state.arena = std::move(arena);
   auto [game, handovers, concluded] = round_authority::observeStep(
@@ -261,7 +261,7 @@ std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int
 
   state.arena = arena_authority::startRound(random_int_fn, setup);
   state.selections = order_selection_authority::startRound(setup.round);
-  state.transmitted.clear();
+  state.transmitted_waiting.clear();
   state.game = round_authority::startRound(setup.round, playersOf(setup));
   state.clock = VirtualClock{};
   return withViews(std::move(state), {});

@@ -88,7 +88,7 @@ struct VirtualClock {
 struct State {
   std::optional<arena_authority::State> arena;  // Empty until a game started
   std::optional<order_selection_authority::State> selections;
-  std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
+  std::vector<OrderTransmitted> transmitted_waiting;  // Transmitted orders that have not yet taken part in a step
   std::optional<round_authority::State> game;
   VirtualClock clock;
 };
