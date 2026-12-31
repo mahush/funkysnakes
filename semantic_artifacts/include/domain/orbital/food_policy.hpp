@@ -22,7 +22,7 @@ constexpr int FOOD_ID_COUNT = 10;
 
 // Steps after a food is eaten before its id may be given to other food, so a player who read the id has time to
 // notice that it no longer names that food before it names another
-constexpr int FOOD_ID_REUSE_GAP = 2;
+constexpr int FOOD_ID_BLOCKED_STEPS = 2;
 
 }  // namespace food_policy
 }  // namespace orbital
