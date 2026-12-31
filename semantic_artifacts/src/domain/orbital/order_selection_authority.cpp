@@ -8,6 +8,14 @@ namespace snake {
 namespace orbital {
 namespace order_selection_authority {
 
+namespace {
+
+bool opportunityHasCome(const Selection& selection, StepId at) {
+  return at >= transmission_schedule_policy::opportunityOfSubmission(selection.submitted_at);
+}
+
+}  // namespace
+
 State startRound(RoundId round) {
   State state;
   state.round_ = round;
@@ -40,8 +48,7 @@ std::tuple<State, std::vector<OrderTransmitted>> transmit(State state, StepId at
   std::vector<OrderTransmitted> transmissions;
   std::map<PlayerId, Selection> still_selected;
   for (auto& [player, selection] : state.selections_) {
-    // A selection waits for the opportunity of its submission (Transmission Schedule Policy)
-    if (at < transmission_schedule_policy::opportunityOfSubmission(selection.submitted_at)) {
+    if (!opportunityHasCome(selection, at)) {
       still_selected.emplace(player, std::move(selection));
       continue;
     }
