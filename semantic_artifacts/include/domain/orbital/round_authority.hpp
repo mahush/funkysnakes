@@ -32,6 +32,9 @@ struct Result {
   bool operator==(const Result& other) const noexcept { return winner == other.winner; }
 };
 
+/**
+ * No step follows the one that concluded the round.
+ */
 struct RoundConcluded {
   RoundId round{};
   Result result;
