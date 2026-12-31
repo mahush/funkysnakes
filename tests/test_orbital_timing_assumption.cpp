@@ -12,15 +12,15 @@ namespace platform {
 using std::chrono::milliseconds;
 using timing_assumption::Bounds;
 using timing_assumption::holds;
-using timing_assumption::transmissionWindow;
+using timing_assumption::shortestTransmissionWindow;
 
-/// @section timing_assumption::transmissionWindow
+/// @section timing_assumption::shortestTransmissionWindow
 
 /// @brief A transmission is scheduled for the step after its opportunity, so the transmission window follows the step
 /// interval
 TEST(OrbitalTimingAssumption, OpensTransmissionWindowOfOneStepInterval) {
   // When: the transmission window is asked for
-  const milliseconds transmission_window = transmissionWindow();
+  const milliseconds transmission_window = shortestTransmissionWindow();
 
   // Then: it is one step interval of the Pacing Policy
   EXPECT_EQ(transmission_window, pacing_policy::STEP_INTERVAL);
