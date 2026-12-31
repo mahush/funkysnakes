@@ -29,7 +29,7 @@ namespace link_delivery_guarantee {
  * @param delivered For each message delivered, in order of delivery, its position in the order sent, counting from 0
  * @return True if delivered counts 0, 1, 2 and so on, ending before sent
  */
-bool isKept(std::size_t sent, const std::vector<std::size_t>& delivered);
+bool isKept(std::size_t sent_count, const std::vector<std::size_t>& delivered_positions);
 
 }  // namespace link_delivery_guarantee
 }  // namespace platform
