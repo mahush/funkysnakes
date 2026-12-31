@@ -199,6 +199,21 @@ std::tuple<State, Observations> conclude(State state, const round_authority::Rou
   return {std::move(state), std::move(observations)};
 }
 
+std::tuple<State, std::vector<OrderTransmitted>, std::vector<round_authority::HandoverGranted>> transmitSelections(
+    State state, StepId opportunity) {
+  auto [selections, transmissions] = order_selection_authority::transmit(std::move(*state.selections), opportunity);
+  state.selections = std::move(selections);
+  state.transmitted.insert(state.transmitted.end(), transmissions.begin(), transmissions.end());
+
+  std::vector<round_authority::HandoverGranted> handovers;
+  for (const OrderTransmitted& transmitted : transmissions) {
+    auto [game, granted] = round_authority::observeTransmission(std::move(*state.game), transmitted);
+    state.game = std::move(game);
+    handovers.insert(handovers.end(), granted.begin(), granted.end());
+  }
+  return {std::move(state), std::move(transmissions), std::move(handovers)};
+}
+
 // One arena step, with every Authority observing its complete outcome before the next step
 std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_fn, State state) {
   state.clock.next_step += pacing_policy::STEP_INTERVAL;
@@ -221,17 +236,12 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
     return {std::move(concluded_state), appendObservations(std::move(observations), std::move(conclusion))};
   }
   if (transmission_schedule_policy::isOpportunity(step)) {
-    auto [selections, transmissions] = order_selection_authority::transmit(std::move(*state.selections), step);
-    state.selections = std::move(selections);
-    state.transmitted.insert(state.transmitted.end(), transmissions.begin(), transmissions.end());
-    for (const OrderTransmitted& transmitted : transmissions) {
-      auto [game_with_transmission, granted] =
-          round_authority::observeTransmission(std::move(*state.game), transmitted);
-      state.game = std::move(game_with_transmission);
-      std::vector<round_authority::HandoverGranted>& reported = observations.steps.back().report.handovers;
-      reported.insert(reported.end(), granted.begin(), granted.end());
-    }
-    observations.steps.back().transmitted = std::move(transmissions);
+    auto [transmitted_state, transmissions, revealed_handovers] = transmitSelections(std::move(state), step);
+    state = std::move(transmitted_state);
+    StepObservations& reported = observations.steps.back();
+    reported.report.handovers.insert(
+        reported.report.handovers.end(), revealed_handovers.begin(), revealed_handovers.end());
+    reported.transmitted = std::move(transmissions);
   }
   observations.selection_views =
       selectionViewsOf(state, playersOf(*state.game), order_selection_authority::view(*state.selections));
