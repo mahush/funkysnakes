@@ -5,6 +5,7 @@ semantic artifacts.
 
 ## Points
 
+- **Food and collision values follow classic snake**, except for food without an order.
 - **Food without an order is worth less than food during one**, because eating during an order risks its points. It has
   to be worth more than eating while driving straight.
 - **The handover bonus is capped**, so that a long chain doesn't decide the round alone.
