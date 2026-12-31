@@ -123,6 +123,18 @@ TEST(PhoneFactReceptionAuthority, KeepsConclusionOnRepeatedStart) {
   EXPECT_TRUE(phone_fact_reception_authority::waiting(state).empty());
 }
 
+TEST(PhoneFactReceptionAuthority, KeepsWaitingTransmissionsOnRepeatedStart) {
+  // Given: the round started and a transmission waits
+  const OrderTransmitted fourth = makeTransmission(PLAYER_A, OrderNumber{4}, StepId{21});
+  State state = makeReception({fourth});
+
+  // When: the reception is started again
+  state = phone_fact_reception_authority::startRound(std::move(state));
+
+  // Then: the transmission still waits
+  EXPECT_EQ(phone_fact_reception_authority::waiting(state), std::vector<OrderTransmitted>{fourth});
+}
+
 /// @section phone_fact_reception_authority::receive(OrderSubmitted)
 
 TEST(PhoneFactReceptionAuthority, ReceivesSubmissionRecordWhileRoundRuns) {
