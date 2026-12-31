@@ -87,6 +87,7 @@ TEST(SnakeAuthority, DoesNotMoveDeadSnake) {
 
   // Then: it stays in place
   EXPECT_EQ(snake_authority::head(s), (Point{5, 10}));
+  EXPECT_EQ(snake_authority::tail(s), (std::vector<Point>{{4, 10}, {3, 10}}));
 }
 
 /// @brief Ensures that growing advances the head and keeps the tail tip
@@ -111,6 +112,16 @@ TEST(SnakeAuthority, DoesNotGrowDeadSnake) {
 }
 
 /// @subsection nextHead
+
+/// @brief The next head is where the snake then moves, so both ignore the same turns
+TEST(SnakeAuthority, LooksAheadInCurrentDirectionOnReverseTurn) {
+  // When: the next head of a snake heading right is computed for a turn to the left
+  Point next =
+      snake_authority::nextHead(snake_authority::initial(Point{5, 10}, Direction::RIGHT, 2), Direction::LEFT, BOARD);
+
+  // Then: it lies to the right
+  EXPECT_EQ(next, (Point{6, 10}));
+}
 
 namespace {
 

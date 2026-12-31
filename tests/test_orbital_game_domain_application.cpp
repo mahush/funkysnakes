@@ -296,6 +296,17 @@ class OrbitalGameDomainApplication : public ::testing::Test {
   app::DomainApplication game_{makePlayersSides(player_a_, player_b_), shared_screen_, makeCornerRandom()};
 };
 
+// Runs an input whose report is expected to fail, and leaves the game as that failure left it
+template <typename TInputFn>
+void runInputWithFailingReport(TInputFn&& input_fn) {
+  try {
+    input_fn();
+  } catch (const std::runtime_error&) {
+    return;
+  }
+  ADD_FAILURE() << "the report did not fail";
+}
+
 }  // namespace
 
 /// @section DomainApplication
@@ -1072,7 +1083,7 @@ TEST_F(OrbitalGameDomainApplication, KeepsTakingCallsAfterReportFailed) {
   app::DomainApplication game{makePlayersSides(players, player_b), shared_screen, makeCornerRandom()};
   shared_screen.game = &game;
   app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
-  EXPECT_THROW(game.elapse(app::TimeElapsed{milliseconds{400}}), std::runtime_error);
+  runInputWithFailingReport([&game] { game.elapse(app::TimeElapsed{milliseconds{400}}); });
 
   // When: a player submits an order
   game.submit(app::Submit{PLAYER_A, Point{5, 5}});
@@ -1080,6 +1091,28 @@ TEST_F(OrbitalGameDomainApplication, KeepsTakingCallsAfterReportFailed) {
   // Then: it is submitted in the second step
   ASSERT_EQ(players.submitted.size(), 1U);
   EXPECT_EQ(players.submitted.front().submitted_at, StepId{2});
+}
+
+/// @brief An input takes effect before it is reported, so a failing player's side doesn't undo it
+TEST_F(OrbitalGameDomainApplication, KeepsSubmissionWhoseReportFailed) {
+  // Given: a started game whose side of player A failed on the outcome of A's first submission
+  FailingOnFirstOutcome player_a;
+  RecordingPlayers player_b;
+  RecordingSharedScreen shared_screen;
+  app::DomainApplication game{game_boundary::PlayersEndOutboundByPlayer{{PLAYER_A, player_a}, {PLAYER_B, player_b}},
+                              shared_screen,
+                              makeCornerRandom()};
+  app::TestAccess::startWithSetup(game, PLAYER_A, makeLanes({}));
+  runInputWithFailingReport([&game] { game.submit(app::Submit{PLAYER_A, Point{3, 3}}); });
+  shared_screen.clear();
+
+  // When: A submits another order
+  game.submit(app::Submit{PLAYER_A, Point{5, 5}});
+
+  // Then: it is A's second order and replaces the first
+  ASSERT_EQ(shared_screen.submitted.size(), 1U);
+  EXPECT_EQ(shared_screen.submitted.front().order, OrderNumber{2});
+  EXPECT_EQ(shared_screen.submitted.front().replaced, OrderNumber{1});
 }
 
 /// @brief The players' sides are reported to first, so a failing player's side leaves the rest of the report unshown
