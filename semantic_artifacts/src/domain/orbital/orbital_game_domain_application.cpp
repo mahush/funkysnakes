@@ -33,7 +33,6 @@ using mechanics::StepObservations;
 
 bool isStarted(const State& state) { return state.game.has_value(); }
 
-// Phase of the game, read from whether one started and from the Round Authority
 GamePhase phaseOf(const State& state) {
   if (!isStarted(state)) {
     return GamePhase::NOT_STARTED;
@@ -41,7 +40,6 @@ GamePhase phaseOf(const State& state) {
   return round_authority::isRunning(*state.game) ? GamePhase::RUNNING : GamePhase::CONCLUDED;
 }
 
-// Route an order to each player's target would get from the snake's current position
 std::map<PlayerId, std::vector<Direction>> routesTo(const arena_authority::State& arena,
                                                     const std::map<PlayerId, Point>& targets) {
   std::map<PlayerId, std::vector<Direction>> routes;
@@ -53,8 +51,6 @@ std::map<PlayerId, std::vector<Direction>> routesTo(const arena_authority::State
   return routes;
 }
 
-// Split the transmitted orders into those taking part in the step, as the Transmission Schedule Policy answers, and
-// those waiting for a later step
 std::tuple<std::vector<Order>, std::vector<OrderTransmitted>> ordersTakingPart(
     std::vector<OrderTransmitted> transmitted, StepId step) {
   std::vector<Order> taking_part;
@@ -69,7 +65,6 @@ std::tuple<std::vector<Order>, std::vector<OrderTransmitted>> ordersTakingPart(
   return {std::move(taking_part), std::move(waiting)};
 }
 
-// Step in which each executing order is expected to complete, as the Arena Authority expects it
 std::map<PlayerId, StepId> expectedCompletions(const arena_authority::State& arena) {
   std::map<PlayerId, StepId> completions;
   for (const PlayerId& player : arena_authority::alivePlayers(arena)) {
@@ -80,8 +75,6 @@ std::map<PlayerId, StepId> expectedCompletions(const arena_authority::State& are
   return completions;
 }
 
-// What choosing a successor would earn each player now, as the Round Authority decides it from the player's
-// executing order (Arena Authority), selection (Order Selection Authority) and transmitted orders
 std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const State& state,
                                                                       const std::set<PlayerId>& players,
                                                                       const order_selection_authority::View& selections,
@@ -111,7 +104,6 @@ std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const Stat
   return outlooks;
 }
 
-// The players of the game (Round Authority)
 std::set<PlayerId> playersOf(const round_authority::State& game) {
   std::set<PlayerId> players;
   for (const auto& [player, score] : round_authority::view(game).players) {
@@ -120,8 +112,6 @@ std::set<PlayerId> playersOf(const round_authority::State& game) {
   return players;
 }
 
-// The view of each player's selection (Order Selection Authority): the last step (Arena Authority) and the opportunity
-// that sends a selection made after it (Transmission Schedule Policy)
 std::vector<game_boundary::SelectionView> selectionViewsOf(const State& state,
                                                            const std::set<PlayerId>& players,
                                                            const order_selection_authority::View& selections) {
@@ -187,7 +177,6 @@ std::vector<PlayerId> playersOf(const arena_authority::RoundSetup& setup) {
   return players;
 }
 
-// Carry out the Round Authority's conclusion intent: end execution, then cancel the selections
 std::tuple<State, Observations> conclude(State state, const round_authority::RoundConcluded& concluded) {
   auto [arena, end_events] = arena_authority::endRound(std::move(*state.arena));
   state.arena = std::move(arena);
@@ -214,7 +203,6 @@ std::tuple<State, std::vector<OrderTransmitted>, std::vector<round_authority::Ha
   return {std::move(state), std::move(transmissions), std::move(handovers)};
 }
 
-// One arena step, with every Authority observing its complete outcome before the next step
 std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_fn, State state) {
   state.clock.next_step += pacing_policy::STEP_INTERVAL;
 
@@ -248,7 +236,6 @@ std::tuple<State, Observations> runStep(const RandomIntGeneratorFn& random_int_f
   return {std::move(state), std::move(observations)};
 }
 
-// Begin the game with a given world, as far as the Admission Policy admits a start
 std::tuple<State, Observations> startGame(const RandomIntGeneratorFn& random_int_fn,
                                           State state,
                                           const PlayerId& player,
@@ -314,7 +301,6 @@ std::tuple<State, Observations> apply(const RandomIntGeneratorFn& random_int_fn,
   return withViews(std::move(state), std::move(observations));
 }
 
-// The transition each kind of input takes
 std::tuple<State, Observations> takeEffect(const RandomIntGeneratorFn& random_int_fn, State state, const Start& start) {
   return apply(random_int_fn, std::move(state), start);
 }
@@ -418,7 +404,7 @@ void DomainApplication::elapse(const TimeElapsed& elapsed) {
 void DomainApplication::take(Input input) {
   waiting_.push_back(std::move(input));
   if (reporting_) {
-    return;  // A callback of the report under way called; the input waits for its turn
+    return;
   }
 
   reporting_ = true;
