@@ -317,7 +317,7 @@ TEST_F(PlatformApplicationTest, ReceivesTransmissionRecordThatReachesHost) {
 TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
   // Given: the game started and the host concluded it at the time limit, with the conclusions still in flight
   startGame();
-  application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
+  application_.runDueSteps(T0 + pacing_policy::ROUND_TIME_LIMIT);
   const std::vector<LinkMessage> conclusions = carrying<round_authority::RoundConcluded>(transport_.sent);
   transport_.sent.clear();
   const auto to_b = std::find_if(
@@ -328,8 +328,8 @@ TEST_F(PlatformApplicationTest, ClosesOnlyThePhoneTheConclusionReaches) {
 
   // When: the conclusion reaches player B's phone only, then both players submit
   application_.deliver(*to_b);
-  submitAt(T0 + pacing_policy::GAME_DURATION + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
-  submitAt(T0 + pacing_policy::GAME_DURATION + milliseconds{100}, game_boundary::Submit{PLAYER_B, Point{5, 6}});
+  submitAt(T0 + pacing_policy::ROUND_TIME_LIMIT + milliseconds{100}, game_boundary::Submit{PLAYER_A, Point{3, 4}});
+  submitAt(T0 + pacing_policy::ROUND_TIME_LIMIT + milliseconds{100}, game_boundary::Submit{PLAYER_B, Point{5, 6}});
 
   // Then: A's phone, not yet told, admits the submission, B's phone rejects it as concluded
   ASSERT_EQ(player_a_.submissions.size(), 1U);
@@ -379,7 +379,7 @@ TEST_F(PlatformApplicationTest, SendsConclusionToEveryPhone) {
   startGame();
 
   // When: the host time reaches the time limit
-  application_.runDueSteps(T0 + pacing_policy::GAME_DURATION);
+  application_.runDueSteps(T0 + pacing_policy::ROUND_TIME_LIMIT);
 
   // Then: one message to each phone carries the conclusion
   const std::vector<LinkMessage> conclusions = carrying<round_authority::RoundConcluded>(transport_.sent);

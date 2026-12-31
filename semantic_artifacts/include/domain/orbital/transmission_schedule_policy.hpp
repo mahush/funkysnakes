@@ -43,7 +43,7 @@ constexpr StepId FIRST_OPPORTUNITY{1};
  *         (halves round up), at least one: 20 steps at the start, 3 at the end
  */
 constexpr int intervalAfter(StepId opportunity) {
-  const std::chrono::milliseconds duration = pacing_policy::GAME_DURATION;
+  const std::chrono::milliseconds duration = pacing_policy::ROUND_TIME_LIMIT;
   const StepId elapsed = opportunity < pacing_policy::LAST_STEP ? opportunity : pacing_policy::LAST_STEP;
   // The interval scaled by the duration stays whole, so it is rounded to steps only once
   const std::chrono::milliseconds::rep scaled =

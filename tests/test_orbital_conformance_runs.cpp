@@ -475,7 +475,7 @@ TEST(OrbitalConformanceRuns, ReplaysRunOfSameTimingWithDelayHook) {
 TEST(OrbitalConformanceRuns, SetsAsideSubmissionRecordThatArrivesAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; A taps 50 ms before the time limit, and
   //       every message takes 110 ms
-  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::GAME_DURATION - milliseconds{50}}}};
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::ROUND_TIME_LIMIT - milliseconds{50}}}};
   Timing timing;
   timing.min_link_delay = milliseconds{110};
   timing.max_link_delay = milliseconds{110};
@@ -592,7 +592,7 @@ TEST(OrbitalConformanceRuns, ReportsTransmissionNeverShownByItsStepAsDivergence)
   const StepId last = transmission_schedule_policy::opportunitiesOfRound().back();
   const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, atStep(last.value - 1)}}};
   Timing timing;
-  timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, pacing_policy::GAME_DURATION);
+  timing.link_delay_fn = makeFirstTransmissionDelay(PLAYER_A, pacing_policy::ROUND_TIME_LIMIT);
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
 
   // Then: the shared screen never showed the transmission by the step it was scheduled to take part in
@@ -625,7 +625,7 @@ TEST(OrbitalConformanceRuns, SetsAsideTransmissionRecordFromConcludingStepNeverS
 TEST(OrbitalConformanceRuns, ReportsSelectionKeptAtConcludingCheckpointAsDivergence) {
   // Given: the run in which A's last submission record arrives after the conclusion, whose realization still shows
   //        that selection at the concluding checkpoint
-  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::GAME_DURATION - milliseconds{50}}}};
+  const Inputs inputs{ROUND, 7, {{PLAYER_A, Point{12, 8}, pacing_policy::ROUND_TIME_LIMIT - milliseconds{50}}}};
   Timing timing;
   timing.min_link_delay = milliseconds{110};
   timing.max_link_delay = milliseconds{110};
@@ -705,8 +705,8 @@ TEST(OrbitalConformanceRuns, SetsAsideTapsAfterTheConclusion) {
   // When: the game runs in the Domain Application and over the loopback; the phones learn of the conclusion a second
   //       late, and A taps in between
   Inputs inputs = makeWholeGame(7);
-  inputs.taps.push_back({PLAYER_A, Point{9, 9}, pacing_policy::GAME_DURATION + milliseconds{100}});
-  inputs.until = pacing_policy::GAME_DURATION + milliseconds{500};
+  inputs.taps.push_back({PLAYER_A, Point{9, 9}, pacing_policy::ROUND_TIME_LIMIT + milliseconds{100}});
+  inputs.until = pacing_policy::ROUND_TIME_LIMIT + milliseconds{500};
   Timing timing;
   timing.link_delay_fn = makeConclusionDelay(milliseconds{1000});
   const Comparison comparison = compare(playInDomainApplication(inputs), playInPlatformApplication(inputs, timing));
