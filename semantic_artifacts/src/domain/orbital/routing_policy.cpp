@@ -10,10 +10,8 @@ namespace {
 
 bool isHorizontal(Direction dir) { return dir == Direction::LEFT || dir == Direction::RIGHT; }
 
-// Steps needed when moving in the positive direction of an axis, wrapping at its size
 int wrappedForwardDistance(int from, int to, int size) { return (((to - from) % size) + size) % size; }
 
-// Steps needed to align with the target along the heading, moving only forwards
 int stepsAlongHeading(Point head, Direction heading, Point target, const Board& board) {
   switch (heading) {
     case Direction::RIGHT:
@@ -33,7 +31,6 @@ struct FinalLeg {
   int steps;
 };
 
-// Across the heading's axis towards the target as seen on screen, without wrapping
 FinalLeg finalLeg(Point head, Direction heading, Point target) {
   if (isHorizontal(heading)) {
     const int offset = target.y - head.y;
