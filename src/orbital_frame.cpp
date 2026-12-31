@@ -73,7 +73,7 @@ CellGrid buildCells(const Views& views) {
   for (const auto& [player, selection] : views.selections.selections) {
     put(cells, selection.order.target, Cell{CellRole::TARGET, player});
   }
-  for (const OrderTransmitted& transmitted : views.transmitted) {
+  for (const OrderTransmitted& transmitted : views.transmitted_waiting) {
     put(cells, transmitted.target, Cell{CellRole::TARGET, transmitted.player});
   }
   for (const auto& [player, order] : views.arena.executing) {
@@ -106,7 +106,7 @@ PlayerPanel buildPanel(const Views& views, const PlayerId& player) {
   if (const auto executing = views.arena.executing.find(player); executing != views.arena.executing.end()) {
     panel.executing_target = executing->second.target;
   }
-  for (const OrderTransmitted& transmitted : views.transmitted) {
+  for (const OrderTransmitted& transmitted : views.transmitted_waiting) {
     if (transmitted.player == player) {
       panel.transmitted_target = transmitted.target;
     }

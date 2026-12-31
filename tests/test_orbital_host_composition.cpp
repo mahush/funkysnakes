@@ -251,7 +251,7 @@ TEST_F(HostCompositionTest, HandsTransmissionToArenaInItsScheduledStep) {
   EXPECT_EQ(step.step, StepId{2});
   ASSERT_EQ(step.activations.size(), 1U);
   EXPECT_TRUE(std::holds_alternative<OrderActivated>(step.activations.front()));
-  EXPECT_TRUE(shared_screen_.views->transmitted.empty());
+  EXPECT_TRUE(shared_screen_.views->transmitted_waiting.empty());
   EXPECT_EQ(shared_screen_.views->arena.executing.count(PLAYER_A), 1U);
   EXPECT_TRUE(host_.record().late.empty());
 }
@@ -574,7 +574,7 @@ TEST_F(HostCompositionTest, EndsShowingSelectionOnItsTransmission) {
 
   // Then: it is no longer shown as selected but as transmitted, with its route
   EXPECT_TRUE(shared_screen_.views->selections.selections.empty());
-  EXPECT_EQ(shared_screen_.views->transmitted, (std::vector<OrderTransmitted>{transmitted}));
+  EXPECT_EQ(shared_screen_.views->transmitted_waiting, (std::vector<OrderTransmitted>{transmitted}));
   EXPECT_EQ(shared_screen_.views->transmitted_routes.count(PLAYER_A), 1U);
 }
 
@@ -621,7 +621,7 @@ TEST_F(HostCompositionTest, RecordsRoundConcludedReceiptAfterConclusion) {
   // show
   //       the record
   EXPECT_EQ(host_.record().receipts, (std::vector<TransmissionReceipt>{{transmitted, Rejection::ROUND_CONCLUDED, {}}}));
-  EXPECT_TRUE(shared_screen_.views->transmitted.empty());
+  EXPECT_TRUE(shared_screen_.views->transmitted_waiting.empty());
   EXPECT_TRUE(shared_screen_.transmitted.empty());
 }
 

@@ -520,7 +520,7 @@ TEST_F(PhoneCompositionTest, ReportsOwnSelectionInSelectionView) {
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"submissionOutcome", "orderSubmitted", "selectionViewUpdated"}));
   ASSERT_TRUE(players_.selection_view->selection.has_value());
   EXPECT_EQ(players_.selection_view->selection->order, (Order{ROUND, OrderNumber{1}, PLAYER_A, Point{3, 4}}));
-  EXPECT_EQ(players_.selection_view->step, StepId{0});
+  EXPECT_EQ(players_.selection_view->holds_since, StepId{0});
 }
 
 /// @brief An opportunity's transmission ends the selection, which the view then no longer shows
@@ -535,7 +535,7 @@ TEST_F(PhoneCompositionTest, ReportsSelectionViewWithoutSelectionAfterItsTransmi
 
   // Then: the transmission record is followed by the view of step 1 without a selection
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"orderTransmitted", "selectionViewUpdated"}));
-  EXPECT_EQ(players_.selection_view->step, StepId{1});
+  EXPECT_EQ(players_.selection_view->holds_since, StepId{1});
   EXPECT_FALSE(players_.selection_view->selection.has_value());
 }
 
@@ -552,7 +552,7 @@ TEST_F(PhoneCompositionTest, ReportsCancelledSelectionWithConclusion) {
   // Then: the conclusion is followed by the view without a selection from step 0 on
   ASSERT_EQ(players_.calls, (std::vector<std::string>{"concluded", "selectionViewUpdated"}));
   EXPECT_FALSE(players_.selection_view->selection.has_value());
-  EXPECT_EQ(players_.selection_view->step, StepId{0});
+  EXPECT_EQ(players_.selection_view->holds_since, StepId{0});
 }
 
 /// @brief After the conclusion no opportunity takes place, so the view no longer moves

@@ -278,7 +278,8 @@ struct Format<HandoverOutlookView> {
   static constexpr const char* TYPE = "handoverOutlookView";
 
   static OrderedJson write(const HandoverOutlookView& view) {
-    return OrderedJson::object({{"player", view.player}, {"step", view.step.value}, {"outlook", nameOf(view.outlook)}});
+    return OrderedJson::object(
+        {{"player", view.player}, {"step", view.holds_since.value}, {"outlook", nameOf(view.outlook)}});
   }
 
   static HandoverOutlookView read(const Json& fields) {
@@ -407,7 +408,7 @@ struct Format<game_boundary::SelectionView> {
     return OrderedJson::object({
         {"player", view.player},
         {"selection", view.selection ? toJson(*view.selection) : OrderedJson(nullptr)},
-        {"step", view.step.value},
+        {"step", view.holds_since.value},
         {"opportunityOfSubmission", view.opportunity_of_submission.value},
         {"stepIntervalMs", view.step_interval.count()},
     });

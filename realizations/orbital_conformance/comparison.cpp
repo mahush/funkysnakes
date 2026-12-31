@@ -369,7 +369,7 @@ Lines roundLines(const game_boundary::Views& views) {
 // order carries no meaning
 Lines waitingLines(const game_boundary::Views& views, StepId up_to) {
   std::vector<OrderTransmitted> waiting;
-  for (const OrderTransmitted& transmitted : views.transmitted) {
+  for (const OrderTransmitted& transmitted : views.transmitted_waiting) {
     if (transmitted.transmitted_at <= up_to) {
       waiting.push_back(transmitted);
     }
@@ -529,7 +529,7 @@ const PhoneObservations& phoneOf(const Observations& observations, const PlayerI
 // The parts of a view of a player's selection that do not depend on the phones' facts
 Lines selectionViewTimingLines(const game_boundary::SelectionView& view) {
   return {
-      "player " + view.player + ", step " + std::to_string(view.step.value) + ", opportunity in step " +
+      "player " + view.player + ", step " + std::to_string(view.holds_since.value) + ", opportunity in step " +
           std::to_string(view.opportunity_of_submission.value) + ", steps of " +
           std::to_string(view.step_interval.count()) + "ms",
   };
@@ -554,7 +554,7 @@ std::vector<ShownSelectionView> selectionViewsBefore(const ConcludingStep& concl
                                                      const std::vector<ShownSelectionView>& views) {
   std::vector<ShownSelectionView> before;
   for (const ShownSelectionView& shown : views) {
-    if (!concluding.includes(shown.view.step) && !(until_side_concluded && shown.after_conclusion)) {
+    if (!concluding.includes(shown.view.holds_since) && !(until_side_concluded && shown.after_conclusion)) {
       before.push_back(shown);
     }
   }
@@ -578,7 +578,7 @@ Lines compareSelectionViews(const PlayerId& player,
     divergences = appended(
         std::move(divergences),
         compareLines(label, selectionViewTimingLines(expected[i].view), selectionViewTimingLines(shown[i].view)));
-    if (settled_fn(shown[i].view.step)) {
+    if (settled_fn(shown[i].view.holds_since)) {
       divergences = appended(std::move(divergences),
                              compareLines(label + ", selection",
                                           selectionViewSelectionLines(expected[i].view),
@@ -609,7 +609,7 @@ std::optional<game_boundary::HandoverOutlookView> outlookHoldingAt(
     StepId step, const std::vector<game_boundary::HandoverOutlookView>& outlooks) {
   std::optional<game_boundary::HandoverOutlookView> holding;
   for (const game_boundary::HandoverOutlookView& view : outlooks) {
-    if (view.step <= step) {
+    if (view.holds_since <= step) {
       holding = view;
     }
   }
@@ -626,7 +626,7 @@ Lines compareOutlooks(const PlayerId& player,
   std::set<StepId> steps;
   for (const auto* outlooks : {&reference.outlooks, &realization.outlooks}) {
     for (const game_boundary::HandoverOutlookView& view : *outlooks) {
-      steps.insert(view.step);
+      steps.insert(view.holds_since);
     }
   }
   Lines divergences;

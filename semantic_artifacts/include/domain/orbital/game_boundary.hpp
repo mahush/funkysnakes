@@ -136,7 +136,7 @@ struct StepReport {
 struct Views {
   arena_authority::View arena;
   order_selection_authority::View selections;
-  std::vector<OrderTransmitted> transmitted;  // Transmitted orders that have not yet taken part in a step
+  std::vector<OrderTransmitted> transmitted_waiting;  // Transmitted orders that have not yet taken part in a step
   round_authority::View game;
   std::chrono::milliseconds step_interval;                        // Interval between arena steps (Pacing Policy)
   StepId last_step;                                               // Last step of the game (Pacing Policy)
@@ -157,12 +157,12 @@ struct Views {
 struct SelectionView {
   PlayerId player;
   std::optional<order_selection_authority::Selection> selection;  // The player's selection, if any
-  StepId step;                       // Last step that ran when the view began to hold (Arena Authority)
+  StepId holds_since;                // Last step that ran when the view began to hold (Arena Authority)
   StepId opportunity_of_submission;  // Opportunity that sends a selection made then (Transmission Schedule Policy)
   std::chrono::milliseconds step_interval;  // Interval between arena steps (Pacing Policy)
 
   bool operator==(const SelectionView& other) const {
-    return player == other.player && selection == other.selection && step == other.step &&
+    return player == other.player && selection == other.selection && holds_since == other.holds_since &&
            opportunity_of_submission == other.opportunity_of_submission && step_interval == other.step_interval;
   }
 };
@@ -175,11 +175,11 @@ struct SelectionView {
  */
 struct HandoverOutlookView {
   PlayerId player;
-  StepId step{};                               // Last step that ran when the outlook began to hold (Arena Authority)
+  StepId holds_since{};                        // Last step that ran when the outlook began to hold (Arena Authority)
   round_authority::HandoverOutlook outlook{};  // What choosing a successor earns (Round Authority)
 
   bool operator==(const HandoverOutlookView& other) const {
-    return player == other.player && step == other.step && outlook == other.outlook;
+    return player == other.player && holds_since == other.holds_since && outlook == other.outlook;
   }
 };
 

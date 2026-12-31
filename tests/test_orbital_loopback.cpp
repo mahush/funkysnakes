@@ -82,7 +82,7 @@ auto makeComparableViews(const Views& views) {
     points[player] = {score.banked, score.held, score.chain_length, score.next_handover_bonus};
   }
   // Across players the order of the transmitted orders carries no meaning
-  std::vector<OrderTransmitted> transmitted = views.transmitted;
+  std::vector<OrderTransmitted> transmitted = views.transmitted_waiting;
   std::sort(transmitted.begin(), transmitted.end(), [](const OrderTransmitted& lhs, const OrderTransmitted& rhs) {
     return std::make_pair(lhs.player, lhs.order.value) < std::make_pair(rhs.player, rhs.order.value);
   });
