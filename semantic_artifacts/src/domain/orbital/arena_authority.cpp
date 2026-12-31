@@ -49,7 +49,6 @@ std::optional<RejectionReason> rejectionOf(
   return std::nullopt;
 }
 
-// A valid order interrupts the executing one; a head already at the target completes at once
 std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(ExecutingOrders executing,
                                                                         bool ended,
                                                                         RoundId round,
@@ -82,7 +81,6 @@ std::tuple<ExecutingOrders, ActivationOutcome, ArenaEvents> tryActivate(Executin
   return {std::move(executing), std::move(activated), std::move(events)};
 }
 
-// The orders are tried in the order supplied; each sees the executing orders the previous one left
 std::tuple<ExecutingOrders, std::vector<ActivationOutcome>, ArenaEvents> tryActivateEach(
     ExecutingOrders executing,
     bool ended,
@@ -105,7 +103,6 @@ std::tuple<ExecutingOrders, std::vector<ActivationOutcome>, ArenaEvents> tryActi
 // Step stages
 // ============================================================================
 
-// Each executing order supplies its next move; snakes without one keep their heading
 std::tuple<ExecutingOrders, PerPlayerDirection> takeNextMoves(ExecutingOrders executing) {
   PerPlayerDirection moves;
   for (auto& [player, order] : executing) {
@@ -117,13 +114,11 @@ std::tuple<ExecutingOrders, PerPlayerDirection> takeNextMoves(ExecutingOrders ex
   return {std::move(executing), std::move(moves)};
 }
 
-// Classic collision rules: bites cut or kill, cut and dead segments are dropped as food
 std::tuple<PerPlayerSnakes, FoodPositions, ArenaEvents> resolveCollisions(PerPlayerSnakes snakes, FoodPositions food) {
   auto [new_snakes, collision_events, dropped] = handleCollisions(std::move(snakes));
   return {std::move(new_snakes), dropSegmentsAsFood(std::move(food), dropped), toArenaEvents(collision_events)};
 }
 
-// An order of a snake that died ends right after collisions, so it can neither collect nor complete
 std::tuple<ExecutingOrders, ArenaEvents> endOrdersOfDeadSnakes(ExecutingOrders executing,
                                                                const PerPlayerSnakes& snakes) {
   ArenaEvents events;
@@ -138,7 +133,6 @@ std::tuple<ExecutingOrders, ArenaEvents> endOrdersOfDeadSnakes(ExecutingOrders e
   return {std::move(executing), std::move(events)};
 }
 
-// Collection is attributed to the order executing during the move
 std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
                                                    const PerPlayerSnakes& snakes,
                                                    const ExecutingOrders& executing) {
@@ -154,7 +148,6 @@ std::tuple<FoodPositions, ArenaEvents> collectFood(FoodPositions food,
   return {std::move(new_food), std::move(events)};
 }
 
-// Completion is positional: the head reached the target and the snake is alive after the step
 std::tuple<ExecutingOrders, ArenaEvents> completeFulfilledOrders(ExecutingOrders executing,
                                                                  const PerPlayerSnakes& snakes) {
   ArenaEvents events;
@@ -172,7 +165,6 @@ std::tuple<ExecutingOrders, ArenaEvents> completeFulfilledOrders(ExecutingOrders
 
 StepId nextStep(StepId step) { return StepId{step.value + 1}; }
 
-// Food no snake can reach would still take an id, so start food off the board is invalid setup
 void requireStartFoodOnBoard(const FoodPositions& food, const Board& board) {
   for (const Point position : food) {
     if (!isOnBoard(position, board)) {
@@ -181,7 +173,6 @@ void requireStartFoodOnBoard(const FoodPositions& food, const Board& board) {
   }
 }
 
-// A cell holds at most one food, so start food listing a cell twice is invalid setup
 void requireDistinctStartFood(const FoodPositions& food) {
   std::set<std::pair<int, int>> cells;
   for (const Point position : food) {
@@ -191,7 +182,6 @@ void requireDistinctStartFood(const FoodPositions& food) {
   }
 }
 
-// Food is eaten where it is collected
 std::vector<Point> eatenPositions(const ArenaEvents& events) {
   std::vector<Point> positions;
   for (const FoodCollected& collected : containers::alternativesOf<FoodCollected>(events)) {
