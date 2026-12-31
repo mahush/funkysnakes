@@ -11,19 +11,19 @@ namespace {
 bool isHorizontal(Direction dir) { return dir == Direction::LEFT || dir == Direction::RIGHT; }
 
 // Steps needed when moving in the positive direction of an axis, wrapping at its size
-int forwardDistance(int from, int to, int size) { return (((to - from) % size) + size) % size; }
+int wrappedForwardDistance(int from, int to, int size) { return (((to - from) % size) + size) % size; }
 
 // Steps needed to align with the target along the heading, moving only forwards
 int stepsAlongHeading(Point head, Direction heading, Point target, const Board& board) {
   switch (heading) {
     case Direction::RIGHT:
-      return forwardDistance(head.x, target.x, board.width);
+      return wrappedForwardDistance(head.x, target.x, board.width);
     case Direction::LEFT:
-      return forwardDistance(target.x, head.x, board.width);
+      return wrappedForwardDistance(target.x, head.x, board.width);
     case Direction::DOWN:
-      return forwardDistance(head.y, target.y, board.height);
+      return wrappedForwardDistance(head.y, target.y, board.height);
     case Direction::UP:
-      return forwardDistance(target.y, head.y, board.height);
+      return wrappedForwardDistance(target.y, head.y, board.height);
   }
   return 0;
 }
