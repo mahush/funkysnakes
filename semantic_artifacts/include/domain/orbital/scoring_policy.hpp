@@ -38,8 +38,9 @@ namespace scoring_policy {
  * @esa role Domain Policy
  */
 
-constexpr int FOOD_POINTS = 10;          // During an order, held
-constexpr int FOOD_POINTS_NO_ORDER = 5;  // Without an order, banked at once
+constexpr int FOOD_POINTS_DURING_ORDER = 10;  // During an order, held
+constexpr int FOOD_POINTS_NO_ORDER = 5;       // Without an order, banked at once
+static_assert(FOOD_POINTS_DURING_ORDER > FOOD_POINTS_NO_ORDER, "eating during an order risks its points");
 constexpr int COLLISION_PENALTY = 10;
 constexpr int HANDOVER_BONUS_BASE = 10;  // First handover of a chain
 constexpr int HANDOVER_BONUS_CAP = 80;   // Doubling stops here
@@ -99,10 +100,10 @@ Settlement settlementOf(EndReason reason);
 /**
  * @brief Bonus for the given handover of a chain
  *
- * @param handover Position of the handover in its chain, starting at 1
+ * @param position_in_chain Position of the handover in its chain, starting at 1
  * @return Base bonus doubled for each earlier handover of the chain, at most the cap
  */
-int handoverBonus(int handover);
+int handoverBonus(int position_in_chain);
 
 }  // namespace scoring_policy
 }  // namespace orbital
