@@ -39,7 +39,7 @@ namespace food_identity_authority {
  */
 class State {
  private:
-  std::map<FoodId, Point> identified_;      // Position of the food holding each given id
+  std::map<FoodId, Point> position_by_id_;  // Position of the food holding each given id
   std::map<FoodId, StepId> blocked_until_;  // Step from which each blocked id may be given again
 
   // Construction

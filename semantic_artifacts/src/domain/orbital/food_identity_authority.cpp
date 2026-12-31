@@ -72,23 +72,23 @@ std::tuple<IdentifiedFood, BlockedUntil> freeIdsOfEatenFood(IdentifiedFood ident
 
 State identifyStartFood(const FoodPositions& food) {
   State state;
-  state.identified_ = identifyUnidentifiedFood({}, {}, food);
+  state.position_by_id_ = identifyUnidentifiedFood({}, {}, food);
   return state;
 }
 
 State observeStep(State state, StepId step, const std::vector<Point>& eaten, const FoodPositions& food) {
   state.blocked_until_ = unblockIdsDue(std::move(state.blocked_until_), step);
-  std::tie(state.identified_, state.blocked_until_) =
-      freeIdsOfEatenFood(std::move(state.identified_), std::move(state.blocked_until_), step, eaten);
-  state.identified_ = identifyUnidentifiedFood(std::move(state.identified_), state.blocked_until_, food);
+  std::tie(state.position_by_id_, state.blocked_until_) =
+      freeIdsOfEatenFood(std::move(state.position_by_id_), std::move(state.blocked_until_), step, eaten);
+  state.position_by_id_ = identifyUnidentifiedFood(std::move(state.position_by_id_), state.blocked_until_, food);
   return state;
 }
 
 std::optional<FoodId> idAt(const State& state, Point position) {
-  return containers::keyOf(state.identified_, position);
+  return containers::keyOf(state.position_by_id_, position);
 }
 
-std::map<FoodId, Point> identifiedFood(const State& state) { return state.identified_; }
+std::map<FoodId, Point> identifiedFood(const State& state) { return state.position_by_id_; }
 
 }  // namespace food_identity_authority
 }  // namespace orbital
