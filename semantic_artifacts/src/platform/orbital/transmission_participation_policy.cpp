@@ -19,7 +19,6 @@ bool isLate(const OrderTransmitted& transmitted, StepId step) {
   return scheduledStepOf(transmitted.transmitted_at) < step;
 }
 
-// The newest due order of the candidate's player, the candidate being due
 OrderNumber newestDueOrder(const OrderTransmitted& candidate,
                            const std::vector<OrderTransmitted>& waiting,
                            StepId step) {
