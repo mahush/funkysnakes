@@ -208,9 +208,10 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
     state.snakes_.emplace(player, snake_authority::initial(snake.head, snake.heading, snake.length));
   }
   requireValidStartLayout(state.snakes_, state.board_);
-  requireStartFoodOnBoard(setup.food, state.board_);
-  requireDistinctStartFood(setup.food);
-  state.food_ = replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.food, state.board_, state.snakes_);
+  requireStartFoodOnBoard(setup.start_food, state.board_);
+  requireDistinctStartFood(setup.start_food);
+  state.food_ =
+      replenishFood(random_int_fn, food_policy::MIN_FOOD_COUNT, setup.start_food, state.board_, state.snakes_);
   state.food_ids_ = food_identity_authority::identifyStartFood(state.food_);
   return state;
 }
@@ -218,10 +219,10 @@ State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& se
 std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const RandomIntGeneratorFn& random_int_fn,
                                                                     State state,
                                                                     const std::vector<Order>& orders) {
-  auto [executing, outcomes, activation_events] =
-      tryActivateEach(std::move(state.executing_), state.ended_, state.round_, state.snakes_, state.board_, orders);
+  auto [executing, outcomes, activation_events] = tryActivateEach(
+      std::move(state.executing_), state.execution_ended_, state.round_, state.snakes_, state.board_, orders);
   state.executing_ = std::move(executing);
-  if (state.ended_) {
+  if (state.execution_ended_) {
     return {std::move(state), std::move(outcomes), std::move(activation_events)};
   }
 
@@ -241,12 +242,12 @@ std::tuple<State, std::vector<ActivationOutcome>, ArenaEvents> tick(const Random
       with_event_accumulation<State>(lens(mutate<&State::food_>,
                                           read<&State::board_, &State::snakes_>,
                                           bindFront(replenishFood, random_int_fn, food_policy::MIN_FOOD_COUNT))),
-      with_event_accumulation<State>(lens(mutate<&State::step_>, read<>, nextStep)));
+      with_event_accumulation<State>(lens(mutate<&State::last_completed_step_>, read<>, nextStep)));
   // clang-format on
 
   auto [stepped, step_events] = step_pipeline_fn(std::move(state), activation_events);
   stepped.food_ids_ = food_identity_authority::observeStep(
-      std::move(stepped.food_ids_), stepped.step_, eatenPositions(step_events), stepped.food_);
+      std::move(stepped.food_ids_), stepped.last_completed_step_, eatenPositions(step_events), stepped.food_);
   return {std::move(stepped), std::move(outcomes), std::move(step_events)};
 }
 
@@ -256,7 +257,7 @@ std::tuple<State, ArenaEvents> endRound(State state) {
     events.emplace_back(OrderEnded{order.id, player, EndReason::ROUND_ENDED, std::nullopt});
   }
   state.executing_.clear();
-  state.ended_ = true;
+  state.execution_ended_ = true;
   return {std::move(state), std::move(events)};
 }
 
@@ -276,21 +277,21 @@ std::set<PlayerId> alivePlayers(const State& state) {
   return alive;
 }
 
-StepId lastCompletedStep(const State& state) { return state.step_; }
+StepId lastCompletedStep(const State& state) { return state.last_completed_step_; }
 
-StepId upcomingStep(const State& state) { return nextStep(state.step_); }
+StepId upcomingStep(const State& state) { return nextStep(state.last_completed_step_); }
 
 std::optional<StepId> expectedCompletionStep(const State& state, const PlayerId& player) {
   const auto executing = state.executing_.find(player);
   if (executing == state.executing_.end() || executing->second.remaining_route.empty()) {
     return std::nullopt;
   }
-  return StepId{state.step_.value + static_cast<int>(executing->second.remaining_route.size())};
+  return StepId{state.last_completed_step_.value + static_cast<int>(executing->second.remaining_route.size())};
 }
 
 std::optional<std::vector<Direction>> routeIfActivatedNow(const State& state, const PlayerId& player, Point target) {
   const auto snake = state.snakes_.find(player);
-  if (state.ended_ || snake == state.snakes_.end() || !snake_authority::alive(snake->second) ||
+  if (state.execution_ended_ || snake == state.snakes_.end() || !snake_authority::alive(snake->second) ||
       !isOnBoard(target, state.board_)) {
     return std::nullopt;
   }
@@ -307,7 +308,14 @@ View view(const State& state) {
   for (const Point position : state.food_) {
     food.push_back(Food{position, food_identity_authority::idAt(state.food_ids_, position)});
   }
-  return View{state.board_, state.snakes_, std::move(food), state.executing_, state.step_, state.ended_};
+  return View{
+      state.board_,
+      state.snakes_,
+      std::move(food),
+      state.executing_,
+      state.last_completed_step_,
+      state.execution_ended_,
+  };
 }
 
 }  // namespace arena_authority
