@@ -94,7 +94,7 @@ TEST(OrbitalFoodIdentityAuthority, GivesSeveralNewFoodsIdsInListOrder) {
 }
 
 /// @brief A stale view naming the id must never point at food that took it over right after
-TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdToNoFoodDuringReuseGap) {
+TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdToNoFoodWhileBlocked) {
   // Given: food at (4,4) holding 0 was eaten in step 1
   State state = food_identity_authority::identifyStartFood({Point{4, 4}, Point{1, 1}});
   state = food_identity_authority::observeStep(std::move(state), StepId{1}, {Point{4, 4}}, {Point{1, 1}});
@@ -106,12 +106,12 @@ TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdToNoFoodDuringReuseGap) {
   EXPECT_EQ(food_identity_authority::idAt(stepped, Point{7, 2}), FoodId{2});
 }
 
-TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdAgainOnceReuseGapPassed) {
+TEST(OrbitalFoodIdentityAuthority, GivesEatenFoodsIdAgainOnceUnblocked) {
   // Given: food at (4,4) holding 0 was eaten in step 1
   State state = food_identity_authority::identifyStartFood({Point{4, 4}, Point{1, 1}});
   state = food_identity_authority::observeStep(std::move(state), StepId{1}, {Point{4, 4}}, {Point{1, 1}});
 
-  // When: step 3, the reuse gap later, adds food at (7,2)
+  // When: step 3, in which its id is unblocked, adds food at (7,2)
   State stepped = food_identity_authority::observeStep(std::move(state), StepId{3}, {}, {Point{1, 1}, Point{7, 2}});
 
   // Then: it holds 0

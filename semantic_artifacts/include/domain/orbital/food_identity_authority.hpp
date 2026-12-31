@@ -46,9 +46,9 @@ State identifyStartFood(const FoodPositions& food);
 // ============================================================================
 
 /**
- * Admitted input: steps up to `INT_MAX - FOOD_ID_REUSE_GAP`; the food after the step, which holds at most one food per
- * cell: every food of the step before that was not eaten, unmoved and in its earlier order, then the food added in the
- * step.
+ * Admitted input: steps up to `INT_MAX - FOOD_ID_BLOCKED_STEPS`; the food after the step, which holds at most one food
+ * per cell: every food of the step before that was not eaten, unmoved and in its earlier order, then the food added in
+ * the step.
  */
 State observeStep(State state, StepId step, const std::vector<Point>& eaten, const FoodPositions& food);
 
