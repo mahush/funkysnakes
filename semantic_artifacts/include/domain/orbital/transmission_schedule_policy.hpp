@@ -30,28 +30,31 @@ namespace transmission_schedule_policy {
  * @esa role Domain Policy
  */
 
-constexpr std::chrono::milliseconds MIN_INTERVAL{500};   // At the end of the round
-constexpr std::chrono::milliseconds MAX_INTERVAL{4000};  // At the start of the round
+constexpr std::chrono::milliseconds INTERVAL_AT_ROUND_END{500};     // At the end of the round
+constexpr std::chrono::milliseconds INTERVAL_AT_ROUND_START{4000};  // At the start of the round
 constexpr StepId FIRST_OPPORTUNITY{1};
+
+constexpr int divideRoundingHalfUp(std::chrono::milliseconds::rep dividend, std::chrono::milliseconds::rep divisor) {
+  return static_cast<int>((dividend + (divisor / 2)) / divisor);
+}
 
 /**
  * @brief Number of steps from an opportunity to the next one
  *
  * @param opportunity Step of an opportunity (not negative)
- * @return Steps on the line from MAX_INTERVAL at the start of the round down to MIN_INTERVAL at its end
- *         (and after it), linear in the opportunity's time, rounded to the nearest whole number of steps
- *         (halves round up), at least one: 20 steps at the start, 3 at the end
+ * @return Steps on the line from INTERVAL_AT_ROUND_START at the start of the round down to INTERVAL_AT_ROUND_END at its
+ * end (and after it), linear in the opportunity's time, rounded to the nearest whole number of steps (halves round up),
+ * at least one: 20 steps at the start, 3 at the end
  */
 constexpr int intervalAfter(StepId opportunity) {
-  const std::chrono::milliseconds duration = pacing_policy::ROUND_TIME_LIMIT;
+  const std::chrono::milliseconds::rep time_limit = std::chrono::milliseconds{pacing_policy::ROUND_TIME_LIMIT}.count();
   const StepId elapsed = opportunity < pacing_policy::LAST_STEP ? opportunity : pacing_policy::LAST_STEP;
-  // The interval scaled by the duration stays whole, so it is rounded to steps only once
-  const std::chrono::milliseconds::rep scaled =
-      (MAX_INTERVAL.count() * duration.count()) -
-      ((MAX_INTERVAL - MIN_INTERVAL).count() * pacing_policy::timeOfStep(elapsed).count());
-  const std::chrono::milliseconds::rep scaled_step = pacing_policy::STEP_INTERVAL.count() * duration.count();
-  const std::chrono::milliseconds::rep steps = (scaled + (scaled_step / 2)) / scaled_step;
-  return steps < 1 ? 1 : static_cast<int>(steps);
+  const std::chrono::milliseconds::rep interval_scaled_by_time_limit =
+      (INTERVAL_AT_ROUND_START.count() * time_limit) -
+      ((INTERVAL_AT_ROUND_START - INTERVAL_AT_ROUND_END).count() * pacing_policy::timeOfStep(elapsed).count());
+  const std::chrono::milliseconds::rep step_scaled_by_time_limit = pacing_policy::STEP_INTERVAL.count() * time_limit;
+  const int steps = divideRoundingHalfUp(interval_scaled_by_time_limit, step_scaled_by_time_limit);
+  return steps < 1 ? 1 : steps;
 }
 
 /**
