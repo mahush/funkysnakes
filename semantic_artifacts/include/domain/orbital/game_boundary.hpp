@@ -127,10 +127,6 @@ struct HandoverOutlookView {
   }
 };
 
-/**
- * It names no step, because what it tells does not depend on when it is read: a food never moves and keeps its id while
- * it lies on the board.
- */
 struct FoodView {
   std::map<FoodId, Point> food;
 
