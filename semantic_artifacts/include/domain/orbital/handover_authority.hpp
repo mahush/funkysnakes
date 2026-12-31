@@ -17,60 +17,27 @@ namespace orbital {
 namespace handover_authority {
 
 /**
- * Orbital Handover Authority - owns the evolution of each player's handover chain over a round
+ * Orbital Handover Authority - owns each player's handover chain over a round: which orders handed over, the bonus each
+ * earned and whether it is held or banked, and what choosing a successor would earn a player now
  *
- * Owns which orders handed over, the handover bonus each earned and whether it is held or banked, and what
- * choosing a successor would earn a player now. It is nested in the Orbital Round Authority, which decides which
- * steps and transmissions it observes and when the chains end, and banks the bonus it reports. It uses the
- * Orbital Scoring Policy for the bonus of a handover, the Transmission Schedule Policy for the handover window and
- * the Orbital Pacing Policy for the end of the round.
- *
- * Handover chain: a successor H hands over from its predecessor F, the player's order that executed
- * last before H activated, when
- * - F completed (H activated without interrupting it; an idle gap between them is fine),
- * - H was submitted at or after the step that activated F and transmitted at the first opportunity at
- *   or after the step that completed F (Transmission Schedule Policy): so H was chosen in the interval
- *   around F's arrival, from the opportunity before it to the one after it. An order transmitted at an
- *   opportunity on a step's time activates only at a later step (Transmission Schedule Policy), so after F's
- *   completion in that step, and
- * - H replaced no earlier selection before it was transmitted.
- * Whether H hands over is decided when H activates: the handover then counts in the chain, is reported
- * as HandoverGranted and earns the
- * Scoring Policy's bonus for its position in it, held for H like its food points and settled with them when H ends,
- * as the Scoring Policy decides for H's end reason. H's completion lets H's own successor hand over in turn;
- * any other ending breaks the chain. An order activating without handing over, an
- * interruption, the player's snake dying (whether or not an order was executing) and the end of the chains
- * break the chain; a rejected order never executed and changes nothing.
- * F's held bonus is settled by F's own ending and is not affected by its successor.
- *
- * The chain is derived from both histories as far as they are known. Transmissions may be learned
- * after the steps they relate to, as when a player-local Order Selection Authority synchronizes late; the
- * chain is then derived again and the difference of the banked bonus is reported when the transmission is
- * learned, so the eventual bonus is the same as if every transmission had been known in time.
- * Chains shown before the histories are complete are provisional. The Arena Authority's history
- * is never rewritten.
+ * It does not decide which steps and transmissions it observes or when the chains end (Round Authority), what a
+ * handover is worth (Scoring Policy) or when the opportunities are (Transmission Schedule Policy).
  *
  * @esa role Domain Authority
  */
 
-/**
- * @brief An observed arena step as far as the handover chain needs it
- */
 struct ObservedStep {
   StepId at;
   std::vector<ActivationOutcome> activations;
   ArenaEvents events;
-  std::set<PlayerId> alive;  // Players whose snake survived the step
+  std::set<PlayerId> alive;
 };
 
-/**
- * @brief A handover the Handover Authority counted
- */
 struct HandoverGranted {
   PlayerId player;
-  OrderNumber successor{};  // The successor that took over
-  int position_in_chain{};  // Its position in the chain
-  int bonus{};              // Bonus held for it until it ends
+  OrderNumber successor{};
+  int position_in_chain{};
+  int bonus{};
 
   bool operator==(const HandoverGranted& other) const noexcept {
     return player == other.player && successor == other.successor && position_in_chain == other.position_in_chain &&
@@ -78,50 +45,34 @@ struct HandoverGranted {
   }
 };
 
-/**
- * @brief A player's handover chain as derived from the known histories
- */
 struct Chain {
-  int length{0};        // Consecutive handovers of the current chain
-  int bonus_banked{0};  // Handover bonus banked so far over the whole round
-  int bonus_held{0};    // Handover bonus held for the executing order, banked if it completes
-  // Completion of the player's last executed order while no other order activated since and the snake
-  // lives; a successor hands over from it only if transmitted at the first opportunity at or after it
+  int length{0};
+  int bonus_banked{0};
+  int bonus_held{0};
   std::optional<StepId> completion_open_to_successor;
-  std::optional<StepId> last_activated_at;                        // Activation of the player's last executed order
-  std::map<OrderNumber, HandoverGranted> handovers_by_successor;  // Every handover counted over the round, by successor
+  std::optional<StepId> last_activated_at;
+  std::map<OrderNumber, HandoverGranted> handovers_by_successor;
 };
 
 struct View;
 enum class HandoverOutlook;
 struct OutlookContext;
 
-/**
- * @brief Handover chains owned by the Orbital Handover Authority
- *
- * A value that callers store, pass and replace with the results of the transitions below. Its
- * fields are private: the chains are read through the queries and evolve only through the
- * transitions.
- */
 class State {
  private:
-  // Histories the chains are derived from
-  std::map<PlayerId, std::vector<OrderTransmitted>> learned_transmissions_;  // Learned transmissions per player
-  std::vector<ObservedStep> observed_steps_;                                 // Observed steps, in step order
-  std::map<PlayerId, Chain> chains_;                                         // Derived chain per player
-  bool ended_{false};                                                        // Set once the chains ended
+  std::map<PlayerId, std::vector<OrderTransmitted>> learned_transmissions_;
+  std::vector<ObservedStep> observed_steps_;
+  std::map<PlayerId, Chain> chains_;
+  bool ended_{false};
 
-  // Construction
   friend State startChains(const std::vector<PlayerId>& players);
 
-  // Transitions
   friend std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
       State state, const ObservedStep& step);
   friend std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
       State state, const OrderTransmitted& transmitted);
   friend std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
 
-  // Queries
   friend View view(const State& state);
   friend HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 };
@@ -130,12 +81,6 @@ class State {
 // Construction: establish a valid initial state from explicit setup
 // ============================================================================
 
-/**
- * @brief Start the players' handover chains
- *
- * @param players Players taking part, each without a handover
- * @return Chains of the players, none of them ended
- */
 State startChains(const std::vector<PlayerId>& players);
 
 // ============================================================================
@@ -143,121 +88,53 @@ State startChains(const std::vector<PlayerId>& players);
 // ============================================================================
 
 /**
- * @brief Follow one arena step in every player's chain
- *
- * Activations of the step count as handovers as far as the activating orders' transmissions are
- * known; see observeTransmission for transmissions learned later. Steps observed after the chains ended
- * change nothing.
- *
- * Admitted input: every step exactly once, in step order, with its events in the order the Arena Authority
- * reported them.
- *
- * @param state Current chains
- * @param step The observed step
- * @return Tuple of (updated chains, handovers counted with this step, handover bonus banked with this step per
- *         player)
+ * Admitted input: every step exactly once, in step order, with its events in the order the Arena Authority reported
+ * them.
  */
 std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeStep(
     State state, const ObservedStep& step);
 
 /**
- * @brief Learn that a player's order was transmitted
- *
- * The transmission counts with its own submission step, whenever it is learned. If steps already
- * observed show that the order took over as a handover, the handover is counted now and its bonus is
- * held or, if the order already completed, banked; if it changes which
- * order preceded a counted handover, that bonus is withdrawn: banked negatively. Transmissions learned after the
- * chains ended or of a player without a chain change nothing. An order's transmission counts once: a later record
- * for an already known order, also with other steps, changes nothing, so a submission step cannot be
- * rewritten by resending.
- *
  * Admitted input: transmissions of the round the steps belong to, in any order relative to the steps.
  *
- * @param state Current chains
- * @param transmitted The transmission
- * @return Tuple of (updated chains, handovers counted now, change of the handover bonus banked per player)
+ * If every transmission is learned before the chains end, the bonus banked in the end is the same as if each had been
+ * learned before the steps. Until then the chains are provisional, and a bonus already banked can be withdrawn.
  */
 std::tuple<State, std::vector<HandoverGranted>, std::vector<scoring_policy::Bank>> observeTransmission(
     State state, const OrderTransmitted& transmitted);
 
-/**
- * @brief End every chain
- *
- * Every chain breaks, and the handover bonus held for orders still executing is settled as the Scoring Policy
- * decides for orders the end of the round ends. Ended chains stay ended: later steps and transmissions change
- * nothing, and no handover is to be expected.
- *
- * @param state Current chains
- * @return Tuple of (ended chains, handover bonus banked with the end per player)
- */
 std::tuple<State, std::vector<scoring_policy::Bank>> endChains(State state);
 
 // ============================================================================
 // Queries: read the state without evolving it
 // ============================================================================
 
-/**
- * @brief A player's handover chain
- */
 struct PlayerChain {
-  int length;      // Consecutive handovers of the current chain
-  int bonus_held;  // Handover bonus of the executing order that counts only if it completes
-  int next_bonus;  // Bonus the next handover of the chain would earn
+  int length;
+  int bonus_held;
+  int next_bonus;
 };
 
-/**
- * @brief Projection of the chains for presentation
- */
 struct View {
   std::map<PlayerId, PlayerChain> players;
 };
 
-/**
- * @brief Project the chains
- *
- * @param state Current chains
- * @return The chain of every player
- */
 View view(const State& state);
 
-/**
- * @brief What choosing a successor would earn a player now
- */
 enum class HandoverOutlook {
-  NONE,             // No handover window is open, or nothing chosen now could hand over
-  CHOOSE_NOW,       // A successor chosen now would hand over
-  SUCCESSOR_READY,  // The selected successor hands over if it takes over as expected
+  NONE,
+  CHOOSE_NOW,
+  SUCCESSOR_READY,
 };
 
-/**
- * @brief What the other owners know about a player's orders, as the handover outlook needs it
- */
 struct OutlookContext {
-  StepId now{};                                  // Current step, not before the last observed step
-  std::optional<StepId> expected_completion;     // Step at which the executing order is expected to complete
-  std::optional<StepId> selection_submitted_at;  // Submission step of the selected, not yet transmitted order
-  bool selection_replaced_another{false};        // Whether that selection replaced an earlier one
-  bool transmitted_order_waiting{false};         // Whether a transmitted order waits for activation
+  StepId now{};  // Not before the last observed step
+  std::optional<StepId> expected_completion;
+  std::optional<StepId> selection_submitted_at;
+  bool selection_replaced_another{false};
+  bool transmitted_order_waiting{false};
 };
 
-/**
- * @brief What choosing a successor would earn a player now
- *
- * The predecessor is the executing order, completing as expected, or else the last completed order
- * while its completion is open. A choice made now hands over if the opportunity of its submission is the
- * first opportunity after that completion (both Transmission Schedule Policy): the handover window. The
- * round concludes at the end of its duration (Pacing Policy) before anything is transmitted then, so a handover
- * window whose opportunity falls at or after that end offers nothing. A transmitted order waiting for activation takes
- * over first, so nothing chosen now hands over from the predecessor. A selection hands over only if it replaced none
- * and was submitted at or after the predecessor's activation, as for a counted handover.
- *
- * @param state Current chains
- * @param player The player
- * @param context The player's orders and current step as the other owners know them
- * @return NONE once the chains ended, for a player without a chain, outside the handover window and when nothing
- *         chosen now could hand over; CHOOSE_NOW in the handover window without a selection; SUCCESSOR_READY for a
- *         qualifying selection
- */
 HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, const OutlookContext& context);
 
 }  // namespace handover_authority
