@@ -48,7 +48,7 @@ TEST(PacingPolicy, PlacesTimeWithinStepInThatStep) {
 /// @brief Only a clock that runs behind the round's timeline produces such a time
 TEST(PacingPolicy, PlacesTimeBeforeRoundStartInStepZero) {
   // When: the step of a time before round start is asked
-  constexpr StepId step = pacing_policy::stepAt(milliseconds{-50});
+  constexpr StepId step = pacing_policy::stepAt(milliseconds{-300});
 
   // Then: it is step 0
   EXPECT_EQ(step, StepId{0});
