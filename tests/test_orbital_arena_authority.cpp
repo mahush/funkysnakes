@@ -590,6 +590,31 @@ TEST(OrbitalArenaAuthority, ReportsNoRouteToTargetOffBoard) {
   EXPECT_FALSE(route.has_value());
 }
 
+TEST(OrbitalArenaAuthority, ReportsNoRouteForDeadSnake) {
+  // Given: A and B died in a head-on collision
+  auto [state, outcomes, events] = arena_authority::tick(
+      makeNoRandom(),
+      makeArena(SnakeSetup{Point{5, 5}, Direction::RIGHT, 2}, SnakeSetup{Point{7, 5}, Direction::LEFT, 2}, {}),
+      {});
+
+  // When: A's route to (2,2) is asked for
+  std::optional<std::vector<Direction>> route = arena_authority::routeIfActivatedNow(state, PLAYER_A, Point{2, 2});
+
+  // Then: there is none
+  EXPECT_FALSE(route.has_value());
+}
+
+TEST(OrbitalArenaAuthority, ReportsNoRouteAfterRoundEnded) {
+  // Given: the round ended while A's snake was alive
+  auto [ended, end_events] = arena_authority::endRound(makeArena(SnakeSetup{Point{4, 2}, Direction::RIGHT, 3}, {}));
+
+  // When: A's route to (8,5) is asked for
+  std::optional<std::vector<Direction>> route = arena_authority::routeIfActivatedNow(ended, PLAYER_A, Point{8, 5});
+
+  // Then: there is none
+  EXPECT_FALSE(route.has_value());
+}
+
 /// @section arena_authority::upcomingStep
 
 TEST(OrbitalArenaAuthority, NamesStepAfterLastCompletedOneAsUpcoming) {
