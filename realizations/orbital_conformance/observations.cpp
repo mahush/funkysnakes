@@ -194,8 +194,8 @@ std::string describe(const ActivationOutcome& outcome) { return std::visit(Activ
 std::string describe(const ArenaEvent& event) { return std::visit(EventText{}, event); }
 
 std::string describe(const round_authority::HandoverGranted& handover) {
-  return "handover to " + orderText(handover.player, handover.order) + " chain " + std::to_string(handover.chain) +
-         " bonus " + std::to_string(handover.bonus);
+  return "handover to " + orderText(handover.player, handover.successor) + " chain " +
+         std::to_string(handover.position_in_chain) + " bonus " + std::to_string(handover.bonus);
 }
 
 std::string describe(const game_boundary::StartRejected& rejected) {

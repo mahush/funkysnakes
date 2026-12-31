@@ -117,11 +117,11 @@ std::map<PlayerId, round_authority::HandoverOutlook> outlooksOf(const State& sta
     }
     if (const auto selection = state.selections.selections.find(player);
         selection != state.selections.selections.end()) {
-      context.selected_at = selection->second.submitted_at;
-      context.selection_replaced = selection->second.replaced.has_value();
+      context.selection_submitted_at = selection->second.submitted_at;
+      context.selection_replaced_another = selection->second.replaced.has_value();
     }
     for (const OrderTransmitted& sent : waiting) {
-      context.transmission_pending = context.transmission_pending || sent.player == player;
+      context.transmitted_order_waiting = context.transmitted_order_waiting || sent.player == player;
     }
     outlooks[player] = round_authority::handoverOutlook(*state.game, player, context);
   }
