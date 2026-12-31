@@ -17,8 +17,6 @@ namespace scoring_policy {
  *
  * It does not apply points to a score (Round Authority) or decide whether an order hands over (Handover Authority).
  *
- * Food and collision values follow classic snake, except for food without an order.
- *
  * @esa role Domain Policy
  */
 
