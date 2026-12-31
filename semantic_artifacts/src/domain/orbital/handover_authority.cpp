@@ -25,20 +25,20 @@ struct Execution {
   std::optional<EndReason> end_reason;
 };
 
-// A successor is chosen for its predecessor when it was submitted at or after the predecessor activated and
-// replaced no earlier selection
-bool choseAfterActivation(bool replaced, StepId submitted_at, StepId predecessor_activated_at) {
-  return !replaced && predecessor_activated_at <= submitted_at;
+bool chosenForPredecessor(bool replaced_a_selection, StepId submitted_at, StepId predecessor_activated_at) {
+  const bool submitted_since_activation = submitted_at >= predecessor_activated_at;
+  return submitted_since_activation && !replaced_a_selection;
 }
 
-// An activating order hands over when its predecessor completed, the order was chosen for it, and it was sent
-// at the first opportunity at or after the predecessor's completion: a choice made earlier would have been sent
-// before and interrupted it
 bool handsOver(const OrderTransmitted& successor, const std::optional<Execution>& predecessor) {
-  return predecessor && predecessor->end_reason == EndReason::COMPLETED &&
-         choseAfterActivation(successor.replaced.has_value(), successor.submitted_at, predecessor->activated_at) &&
-         successor.transmitted_at ==
-             transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
+  const bool predecessor_completed = predecessor && predecessor->end_reason == EndReason::COMPLETED;
+  if (!predecessor_completed) {
+    return false;
+  }
+  const bool sent_at_first_opportunity_after_completion =
+      successor.transmitted_at == transmission_schedule_policy::firstOpportunityAfterCompletion(*predecessor->ended_at);
+  return sent_at_first_opportunity_after_completion &&
+         chosenForPredecessor(successor.replaced.has_value(), successor.submitted_at, predecessor->activated_at);
 }
 
 // The player's chain while it is derived step by step, with what the derivation tracks beside it
@@ -251,20 +251,20 @@ HandoverOutlook handoverOutlook(const State& state, const PlayerId& player, cons
   if (!completion) {
     return HandoverOutlook::NONE;
   }
-  // A choice made now hands over only if its submission is sent at the first opportunity after the completion
   const StepId handover_opportunity = transmission_schedule_policy::firstOpportunityAfterCompletion(*completion);
-  const bool sent_in_time = transmission_schedule_policy::opportunityOfSubmission(context.now) == handover_opportunity;
-  // The round concludes before an opportunity at or after its end could transmit the choice
-  if (handover_opportunity >= pacing_policy::LAST_STEP || !sent_in_time || context.transmission_pending) {
+  const bool submission_meets_handover_opportunity =
+      transmission_schedule_policy::opportunityOfSubmission(context.now) == handover_opportunity;
+  const bool round_concludes_before_transmission = handover_opportunity >= pacing_policy::LAST_STEP;
+  if (!submission_meets_handover_opportunity || round_concludes_before_transmission || context.transmission_pending) {
     return HandoverOutlook::NONE;
   }
   if (!context.selected_at) {
     return HandoverOutlook::CHOOSE_NOW;
   }
   const std::optional<StepId>& activated = chain->second.last_activation;
-  const bool qualifies =
-      activated && choseAfterActivation(context.selection_replaced, *context.selected_at, *activated);
-  return qualifies ? HandoverOutlook::SUCCESSOR_READY : HandoverOutlook::NONE;
+  const bool selection_hands_over =
+      activated && chosenForPredecessor(context.selection_replaced, *context.selected_at, *activated);
+  return selection_hands_over ? HandoverOutlook::SUCCESSOR_READY : HandoverOutlook::NONE;
 }
 
 }  // namespace handover_authority
