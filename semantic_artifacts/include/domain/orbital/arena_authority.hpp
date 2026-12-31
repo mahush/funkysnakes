@@ -58,7 +58,7 @@ struct ExecutingOrder {
 struct RoundSetup {
   RoundId round;
   StartLayout layout;
-  FoodPositions food;  // Food placed at start; topped up to the Food Policy's minimum
+  FoodPositions start_food;  // Food placed at start; topped up to the Food Policy's minimum
 };
 
 struct View;
@@ -80,8 +80,8 @@ class State {
   FoodPositions food_;
   food_identity_authority::State food_ids_;       // Which food is known by which id
   std::map<PlayerId, ExecutingOrder> executing_;  // Per snake
-  StepId step_{0};                                // Last completed step
-  bool ended_{false};                             // Execution of the round has ended
+  StepId last_completed_step_{0};                 // Last completed step
+  bool execution_ended_{false};                   // Execution of the round has ended
 
   // Construction
   friend State startRound(const RandomIntGeneratorFn& random_int_fn, const RoundSetup& setup);

@@ -1538,7 +1538,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsSelectionViewToPlayerWhoseSnakeDied)
                                              StartLayout{Board{20, 10},
                                                          {{PLAYER_A, SnakeSetup{Point{5, 5}, Direction::RIGHT, 2}},
                                                           {PLAYER_B, SnakeSetup{Point{7, 5}, Direction::LEFT, 2}}}},
-                                             makeLanes({}).food});
+                                             makeLanes({}).start_food});
   player_a_.clear();
   player_b_.clear();
   shared_screen_.clear();
@@ -1614,7 +1614,7 @@ TEST_F(OrbitalGameDomainApplication, ReportsFoodViewToPlayersWhoseSnakesDied) {
                                              StartLayout{Board{20, 10},
                                                          {{PLAYER_A, SnakeSetup{Point{5, 5}, Direction::RIGHT, 2}},
                                                           {PLAYER_B, SnakeSetup{Point{7, 5}, Direction::LEFT, 2}}}},
-                                             makeLanes({}).food});
+                                             makeLanes({}).start_food});
   player_a_.clear();
   player_b_.clear();
 
