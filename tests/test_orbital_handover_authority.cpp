@@ -189,6 +189,23 @@ TEST(OrbitalHandoverAuthority, AwardsBonusAfterIdleGapBetweenPredecessorAndSucce
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
 }
 
+/// @brief An order whose target is already under the snake's head activates and completes in one step
+TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorOfOrderCompletedAtActivation) {
+  // Given: 1 activated and completed in step 2; 2, submitted in step 10 and sent in step 21, activated in step 22
+  State state = learn(startedChains(), makeOrderTransmittedByA(1, 0, 1));
+  state = step(std::move(state), 2, {makeOrderActivated(1)}, {makeCompletedOrderEnded(1)});
+  state = learn(std::move(state), makeOrderTransmittedByA(2, 10, 21));
+  state = step(std::move(state), 22, {makeOrderActivated(2)}, {});
+
+  // When: 2 completes
+  auto [observed, granted, banked] =
+      handover_authority::observeStep(std::move(state), makeObservedStep(25, {}, {makeCompletedOrderEnded(2)}));
+
+  // Then: 2 handed over from 1 and A banks the base bonus
+  EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, 10}}));
+  EXPECT_EQ(chainOfA(observed).length, 1);
+}
+
 /// @brief The handover window reaches past the predecessor's arrival up to the opportunity that sends the successor
 TEST(OrbitalHandoverAuthority, AwardsBonusToSuccessorSubmittedAfterCompletionBeforeOpportunity) {
   // Given: 1 completed in step 15; 2 was submitted in step 17, transmitted in step 21 and activated in step 22
@@ -522,7 +539,9 @@ TEST(OrbitalHandoverAuthority, WithdrawsHandoverBonusWhenLateTransmissionReveals
       handover_authority::observeTransmission(std::move(state), makeOrderTransmittedByA(3, 14, 15));
 
   // Then: 2's predecessor was 3, which was not executing when 2 was submitted, so the bonus banked before is withdrawn
+  //       and no handover is reported
   EXPECT_EQ(banked, (std::vector<Bank>{{PLAYER_A, -10}}));
+  EXPECT_TRUE(granted.empty());
   EXPECT_EQ(chainOfA(observed).length, 0);
 }
 
