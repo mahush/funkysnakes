@@ -42,9 +42,9 @@ struct Inputs {
   unsigned random_seed;  // Of the randomness the owners draw from
   // Taps of the players of the run only (playersOfRun); played in time order, whatever their order here
   std::vector<Tap> taps;
-  std::chrono::milliseconds until{pacing_policy::GAME_DURATION};  // How long after the start the run lasts; a tap
-                                                                  // after that is not played
-  PlayerId starter{PLAYER_A};                                     // The player of the run who starts the game
+  std::chrono::milliseconds until{pacing_policy::ROUND_TIME_LIMIT};  // How long after the start the run lasts; a tap
+                                                                     // after that is not played
+  PlayerId starter{PLAYER_A};                                        // The player of the run who starts the game
 };
 
 /**

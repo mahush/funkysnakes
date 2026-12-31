@@ -432,7 +432,7 @@ TEST(OrbitalRoundAuthority, PromptsHandoverBeforeExpectedCompletion) {
   EXPECT_EQ(outlook, round_authority::HandoverOutlook::CHOOSE_NOW);
 }
 
-/// @brief Conclusion ends the chains, also when it comes before the end of the round's duration
+/// @brief Conclusion ends the chains, also when it comes before the round's time limit
 TEST(OrbitalRoundAuthority, OffersNoHandoverAfterConclusion) {
   // Given: A's order 1 executes, and the round concluded in step 3 as no snake was alive any more
   State state = std::get<0>(round_authority::observeStep(withOrderExecuting(), StepId{3}, {}, {}, {}));
