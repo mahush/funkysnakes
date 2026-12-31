@@ -99,10 +99,10 @@ std::map<PlayerId, round_authority::HandoverOutlook> handoverOutlooks(const Stat
       context.expected_completion = completion->second;
     }
     if (const auto selection = selections.selections.find(player); selection != selections.selections.end()) {
-      context.selected_at = selection->second.submitted_at;
-      context.selection_replaced = selection->second.replaced.has_value();
+      context.selection_submitted_at = selection->second.submitted_at;
+      context.selection_replaced_another = selection->second.replaced.has_value();
     }
-    context.transmission_pending =
+    context.transmitted_order_waiting =
         std::any_of(state.transmitted.begin(), state.transmitted.end(), [&player](const OrderTransmitted& sent) {
           return sent.player == player;
         });

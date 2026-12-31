@@ -68,12 +68,13 @@ struct ObservedStep {
  */
 struct HandoverGranted {
   PlayerId player;
-  OrderNumber order{};  // The successor that took over
-  int chain{};          // Its position in the chain
-  int bonus{};          // Bonus held for it until it ends
+  OrderNumber successor{};  // The successor that took over
+  int position_in_chain{};  // Its position in the chain
+  int bonus{};              // Bonus held for it until it ends
 
   bool operator==(const HandoverGranted& other) const noexcept {
-    return player == other.player && order == other.order && chain == other.chain && bonus == other.bonus;
+    return player == other.player && successor == other.successor && position_in_chain == other.position_in_chain &&
+           bonus == other.bonus;
   }
 };
 
@@ -86,9 +87,9 @@ struct Chain {
   int bonus_held{0};    // Handover bonus held for the executing order, banked if it completes
   // Completion of the player's last executed order while no other order activated since and the snake
   // lives; a successor hands over from it only if transmitted at the first opportunity at or after it
-  std::optional<StepId> open_completion;
-  std::optional<StepId> last_activation;             // Activation of the player's last executed order
-  std::map<OrderNumber, HandoverGranted> handovers;  // Every handover counted over the round, by successor
+  std::optional<StepId> completion_open_to_successor;
+  std::optional<StepId> last_activated_at;                        // Activation of the player's last executed order
+  std::map<OrderNumber, HandoverGranted> handovers_by_successor;  // Every handover counted over the round, by successor
 };
 
 struct View;
@@ -105,10 +106,10 @@ struct OutlookContext;
 class State {
  private:
   // Histories the chains are derived from
-  std::map<PlayerId, std::vector<OrderTransmitted>> transmissions_;  // Learned transmissions per player
-  std::vector<ObservedStep> steps_;                                  // Observed steps, in step order
-  std::map<PlayerId, Chain> chains_;                                 // Derived chain per player
-  bool ended_{false};                                                // Set once the chains ended
+  std::map<PlayerId, std::vector<OrderTransmitted>> learned_transmissions_;  // Learned transmissions per player
+  std::vector<ObservedStep> observed_steps_;                                 // Observed steps, in step order
+  std::map<PlayerId, Chain> chains_;                                         // Derived chain per player
+  bool ended_{false};                                                        // Set once the chains ended
 
   // Construction
   friend State startChains(const std::vector<PlayerId>& players);
@@ -232,11 +233,11 @@ enum class HandoverOutlook {
  * @brief What the other owners know about a player's orders, as the handover outlook needs it
  */
 struct OutlookContext {
-  StepId now{};                               // Current step, not before the last observed step
-  std::optional<StepId> expected_completion;  // Step at which the executing order is expected to complete
-  std::optional<StepId> selected_at;          // Submission step of the selected, not yet transmitted order
-  bool selection_replaced{false};             // Whether that selection replaced an earlier one
-  bool transmission_pending{false};           // Whether a transmitted order waits for activation
+  StepId now{};                                  // Current step, not before the last observed step
+  std::optional<StepId> expected_completion;     // Step at which the executing order is expected to complete
+  std::optional<StepId> selection_submitted_at;  // Submission step of the selected, not yet transmitted order
+  bool selection_replaced_another{false};        // Whether that selection replaced an earlier one
+  bool transmitted_order_waiting{false};         // Whether a transmitted order waits for activation
 };
 
 /**
