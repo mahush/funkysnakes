@@ -1,8 +1,5 @@
 #pragma once
 
-// Mechanics of the Orbital Arena Authority: plumbing that makes no gameplay decision.
-// Private to the Authority's implementation; the step sequence, its guards and rules stay in arena_authority.cpp.
-
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -25,7 +22,6 @@ inline ArenaEvents appendEvents(ArenaEvents events, const ArenaEvents& more) {
   return events;
 }
 
-// Collision events as arena events, in order
 inline ArenaEvents toArenaEvents(const CollisionEvents& collision_events) {
   ArenaEvents events;
   for (const CollisionEvent& event : collision_events) {
