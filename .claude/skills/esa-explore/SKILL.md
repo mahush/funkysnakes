@@ -12,10 +12,13 @@ contract names. Use both after reading the owner statements, not instead of them
 
 ## Terms
 
-The ESA terms used here (owner, Domain Authority and Policy, public contract, semantic artifact) are defined in the
-section `Glossary` of the Basic Memory note **ESA Rule Set for Agents** (project `mattimemory2026/personal`,
-`coding/funkyposts/blog/executable-semantic-architecture/esa-rule-set-for-agents`). Read that section with `bm_read`
-before step 1 unless it is already in context.
+- **Authority:** owns how a meaningful state may evolve. Only it defines what a valid change is.
+- **Policy:** owns a meaningful stateless choice: a constant, or a mapping from facts to answers.
+- **Owner:** an Authority or a Policy. Domain ones own what would still make sense with the whole product in one
+  process, platform ones what exists only because of how the product is realized.
+- **Public contract:** the operations at which an owner meets its users: an Authority's construction, transitions and
+  queries, a Policy's answers.
+- **Semantic artifact:** every owner, and the Domain System Boundary, which decides nothing itself.
 
 ## Procedure
 
@@ -88,5 +91,5 @@ Quote the owners' rule statements briefly where they settle a point.
   headers' "out of scope" statements, and say that the relations were not derived from the code.
 - **The listing reports what it could not place:** a namespace without a role, or a declaration no translation unit
   reaches. Name it under Open; the relations around it are incomplete.
-- **The question turns into design, review, classification or a change:** stop exploring and load the full ESA rule
-  set (in funkysnakes: the `esa` skill).
+- **The question turns into design, review, classification or a change:** stop exploring and load the ESA rules
+  (in funkysnakes: the `esa` skill).
