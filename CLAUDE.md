@@ -175,7 +175,7 @@ work, none.
 | `actor-patterns` | actors and messages of the classic snake (`include/snake`, `src/`) |
 | `glossary` | understanding a project term or concept, naming a new one, or changing `GLOSSARY.md` |
 | `esa-explore` | needing to know what the game or a semantic artifact decides, or where a change to it would reach, also while planning, changing or reviewing code, before any search across the repository, even for one identifier |
-| `esa` | any ESA or Orbital design, plan, review or classification (`semantic_artifacts/`, `realizations/`), at the start of the session |
+| `esa` | planning, writing, changing or reviewing any code, before the first proposal or question |
 | `esa-comments` | writing, changing or reviewing code in `semantic_artifacts/` or `realizations/` |
 | `naming-rule-set` (user level) | choosing or reviewing names; run its naming pass before every commit |
 | `stratified-design` (user level) | deciding where behavior belongs, what to extract or what an interface hides, in any code including `tools/`, and reviewing that structure |

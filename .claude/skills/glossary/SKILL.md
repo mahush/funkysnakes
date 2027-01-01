@@ -34,7 +34,7 @@ A term that passes both tests:
 
    | Vocabulary | Source |
    |---|---|
-   | Executable Semantic Architecture | `esa` skill: the ESA Rule Set's glossary and the skill's own *Terms* |
+   | Executable Semantic Architecture | `esa` skill: its rules, and its `terms.md` |
    | Owners by name (*Round Authority*) | their `@esa role` declarations, listed through `esa-explore` |
    | Lenses, views, decorators | `functional-programming` skill |
    | Actors, topics | `actor-patterns` skill |

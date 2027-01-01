@@ -1,104 +1,136 @@
 ---
 name: esa
-description: "Executable Semantic Architecture (ESA) in this repo (semantic_artifacts/, realizations/): loads the ESA Rule Set for Agents from Basic Memory (its basics plus the rule groups the work needs), plus where mechanics go. Load at the start of any session that designs, plans, reviews or classifies ESA or Orbital changes, before the first proposal or question."
+description: "Executable Semantic Architecture (ESA): put the product's meaning into owners and keep all other code mechanical. Load before planning, writing, changing or reviewing any code, before the first proposal or question."
 ---
 
 # Executable Semantic Architecture
 
-## Load the ESA Rule Set first
+ESA concentrates the product's **meaning** in **semantic artifacts**, above all its **owners**, so that all other code
+is **mechanics**: it carries meaning out and adds none. Shape the code that way. Then each piece of meaning can be read
+in one place, and a realization can change while the domain stays as it is. (CORE-01, REAL-01)
 
-Read the Basic Memory note **ESA Rule Set for Agents** with `bm_read` (project `mattimemory2026/personal`,
-`coding/funkyposts/blog/executable-semantic-architecture/esa-rule-set-for-agents`), one `section` per call, following
-the continuation line when a read is cut. Do it before the first proposal or question, not when asked to: having it
-listed is not the same as having read it.
+## Working with ESA
 
-1. **Always** read the basics: `How to use this note`, `Core idea`, `Glossary`, `Decision path for a piece of code`,
-   `Working practice` and `Not settled: ask, do not invent`.
-2. **Then** read every rule group the work touches; when unsure whether a group applies, read it:
-   - `A. Meaning and mechanics`
-   - `B. Domain Authorities`
-   - `C. Domain Policies`
-   - `D. Scope, boundary and execution interface`
-   - `E. Domain Application and composition`
-   - `F. Time, order and topology`
-   - `G. Platform decisions and realizations`
-   - `H. Testing and conformance`
-   - `I. Changing, reviewing and delegating`
-3. When a rule you read cites a rule of a group you have not read, read that group too.
+What to mind when you plan, write or review code; report only what it turns up. (working practice, no ESA rule)
 
-To review or classify a PR, follow the same steps. Group I always applies, as it decides what an AI may settle;
-choose the other groups by the files and roles the diff touches, and read a further group when a finding needs it
-rather than up front.
+**Before you start**
 
-The "Working practice" section holds rules on applying ESA effectively; new ones go there (W<n>, with the case they
-come from).
+- Know whether the task preserves meaning (rule 1) or changes it, which owners it may touch, and what evidence will show
+  that. (CHG-03, CHG-46)
+- Find the semantic artifacts involved with the project's own queries for them, if its `CLAUDE.md` names any. Read their
+  contracts first and reason from them, not from the shape of the code: a path that handles a case is no evidence that
+  the case occurs.
+- Read each [reference](#references) the task reaches.
 
-## Terms
+**While you work**
 
-These add to the Rule Set's glossary:
+- This is about the product's meaning. Build and developer tools have none; generators and conformance harnesses count,
+  because they decide what the product does or what passes as correct. (CHG-08)
+- Look for **leaked meaning** in the code you write and the code you work on. It looks like plumbing: a default, filter,
+  guard or early return, an order, what happens at the start or end of something, what the code relies on a link or
+  component to do. Ask of each whether it is meaning or mechanics. If all of it is mechanics, say what shows it; the
+  rest of this section doesn't apply. (CORE-10, CHG-10)
+- Put meaning in its home: a decision or a rule of state in exactly one owner, a guarantee or an assumption stated once,
+  an interaction at the boundary. Start from the owners that exist: what must agree with the rules of one belongs to it.
+- Ask the developer when meaning has no home, when its answer is open, or when you would change existing meaning that
+  the task did not ask for, platform meaning included. Show from the contracts, or by a check, that the case can occur,
+  and propose an answer with its alternatives. Leave that part open, visibly, and go on with what doesn't depend on it.
+- Change the domain first and its realizations after it. (CHG-21)
 
-- **Fact:** what is true at one moment, or what has just changed, as its owner established it.
-- **Intent:** what an owner decided should happen outside its own state, returned for others to carry out.
-- **Admitted input:** the calls a contract covers. Beyond them the callee promises nothing.
-- **Nested Authority:** an Authority whose state another Authority holds and drives.
-- **Projection:** a view put together from what owners answer. It decides nothing.
-- **Delegation boundary:** the line below which code is checked only against its guarantees and tests, not reviewed for
-  meaning.
-- **Pinned behavior:** behavior that looks unintended but is kept on purpose, with a test, until someone decides the
-  rule.
+**Before you finish**
 
-## Orient in the Code
+- Every such choice in the code you changed or reviewed is either meaning with a home or mechanics, and you can say what
+  shows it.
+- Each rule the task touched can be read in one owner, in one piece. The Domain Application runs the domain ones without
+  a realization, and all wiring passes the wiring test (rule 12).
+- Tests or histories show the intended change or that nothing meaningful changed. Every expectation that changed belongs
+  to an intended change, and you state the limits of the evidence.
+- The closing check of each reference you used holds.
+- Only if you struggled, because a rule was missing, unclear, wrong or in conflict with another, or you had to work
+  around this skill, write one line of visible text per struggle:
+  `REFLECT esa | struggle: <what happened, at which rule or line> | settled by: <what resolved it, or open> | idea: <one change to the skill, a working practice or a full rule by its ID>`
 
-Before planning a change or reviewing one, choose what to read around it with the ESA model (queries in CLAUDE.md, "ESA
-model"): `context` and `deps --reverse` for the owners, realizations and front ends it may affect, `tests` for the
-behavior already pinned, `calltree` for the level of a large owner the change belongs to.
+## Rules
 
-## Role Declarations
+**Meaning**
 
-Each owner, Platform Guarantee, Platform Assumption, Domain Application, Domain System Boundary and execution interface declares its ESA role in the doc
-comment that states it, inside its namespace, as the last line `@esa role <role>`. `<role>` is a term of the rule set's glossary: `Domain Authority`, `Domain Policy`,
-`Platform Authority`, `Platform Policy`, `Platform Guarantee`, `Platform Assumption`, `Domain Application`, `Domain System Boundary` or `Execution interface`.
+1. **Meaning** is everything whose change could change what the product does or what others may rely on. Its kinds are
+   product decisions, an Authority's rules for how state evolves, Platform Guarantees and Platform Assumptions, and the
+   interactions at the boundary. (CORE-14, CORE-31, CORE-33, CHG-01, CHG-48)
+2. **Product decision:** a choice where a reasonable alternative would change the product's behavior. Constants,
+   mappings, orderings, filters and defaults count alike. (CORE-06)
+3. **Mechanics:** code whose behavior the owners and stated guarantees already fix, so every option behaves the same.
+   Purity, size and location don't make code mechanical; a claim that it is needs evidence. (CORE-07, CORE-09, CHG-10)
+4. **Domain or platform:** **domain** semantics say what the product means, however it is realized; they would still
+   make sense with the whole product in one process. **Platform** semantics exist only because of how the product is
+   realized, such as retries or deduplication. Both are meaning, both shape what users experience, and their owners are
+   found by the same tests. (CORE-16, CORE-18, CORE-28)
 
-```cpp
-namespace scoring_policy {
+**Owners**
 
-/**
- * Orbital Scoring Policy - decides what arena events are worth and when points count
- * ...
- *
- * @esa role Domain Policy
- */
+5. **Authority:** owns how a meaningful state may evolve. Rules that must agree with each other share one Authority;
+   states whose rules need not agree get separate ones. (OWN-01, OWN-05)
+6. **Policy:** owns a stateless choice that need not agree with the rules of the state it is applied to. It is a
+   constant, or takes facts and returns answers. A function from a state to its successor is Authority work, however
+   pure. (OWN-35, OWN-39, OWN-41)
+7. **Applying is not owning:** an Authority that applies a Policy's answer does not own that decision. (CORE-22, OWN-47)
+8. **Fact:** what an Authority established in its own state. A Policy establishes none: it answers what a fact means.
+   Others receive a fact, perhaps late, or ask the Authority through its queries; they never read its representation.
+   (CORE-23, CORE-26, OWN-21, OWN-49)
+9. **Every input has a result:** an owner defines one for each input that can arrive in the intended realizations,
+   stale, duplicate and out of scope included. (OWN-28)
+10. **Every input is explicit:** an owner is given all it needs as parameters, such as other owners' facts, time and
+    randomness, and fetches nothing itself. The same inputs give the same result. (OWN-27)
+
+**Composition**
+
+11. **Boundary:** the interface through which counterparts, the users and other systems outside, meet the product. It
+    declares interactions and decides nothing. (APP-06, APP-07)
+12. **Wiring** connects owners. The **wiring test** asks of each condition: does it pass on an owner's answer, or decide
+    what follows from a fact? The second is a decision that leaked. (APP-34, APP-38)
+13. **Domain Application:** the domain owners, and only they, wired together in one process. It is the only executable
+    model of the domain and the reference for every realization. Behavior is stated once, by its owner; tests give
+    evidence for it, and prose gives the reasons. (CORE-33, CORE-36, APP-25, APP-26)
+14. **Platform Application:** domain and platform owners wired together for one topology, possibly as one composition
+    per device. It is optional, belongs to one realization and is never the reference. (REAL-39, REAL-41)
+
+**Realization and change**
+
+15. **Realization:** one way to build and deploy the product. It adds only platform semantics, made explicit and owned
+    where they decide, and mechanics. Within its declared guarantees and assumptions it shows at the boundary what the
+    Domain Application shows. If it would answer an ordinary action of a user differently, that is a domain rule, not a
+    platform one: give it a domain owner, or put the action into a declared stage outside the scope. (REAL-01, REAL-52)
+16. **Guarantee or assumption:** a property of the platform that others rely on. Neither decides anything or has an
+    owner. A broken **Platform Guarantee** is a defect of the platform, so no owner defines a result for it. A broken
+    **Platform Assumption** can happen, so its outcome is defined, and that is a decision with an owner. (REAL-51 to
+    REAL-53)
+17. **Meaning is the developer's:** rules, guarantees, assumptions, the boundary, permitted variation and expected
+    outcomes, for domain and platform alike. Yours are mechanics, algorithms, representations and which histories to
+    explore. Never adjust an expectation to fit an implementation: change the implementation, or take the difference to
+    the developer. (CHG-48 to CHG-51)
+
+## References
+
+- **A term you are not sure of:** [terms.md](terms.md)
+- **Add, split or change an Authority or Policy, or its contract:** [owners.md](owners.md)
+- **Scope, boundary, front ends, time and randomness, wiring, admission, lifecycle phases:**
+  [domain-application.md](domain-application.md)
+- **Platform semantics, and whatever else only a realization has:** links, lateness, lost or repeated messages, owners
+  on several devices, a library that decides something: [realization.md](realization.md)
+- **Histories, conformance runs, comparing a realization, a failing comparison:** [conformance.md](conformance.md)
+- **Classify, review, split or delegate a change:** [change.md](change.md)
+- **Write an artifact's code in this repo:** [conventions.md](conventions.md), how a doc comment declares the ESA role
+  and where mechanics go
+- **Anything these files don't settle**, such as recovering decisions from old code: the full rule (below)
+
+## Source
+
+The rules condense the ESA Rules in Basic Memory (project `personal`, `Coding/Semantic Architecture/ESA Rules/`), and the
+full rules win. Cite rules by their IDs. To read one, search its note:
+
+```text
+bm_search(project="personal", identifier="ESA Rules — REAL Realization", query="\"REAL-52 —\"", lines=5)
 ```
 
-- One declaration each, in the main header. A nested Authority declares `Domain Authority` like any other;
-  that it is nested follows from its outer Authority holding its state.
-- Vocabulary (shared types, events, identities), mechanics and test access declare no role.
-- `@esa` is not a Doxygen command. If `-Wdocumentation` is ever enabled, register it with
-  `-fcomment-block-commands=esa`; Doxygen would need an `ALIASES` entry.
-
-## Mechanics Headers
-
-Plumbing of a semantic artifact that introduces no domain decision (lens adapters, event-type conversion and
-accumulation, counters, clearing transient fields) goes into a private `<module_name>_mechanics.hpp` next to the
-module's `.cpp`, in namespace `<module>::mechanics`. The meaningful transition sequence, rules and guards stay in the
-module's `.cpp`. Small or pure is not the criterion: a helper containing a meaningful choice stays in the `.cpp`.
-When the state's fields are private, lenses over them are written inside the friended transition that composes
-them; the mechanics header then holds only plumbing that needs no access to the state.
-
-```
-semantic_artifacts/src/domain/orbital/arena_authority.cpp            // step sequence, activation, completion rules
-semantic_artifacts/src/domain/orbital/arena_authority_mechanics.hpp  // event conversion and accumulation
-```
-
-Domain-free container operations (selecting a variant's alternatives, filtering, folding, indexing, looking up,
-taking and comparing map entries) belong to no artifact's mechanics header: take them from `include/snake/container_utils.hpp`
-(namespace `snake::containers`), whose tests pin each stated guarantee, and add a missing one there with its test.
-The keys, predicates, reducers and order an artifact passes to them are its choices and stay in its `.cpp`.
-Do not hide a choice behind a bookkeeping name: a `recordX` that also closes a window states a rule, so state it
-where it is decided. A bespoke helper earns its name when it states one rule and is named after that rule, also with
-a single caller (`roundIsOver`); a helper that only moves steps out of the place that decides them does not.
-
-Calls read `containers::` and `mechanics::`, so each call site shows on which side of the delegation boundary it
-lands. The `.cpp` holds the meaning and is reviewed as such; its mechanics header is reviewed as that artifact's
-plumbing; a container operation is checked only against its guarantee and tests, and may change freely within them.
-Changing a guarantee or its test changes what every user relies on.
+The notes are CORE Shared Basis, OWN Owners, APP Domain Application, REAL Realization, CONF Conformance, CHG Change and
+Delegation, ADOPT and META, and Terms.
