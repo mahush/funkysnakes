@@ -23,7 +23,7 @@ that seem to fit; `esa-comments` covers only `semantic_artifacts/` and `realizat
   uncommitted changes plus the commits of the current branch that are not on `origin/main`.
 - Read the diff with `git diff` / `git show`, and open the changed files where the diff lacks context.
 - For changes under `semantic_artifacts/` or `realizations/`, also apply the "Mechanics Headers" section of
-  `.claude/skills/esa/SKILL.md`; read only that section. ESA semantics are not part of this review.
+  `.claude/skills/esa/conventions.md`; read only that section. ESA semantics are not part of this review.
 - Judge only what the change adds or modifies; leave untouched code alone, except where the change makes it
   inconsistent.
 
